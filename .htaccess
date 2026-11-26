@@ -1,0 +1,53 @@
+# Vesting Europa: instellingen voor Apache (de meeste shared hosting). Werkt ook in een submap.
+# Alles is optioneel: zonder deze regels werkt het spel ook, alleen trager en zonder extra beveiliging.
+
+Options -Indexes
+DirectoryIndex index.html
+
+# Juiste bestandstypes (sommige hosts kennen .webmanifest en .woff2 niet)
+<IfModule mod_mime.c>
+  AddType application/manifest+json .webmanifest
+  AddType font/woff2 .woff2
+  AddType application/json .json
+  AddType image/svg+xml .svg
+  AddCharset utf-8 .html .css .js .json .webmanifest
+</IfModule>
+
+# Inpakken: de kaartbestanden worden 4 tot 5 keer kleiner
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/css text/javascript application/javascript application/json application/manifest+json image/svg+xml
+</IfModule>
+<IfModule mod_brotli.c>
+  AddOutputFilterByType BROTLI_COMPRESS text/html text/css text/javascript application/javascript application/json application/manifest+json image/svg+xml
+</IfModule>
+
+# Cache: pagina, scripts en stijlen altijd even navragen (zo krijgt iedereen meteen een nieuwe versie);
+# kaarten een dag, lettertypes en iconen een maand
+<IfModule mod_headers.c>
+  <FilesMatch "\.(html|js|css|webmanifest)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+  <FilesMatch "^sw\.js$">
+    Header set Cache-Control "no-cache, no-store"
+    Header set Service-Worker-Allowed "./"
+  </FilesMatch>
+  <FilesMatch "\.json$">
+    Header set Cache-Control "public, max-age=86400"
+  </FilesMatch>
+  <FilesMatch "\.(woff2|png|svg)$">
+    Header set Cache-Control "public, max-age=2592000"
+  </FilesMatch>
+
+  # Beveiliging
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set Referrer-Policy "no-referrer"
+  Header always set X-Frame-Options "SAMEORIGIN"
+  Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+  Header always set Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'self'"
+</IfModule>
+
+# Ontwikkelbestanden niet uitleveren
+<FilesMatch "^(README\.md|package(-lock)?\.json)$">
+  Require all denied
+</FilesMatch>
+RedirectMatch 404 /(\.git|\.github|\.claude|tests)(/|$)

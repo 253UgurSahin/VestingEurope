@@ -4,13 +4,46 @@ Een grand-strategyspel in de browser over Europa en de wereld in 1936. Kies een 
 
 ## Spelen
 
-Het spel is één statische pagina zonder buildstap. Omdat de kaartdata met `fetch()` wordt geladen, moet je het via een webserver openen (niet via `file://`):
+Geen buildstap en geen server-code: het spel is een statische website. Open het via een webadres (de kaarten worden met
+`fetch()` geladen, en een los bestand via `file://` blokkeert de browser):
 
 ```bash
 python3 -m http.server 8000
 ```
 
 Open daarna http://localhost:8000.
+
+## Op je eigen hosting zetten (shared hosting)
+
+Upload de inhoud van de repo naar een map op je website (de hoofdmap of een submap, beide werken). Nodig zijn:
+`index.html`, `.htaccess`, `manifest.webmanifest`, `sw.js`, `robots.txt`, de vier kaartbestanden (`*.json`) en de mappen
+`css/`, `js/`, `fonts/` en `icons/`. Niet nodig: `.git`, `.github`, `tests/`, `README.md`.
+
+- Geen PHP, database of Node nodig; elke host die bestanden serveert werkt.
+- `.htaccess` (Apache, de meeste shared hosting) pakt de bestanden in (kaarten 4 tot 5 keer kleiner), regelt de cache en zet
+  beveiligingsheaders. Ook zonder `.htaccess` werkt het spel; de beveiligingsregel (CSP) staat ook in `index.html` zelf.
+- Alles staat op je eigen server: ook de lettertypes (geen verzoeken naar Google of andere diensten).
+- Via https kan het spel geïnstalleerd worden als app en daarna offline gespeeld worden (service worker `sw.js`).
+- Opgeslagen spellen staan in de browser van de speler (per website).
+
+## Opbouw van de code
+
+| Map / bestand | Inhoud |
+|---|---|
+| `index.html` | alleen de pagina: kop, de vaste HTML-elementen, en de stijlen en scripts in volgorde |
+| `css/basis.css` · `css/eenvoudig.css` · `css/skin.css` · `css/fonts.css` | basisopmaak · eenvoudige stand · uiterlijk (tokens, militaire stijl, strategische stand) · lettertypes |
+| `js/01-kaarten.js` | kaarten laden, landkleuren |
+| `js/02-regels.js` | spelregels, spelstand, gevechtswaarden |
+| `js/03-tijd.js` | dagelijkse tik, economie, luchtmacht, gevechten, oorlogsverloop |
+| `js/04-diplomatie.js` | politiek, diplomatie, onderscheidingen |
+| `js/05-ai.js` | de computerlanden en de generaal, routes |
+| `js/06-vrede.js` | vrede, verdragen, kernwapen, kleine landen, speciale acties |
+| `js/07-kaart.js` · `js/08-invoer.js` · `js/09-tekenen.js` | kaart opbouwen, camera · muis/aanraken/toetsen · bovenlaag tekenen, kaartmodi |
+| `js/10-interface.js` · `js/11-spelschil.js` | geluid, meldingen, balk, panelen · topbalk, hoofdmenu, logboek |
+| `js/12-eenvoudig.js` · `js/13-strategisch.js` | de eenvoudige stand · de strategische stand (legers, productie, marine, lucht, onderzoek) |
+| `js/14-laden.js` · `js/15-effecten.js` · `js/16-hoofdlus.js` | laden en opslaan · effecten · start en hoofdlus |
+
+De scripts zijn gewone (geen module-)scripts die in deze volgorde laden en elkaars functies en variabelen delen.
 
 ## Wat zit erin
 
