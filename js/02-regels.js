@@ -170,7 +170,7 @@ const cname = c => CN[c].name;
 
 /* ================= spelstand ================= */
 let G = null;
-const UI = { hintN:(()=>{ try{ return +localStorage.getItem('ve_hint_sel') || 0; }catch(e){ return 0; } })(), sel:new Set(), selAir:new Set(), info:null, target:null, sheet:null, pick:null, confirm:null, winShown:false, loading:false, err:null, diff:1 };
+const UI = { hintN:(()=>{ try{ return +localStorage.getItem('ve_hint_sel') || 0; }catch(e){ return 0; } })(), sel:new Set(), selAir:new Set(), info:null, target:null, sheet:null, pick:null, confirm:null, winShown:false, loading:false, err:null, diff:1 , opt:{help:0, ai:0}, year:1936};
 let IDX = {};
 const wk = ek;
 // vijanden per land, opnieuw opgebouwd zodra oorlogen veranderen
@@ -196,11 +196,30 @@ const isAI = c => c !== G.player;
 let DC = {g:null, day:-1, d:-1, o:null, ud:0};   // moeilijkheid van vandaag, inclusief de bonus voor kleine landen (zie dCalc)
 const D = () => DC.g === G && DC.day === G.day && DC.d === G.diff ? DC.o : dCalc();
 
-function newGame(player, diff){
+// eigen spel: bovenop het niveau kies je jouw voordeel (geen, standaard, groot) en hoe sterk de computerlanden zijn (zwakker, standaard, sterker)
+const OPT_HELP = {'-1':'Geen', '0':'Standaard', '1':'Groot'}, OPT_AI = {'-1':'Zwakker', '0':'Standaard', '1':'Sterker'};
+const optClean = v => (v === 1 || v === -1) ? v : 0;
+function optDiff(b){
+  const o = G && G.opt; if(!o || (!o.help && !o.ai)) return b;
+  const d = Object.assign({}, b);
+  if(o.help < 0){ d.mePp = 1; d.meCap = 1; d.meCbt = 1; }
+  else if(o.help > 0){ d.mePp = (b.mePp || 1) + 0.3; d.meCap = (b.meCap || 1) + 0.3; d.meCbt = (b.meCbt || 1) + 0.2; }
+  if(o.ai) d.pp = b.pp * (o.ai > 0 ? 1.25 : 0.8);
+  return d;
+}
+// startjaren op de Europakaart. 1939: Oostenrijk (Anschluss 1938), Tsjechië (München 1938 en Praag 1939; Slowakije blijft apart) en
+// Albanië (1939) zijn opgegaan in Duitsland en Italië. Grenzen bij benadering: de kaart heeft één provincie-indeling.
+const SCEN = {1939:{europe:{at:'de', cz:'de', al:'it'}}};
+const annexedIn = year => (SCEN[year] && SCEN[year][MAPNAME]) || {};
+const ownerNow = p => G ? G.ctrl[p] : (annexedIn(UI.year)[P[p].c] || P[p].c);   // wie bezit p nu: in het spel G.ctrl, op het startscherm volgens het gekozen jaar
+const bestKey = (m, c, y) => m + ':' + c + (y === 1939 ? '@1939' : '');           // een spel vanaf 1939 heeft zijn eigen record
+function newGame(player, diff, opt, year){
+  const o0 = {help:optClean(opt && opt.help), ai:optClean(opt && opt.ai)};
+  const yr = year === 1939 && MAPNAME === 'europe' ? 1939 : 1936, ann = annexedIn(yr);
   ownDirty = true; warsChanged(); POWC = null; AIRBY = null;
-  G = { v:5, map:MAPNAME, diff, day:0, frac:0, speed:1, paused:false, player, over:null, won:false,
+  G = { v:5, map:MAPNAME, diff, year:yr, opt:o0, assisted:o0.help > 0 || o0.ai < 0, day:0, frac:0, speed:1, paused:false, player, over:null, won:false,
         ctrl:{}, fac:{}, dmg:{}, forts:{}, hold:{}, wars:{}, nations:{}, units:[], air:[], nid:1, battles:[], peaceCd:{}, rally:'cap' };
-  for(const p of PIDS) G.ctrl[p] = P[p].c;
+  for(const p of PIDS) G.ctrl[p] = ann[P[p].c] || P[p].c;
   for(const c of CIDS){
     const f = CN[c].f, provs = CPROV[c], cap = CN[c].cap;
     const ws = provs.reduce((s,p) => s + Math.sqrt(P[p].ar || 1), 0);
@@ -216,15 +235,16 @@ function newGame(player, diff){
     const nArt = Math.floor(f/6), nTank = Math.floor(f/5), nMot = Math.floor(f/7);
     const start = Math.round(0.6 * (manCap(pe) + 0.3 * f / FAB_ADD));
     const nInf = Math.max(1, Math.round(pe/9 + f*0.25), start - nArt - nTank - nMot);
-    let k = 0;
-    for(let i=0; i<nInf; i++) spawn(c, 'inf', order[k++ % order.length]);
-    for(let i=0; i<nArt; i++) spawn(c, 'art', order[k++ % order.length]);
-    for(let i=0; i<Math.floor(f/5); i++) spawn(c, 'tank', CN[c].cap);
-    for(let i=0; i<Math.floor(f/7); i++) spawn(c, 'mot', CN[c].cap);
-    for(let i=0; i<Math.min(6, Math.floor(f/3)); i++) spawnAir(c, 'fi', CN[c].cap);
-    for(let i=0; i<Math.min(4, Math.floor(f/7)); i++) spawnAir(c, 'cas', CN[c].cap);
-    for(let i=0; i<Math.min(4, Math.floor(f/6)); i++) spawnAir(c, 'bo', CN[c].cap);
+    let k = 0; const own = ann[c] || c;   // een opgegaan land: zijn leger is nu van de nieuwe eigenaar
+    for(let i=0; i<nInf; i++) spawn(own, 'inf', order[k++ % order.length]);
+    for(let i=0; i<nArt; i++) spawn(own, 'art', order[k++ % order.length]);
+    for(let i=0; i<Math.floor(f/5); i++) spawn(own, 'tank', CN[c].cap);
+    for(let i=0; i<Math.floor(f/7); i++) spawn(own, 'mot', CN[c].cap);
+    for(let i=0; i<Math.min(6, Math.floor(f/3)); i++) spawnAir(own, 'fi', CN[c].cap);
+    for(let i=0; i<Math.min(4, Math.floor(f/7)); i++) spawnAir(own, 'cas', CN[c].cap);
+    for(let i=0; i<Math.min(4, Math.floor(f/6)); i++) spawnAir(own, 'bo', CN[c].cap);
   }
+  for(const c in ann){ const n = G.nations[c]; n.alive = false; n.q = []; }
   economy(true);
   ownDirty = true; polInit();
 }

@@ -344,7 +344,7 @@ function hudSheet(el){
   } else {
     const hb = (a, icon, t, cls) => '<button class="btn' + (cls ? ' ' + cls : '') + '" data-h="' + a + '">' + ic(icon) + t + '</button>';
     h = phead('wiel', 'Menu', X) + '<div class="mgrid">'
-      + hb('resume', 'speel', 'Verder') + hb('save', 'schijf', 'Nu opslaan')
+      + hb('resume', 'speel', 'Verder') + hb('save', 'schijf', 'Nu opslaan') + hb('export', 'schijf', 'Bewaar als bestand')
       + hb('keys', 'toets', 'Sneltoetsen') + hb('intro', 'info', 'Snelstart')
       + hb('home', 'huis', 'Mijn land') + hb('full', 'scherm', 'Volledig scherm')
       + (UI.confirm === 'new' ? hb('new', 'vlag', 'Bevestig: nieuw', 'war') : hb('new', 'vlag', 'Nieuw spel'))
@@ -362,7 +362,8 @@ function hudSheet(el){
 function hudAct(a){
   if(a === 'logclr'){ G.log = []; newsSig = null; }
   else if(a === 'resume'){ UI.sheet = null; }
-  else if(a === 'save'){ if(autosave(true)) toast('Spel opgeslagen', 'good', 'hud'); }   // mislukt: autosave meldt het zelf, elke keer
+  else if(a === 'save'){ if(autosave(true)) toast('Spel opgeslagen', 'good', 'hud'); }
+  else if(a === 'export'){ exportGame(); }   // mislukt: autosave meldt het zelf, elke keer
   else if(a === 'keys'){ UI.keys = true; renderKeys(); }
   else if(a === 'intro'){ UI.intro = 1; UI.sheet = null; G.paused = true; stripSig = null; }
   else if(a === 'home'){ fitCountry(G.player); if(cw() < 900) UI.sheet = null; }
@@ -413,7 +414,7 @@ function renderMenu(mode){
   if(mode !== 'menu'){ if(!el.hidden){ el.hidden = true; menuSig = null; menuSave = undefined; } return; }
   const pg = UI.menuPage || 'main', back = '<div class="foot"><button class="btn" data-m="main">' + ic('deur') + 'Terug</button></div>';
   const X = '<button class="xclose" data-m="main" aria-label="Terug naar het hoofdmenu" title="Terug (Esc)">×</button>';
-  let h = '<div class="mhead">' + LOGO('mlg') + '<div class="mt"><b>Vesting Europa</b><span>Grand strategy · 1936</span></div></div><div class="mpanel glass">';
+  let h = '<div class="mhead">' + LOGO('mlg') + '<div class="mt"><b>Vesting Europa</b><span>Grand strategy · 1936</span><small class="mpromise">Gratis · geen account · geen aankopen · geen advertenties · je spel blijft op dit apparaat</small></div></div><div class="mpanel glass">';
   if(pg === 'rec'){
     const bests = bestList(), a = achGet(), got = ACH.filter(z => a[z.id]).length;
     let nd = 0; try{ nd = Object.keys(JSON.parse(localStorage.getItem('ve_daily') || '{}')).length; }catch(e){}
@@ -434,6 +435,7 @@ function renderMenu(mode){
       + (sv ? mbtn('resume', 'speel', 'Doorgaan', esc(sv.name) + ' · ' + fmtDate(sv.day) + ' · ' + MAPS[sv.map].name + ' · ' + (DIFF[sv.diff] || DIFF[1]).name, 'pri') : '')
       + mbtn('new', 'vlag', 'Nieuw spel', 'Kies je land op de kaart van ' + (MAPNAME === 'world' ? 'de wereld' : 'Europa'), sv ? '' : 'pri')
       + mbtn('daily', dd ? 'check' : 'tijd', 'Uitdaging van vandaag', esc(dl.name) + ' · ' + MAPS[dl.map].name + ' · ' + DIFF[dl.diff].name + (dd ? ' · voltooid' : ''), dd ? 'done' : '')
+      + mbtn('file', 'schijf', 'Spel laden uit bestand', 'Een spel dat je eerder als bestand hebt bewaard')
       + mbtn('rec', 'beker', 'Records', got + '/' + ACH.length + ' onderscheidingen' + (bests.length ? ' · beste score ' + bests[0].s : ''))
       + mbtn('set', 'wiel', 'Instellingen', 'Geluid, muziek en weergave')
       + mbtn('how', 'info', 'Hoe werkt het', 'De regels in het kort en alle sneltoetsen')
@@ -456,6 +458,7 @@ $('menu').addEventListener('click', async e => {
   sfx('tap');
   const k = b.dataset.m;
   if(k === 'resume'){ menuSave = undefined; loadSaved(); return; }
+  if(k === 'file'){ $('importFile').click(); return; }
   if(k === 'daily'){ await pickDaily(); return; }
   if(k === 'new'){ UI.menuPage = 'pick'; UI.dailyKey = null; }
   else if(k === 'keys'){ UI.keys = true; renderKeys(); }
@@ -466,6 +469,17 @@ $('menu').addEventListener('click', async e => {
 $('menu').addEventListener('change', e => { const i = e.target.closest('[data-set],[data-set2]'); if(i){ setChange(i, true); menuSig = null; } });
 
 /* ---- landkeuze: de landkaart met sterkte, buren, niveau en kaart, en de grote Speel-knop ---- */
+// startjaar (alleen Europa) en eigen spel: jouw voordeel en de sterkte van de computerlanden; in beide stijlen van de landkeuze
+function pickExtraH(ez){
+  const [row, lbl, segs, seg] = ez ? ['ez-row', 'ez-rl', 'ez-segs', 'ez-seg'] : ['gord', 'gl', 'gsegs', 'gseg'];
+  const R = (t, tip, items) => '<div class="' + row + '"><span class="' + lbl + '" title="' + tip + '">' + t + '</span><span class="' + segs + '">' + items + '</span></div>';
+  const B = (on, attr, t) => '<button type="button" class="' + seg + (on ? ' on' : '') + '" ' + attr + '>' + t + '</button>';
+  if(UI.dailyKey) return '';
+  return (MAPNAME === 'europe' ? R('Startjaar', '1939: na de Anschluss, München en de inname van Albanië (grenzen bij benadering)', [1936, 1939].map(y => B(UI.year === y, 'data-py="' + y + '"', y)).join('')) : '')
+    + R('Voordeel', 'Bovenop het niveau: jouw productie, legerlimiet en gevechtskracht', [-1, 0, 1].map(v => B(UI.opt.help === v, 'data-po="help:' + v + '"', OPT_HELP[v])).join(''))
+    + R('Tegenstand', 'Productie van de computerlanden', [-1, 0, 1].map(v => B(UI.opt.ai === v, 'data-po="ai:' + v + '"', OPT_AI[v])).join(''))
+    + (UI.opt.help > 0 || UI.opt.ai < 0 ? '<p class="help mut">Met groot voordeel of zwakkere tegenstand telt je score niet voor de records.</p>' : '');
+}
 let pickSig = null, RANKC = null, pickFitted = null;
 function powRank(){
   if(!RANKC || RANKC.m !== MAPNAME){
@@ -477,7 +491,7 @@ function powRank(){
 // startleger zoals newGame het opbouwt (zelfde formule; alleen voor de weergave)
 function startDivs(c){ const f = CN[c].f, pe = popE(c), ex = Math.floor(f/6) + Math.floor(f/5) + Math.floor(f/7); return Math.max(1, Math.round(pe/9 + f*0.25), Math.round(0.6 * (manCap(pe) + 0.3 * f / FAB_ADD)) - ex) + ex; }
 const startWings = c => { const f = CN[c].f; return Math.min(6, Math.floor(f/3)) + Math.min(4, Math.floor(f/7)) + Math.min(4, Math.floor(f/6)); };
-function pickNbrs(c){ const s = new Set(); for(const p of CPROV[c]) for(const n of ADJ[p]){ const o = P[n].c; if(o !== c && !LONG.has(ek(p, n))) s.add(o); } return [...s].sort((a, b) => CN[b].f - CN[a].f); }
+function pickNbrs(c){ const s = new Set(); for(const p of PIDS) if(ownerNow(p) === c) for(const n of ADJ[p]){ const o = ownerNow(n); if(o !== c && !LONG.has(ek(p, n))) s.add(o); } return [...s].sort((a, b) => CN[b].f - CN[a].f); }
 function renderPick(mode){
   const el = $('pickcard');
   if(mode !== 'pick'){ if(!el.hidden){ el.hidden = true; pickSig = null; } return; }
@@ -486,6 +500,7 @@ function renderPick(mode){
   const R = powRank(), c = UI.pick && CN[UI.pick] ? UI.pick : null, dl = dailyOf(), hint = $('strip').querySelector('.hint2');
   const seg = '<div class="gord"><span class="gl">Kaart</span><span class="gsegs">' + Object.keys(MAPS).map(m => '<button class="gseg' + (MAPNAME === m ? ' on' : '') + '" data-pm="' + m + '">' + MAPS[m].name + '</button>').join('') + '</span></div>'
     + '<div class="gord"><span class="gl">Niveau</span><span class="gsegs">' + DIFF.map((d, i) => '<button class="gseg' + (UI.diff === i ? ' on' : '') + '" data-pd="' + i + '">' + d.name + '</button>').join('') + '</span></div>'
+    + pickExtraH(false)
     + '<p class="help pdesc">' + (hint ? hint.innerHTML : esc(DIFF[UI.diff].name + ': ' + DIFF[UI.diff].desc)) + '</p>';
   const fabs = x => Math.round(CN[x].f / FAB_ADD);
   let h;
@@ -498,7 +513,7 @@ function renderPick(mode){
     const cc = CN[c], rk = R.i[c] + 1, N = CIDS.length, nb = pickNbrs(c), big = nb.filter(x => CN[x].f > cc.f * 1.5).length;
     const tier = rk <= Math.max(5, Math.round(N * 0.12)) ? 'Grootmacht' : rk <= Math.round(N * 0.4) ? 'Regionale macht' : 'Kleine staat';
     const chn = chanceOf(c, UI.diff), pos = [chn.lab, ['ok', 'warn', 'hot', 'hot'][chn.k]];
-    const best = bestOf(MAPNAME, c), daily = UI.dailyKey === dl.key && dl.c === c && dl.map === MAPNAME, dv = startDivs(c), wg = startWings(c);
+    const best = bestOf(MAPNAME, c, UI.dailyKey ? 1936 : UI.year), daily = UI.dailyKey === dl.key && dl.c === c && dl.map === MAPNAME, dv = startDivs(c), wg = startWings(c);
     const stat = (icon, lbl, val, frac, tip) => '<div class="kt" title="' + tip + '"><span class="kti">' + ic(icon) + '</span><b>' + val + '</b><small>' + lbl + '</small>' + meter(frac, 1) + '</div>';
     const rel = x => CN[x].f > cc.f * 1.25 ? ['warc', '▲', 'sterker dan jij'] : CN[x].f < cc.f * 0.8 ? ['okc', '▼', 'zwakker dan jij'] : ['mut', '=', 'ongeveer even sterk'];
     h = '<div class="pkh"><span class="hflag big" style="--c:' + colorOf(c) + '"></span><span class="hn"><b>' + esc(cname(c)) + '</b><small>' + tier + ' · nr. ' + rk + ' van ' + N + '</small></span><button class="xclose" data-pk="none" aria-label="Ander land kiezen" title="Ander land kiezen (Esc)">×</button></div>'
@@ -536,7 +551,7 @@ function startGame(){
   const c = UI.pick; if(G || !c || !CN[c]) return;
   const dl = dailyOf(), daily = UI.dailyKey === dl.key && dl.c === c && dl.map === MAPNAME && UI.diff === dl.diff;
   UI.pick = null; UI.dailyKey = null;
-  newGame(c, UI.diff); if(daily) G.daily = dl.key;
+  newGame(c, UI.diff, daily ? null : UI.opt, daily ? 1936 : UI.year); if(daily) G.daily = dl.key;
   veilFlash(cname(c), DIFF[UI.diff].name + ' · ' + MAPS[MAPNAME].name);
   onGameLoaded(true);
 }
@@ -546,6 +561,8 @@ $('pickcard').addEventListener('click', async e => {
   const d = b.dataset;
   if(d.pm){ if(d.pm !== MAPNAME){ UI.dailyKey = null; await switchMap(d.pm); } }
   else if(d.pd != null) UI.diff = +d.pd;
+  else if(d.po){ const [k, v] = d.po.split(':'); UI.opt[k] = +v; }
+  else if(d.py){ UI.year = +d.py; UI.dailyKey = null; if(UI.pick){ UI.pick = ownerNow(CPROV[UI.pick][0]); pickFit(UI.pick); pickFitted = UI.pick; } allFills(); labelsDirty = true; mapDirty = true; baseDirty = true; }
   else if(d.pc){ UI.pick = d.pc; pickFit(d.pc); pickFitted = d.pc; }
   else if(d.pk === 'start'){ startGame(); return; }
   else if(d.pk === 'back'){ UI.pick = null; UI.dailyKey = null; UI.menuPage = 'main'; }
@@ -592,7 +609,7 @@ function renderHud(){
   }
   if(G){
     if(G !== hudG){ hudG = G; TREND = []; UI.logSeen = G.logN || 0; UI.logF = 'all'; UI.tabI = -1; natSig = ''; newsSig = ''; alSig = null; }
-    const me = G.player, h = '<span class="hflag" style="--c:' + colorOf(me) + '"></span><span class="hn"><b>' + esc(cname(me)) + '</b><small>' + DIFF[G.diff].name + ' · ' + MAPS[MAPNAME].name + '</small></span>';
+    const me = G.player, h = '<span class="hflag" style="--c:' + colorOf(me) + '"></span><span class="hn"><b>' + esc(cname(me)) + '</b><small>' + DIFF[G.diff].name + (G.assisted ? ' (eigen spel)' : '') + ' · ' + MAPS[MAPNAME].name + '</small></span>';
     if(h !== natSig){ natSig = h; $('hudNat').innerHTML = h; $('hudNat').title = 'Overzicht van ' + cname(me) + ' (O)'; }
     if(!G.over){ trendTick(); renderNews(); }
     if(UI.sheet === 'log') UI.logSeen = G.logN || 0;
@@ -622,6 +639,7 @@ function nextFront(dir){
 }
 function hudKey(e){
   const tg = e.target, tn = tg && tg.tagName;
+  if((e.key === ' ' || e.key === 'Enter') && tg && tg.closest && tg.closest('button,a,summary,[role="button"]')) return;   // spatie en Enter drukken de knop met focus in, niet de pauze
   if(tn === 'TEXTAREA' || tn === 'SELECT' || (tn === 'INPUT' && !/^(checkbox|range|radio|button)$/.test(tg.type))) return;
   const k = e.key, lk = k.length === 1 ? k.toLowerCase() : k;
   if(tn === 'INPUT' && (k === ' ' || k === 'Home' || k === 'End' || k.startsWith('Arrow'))) return;   // schuifje en vinkje bedienen

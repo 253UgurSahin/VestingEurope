@@ -1,0 +1,45 @@
+// Gedeelde hulp voor de tests: een kleine webserver op deze map en een browser die het spel opent (met de echte CSP).
+'use strict';
+const { before, after } = require('node:test');
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+const { chromium } = require('playwright');
+
+const ROOT = path.join(__dirname, '..');
+const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json', '.woff2': 'font/woff2', '.png': 'image/png', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain' };
+const env = { base: null, browser: null };
+let server;
+
+before(async () => {
+  server = http.createServer((req, res) => {
+    const rel = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    const file = path.join(ROOT, rel === '/' ? 'index.html' : rel);
+    if (!file.startsWith(ROOT + path.sep) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); res.end(); return; }
+    res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream' });
+    fs.createReadStream(file).pipe(res);
+  });
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  env.base = 'http://127.0.0.1:' + server.address().port + '/';
+  env.browser = await chromium.launch();
+});
+after(async () => { await env.browser?.close(); server?.close(); });
+
+// opent het spel; errors verzamelt paginafouten, console-fouten (ook CSP-blokkades) en antwoorden van 400 of hoger
+async function open(t, { viewport, mobile, acceptDownloads } = {}) {
+  const ctx = await env.browser.newContext({ serviceWorkers: 'block', acceptDownloads: !!acceptDownloads, viewport: viewport || { width: 1440, height: 900 }, ...(mobile ? { isMobile: true, hasTouch: true } : {}) });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('response', r => { if (r.status() >= 400) errors.push(r.status() + ' ' + r.url()); });
+  await page.goto(env.base);
+  await page.waitForFunction('typeof MAPNAME !== "undefined" && MAPNAME === "europe" && !UI.loading');
+  t.after(() => ctx.close());
+  // ev: een expressie in de pagina uitvoeren (ziet alle globale let/const van het spel; de CSP blijft aan)
+  return { page, errors, ev: s => page.evaluate(s) };
+}
+// n dagen doorspelen, beslissingen worden automatisch genomen
+const play = (ev, n) => ev(`(()=>{ G.paused = true; for(let i = 0; i < ${n} && !G.over; i++){ while(G.cards && G.cards.length) resolveCard(G.cards[0].k === 'surr' ? 'conf' : G.cards[0].k === 'conf' ? 'sign' : 'no'); moveUnits(1); G.day++; dailyTick(); } return G.day; })()`);
+
+module.exports = { env, open, play };

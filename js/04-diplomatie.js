@@ -107,15 +107,16 @@ function score(){
 }
 const rankOf = s => s >= 1400 ? 'Goud' : s >= 800 ? 'Zilver' : s >= 350 ? 'Brons' : 'Geen medaille';
 function saveBest(){
+  if(G.assisted) return;   // een spel met extra voordeel of zwakkere computerlanden telt niet voor records
   try{
-    const b = JSON.parse(localStorage.getItem('ve_best') || '{}'), k = MAPNAME + ':' + G.player, s = score();
+    const b = JSON.parse(localStorage.getItem('ve_best') || '{}'), k = bestKey(MAPNAME, G.player, G.year), s = score();
     if(!b[k] || s > b[k]) b[k] = s;
     localStorage.setItem('ve_best', JSON.stringify(b));
     const nm = fxeNames(); if(nm[k] !== CN[G.player].name){ nm[k] = CN[G.player].name; localStorage.setItem('ve_names', JSON.stringify(nm)); }   // landnaam bij het record (Records toont hem ook als die kaart niet geladen is)
   }catch(e){}
 }
 const fxeNames = () => { try{ return JSON.parse(localStorage.getItem('ve_names') || '{}') || {}; }catch(e){ return {}; } };
-const bestOf = (m, c) => { try{ return JSON.parse(localStorage.getItem('ve_best') || '{}')[m + ':' + c] || 0; }catch(e){ return 0; } };
+const bestOf = (m, c, y) => { try{ return JSON.parse(localStorage.getItem('ve_best') || '{}')[bestKey(m, c, y)] || 0; }catch(e){ return 0; } };
 function gameOver(kind){
   G.over = kind; G.paused = true; saveBest(); shake(); flash(); sfx('lose');
   clearSel(); UI.target = null; UI.sheet = null;
@@ -986,8 +987,8 @@ function achCheck(){
 function achOnWin(){
   const me = G.player, start = CPROV[me].length;
   achAward('winE');
-  if(G.diff >= 1) achAward('winN');
-  if(G.diff >= 2) achAward('winH');
+  if(G.diff >= 1 && !G.assisted) achAward('winN');
+  if(G.diff >= 2 && !G.assisted) achAward('winH');
   if(start <= 6) achAward('small');
   if(MAPNAME === 'world') achAward('world');
   if(G.daily){ achAward('daily'); try{ const d = JSON.parse(localStorage.getItem('ve_daily') || '{}'); d[G.daily] = Math.max(d[G.daily] || 0, score()); localStorage.setItem('ve_daily', JSON.stringify(d)); }catch(e){} }

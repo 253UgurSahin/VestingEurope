@@ -1,0 +1,11 @@
+{
+  "name": "vesting-europa",
+  "private": true,
+  "description": "Grand strategy in de browser. Geen buildstap; dit bestand is alleen voor de tests.",
+  "scripts": {
+    "test": "node --test --test-concurrency=1 tests/*.test.js"
+  },
+  "devDependencies": {
+    "playwright": "1.49.1"
+  }
+}

@@ -1221,7 +1221,7 @@ function renderEnd(){
   const el = $('endcard');
   const show = G && (G.over || (G.won && UI.winShown && !cardBlock()));   // één venster tegelijk: eerst de openstaande beslissing, dan het eindverslag
   if(!show){ if(!el.hidden) el.hidden = true; endSig = ''; return; }
-  const sc = score(), rk = rankOf(sc), best = bestOf(MAPNAME, G.player);
+  const sc = score(), rk = rankOf(sc), best = bestOf(MAPNAME, G.player, G.year);
   const sh = Math.round(100*owned(G.player).length/PIDS.length);
   const done = G.obj.filter(o => o.done).length;
   const win = G.won && !G.over;
@@ -1257,7 +1257,7 @@ $('endcard').addEventListener('click', e => {
     else toast(txt, '');
     return;
   }
-  else if(b.dataset.e === 'again'){ const c = G.player, d = G.diff; clearToasts(); newGame(c, d); onGameLoaded(true); }
+  else if(b.dataset.e === 'again'){ const c = G.player, d = G.diff, o = G.opt, y = G.year; clearToasts(); newGame(c, d, o, y); onGameLoaded(true); }
   else { UI.winShown = false; if(cardBlock()) G.cardPause = true; else G.paused = false; }   // doorspelen: met een open beslissing pas na die beslissing
   renderAll();
 });

@@ -878,7 +878,8 @@ function ezPick(el){
   const X = (k, t) => '<button type="button" class="ez-x" data-pk="' + k + '" aria-label="' + t + '">' + ezIc('kruis') + '</button>';
   const rows = '<div class="ez-row"><span class="ez-rl">Speelstijl</span><span class="ez-segs">' + ezModeH('ez-seg') + '</span></div>'
     + '<div class="ez-row"><span class="ez-rl">Kaart</span><span class="ez-segs">' + Object.keys(MAPS).map(m => '<button type="button" class="ez-seg' + (MAPNAME === m ? ' on' : '') + '" data-pm="' + m + '">' + MAPS[m].name + '</button>').join('') + '</span></div>'
-    + '<div class="ez-row"><span class="ez-rl">Niveau</span><span class="ez-segs">' + DIFF.map((d, i) => '<button type="button" class="ez-seg' + (UI.diff === i ? ' on' : '') + '" data-pd="' + i + '">' + d.name + '</button>').join('') + '</span></div>';
+    + '<div class="ez-row"><span class="ez-rl">Niveau</span><span class="ez-segs">' + DIFF.map((d, i) => '<button type="button" class="ez-seg' + (UI.diff === i ? ' on' : '') + '" data-pd="' + i + '">' + d.name + '</button>').join('') + '</span></div>'
+    + pickExtraH(true);
   const more = body => '<details class="ez-more"' + (UI.ezMore ? ' open' : '') + '><summary>Meer uitleg</summary><div class="ez-moreb">' + body + '</div></details>';
   const lvl = '<p class="help">' + esc(DIFF[UI.diff].name + ': ' + DIFF[UI.diff].desc) + '</p>';
   let h;

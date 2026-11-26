@@ -439,7 +439,7 @@ function udNow(){
   return u0 * clamp(1 - pop / UD.pop, 0, 1);
 }
 function dCalc(){
-  const b = DIFF[G.diff], me = G.player;
+  const b = optDiff(DIFF[G.diff]), me = G.player;
   DC = {g:G, day:G.day, d:G.diff, o:b, ud:0};
   if(!me || !G.nations || !G.nations[me]) return b;
   const ud = udNow(); if(ud <= 0) return b;

@@ -31,6 +31,9 @@ function autosave(manual){   // geeft terug of het gelukt is
 function validSave(s){
   if(!s || typeof s !== 'object' || !s.G || typeof s.G !== 'object' || s.G.v !== 5 || !MAPS[s.map]) return false;
   const g = s.G;
+  cleanStrings(g);   // tekst uit een bestand komt later in de pagina: geen HTML-tekens, geen __proto__
+  g.year = g.year === 1939 && s.map === 'europe' ? 1939 : 1936;
+  g.opt = {help:optClean(g.opt && g.opt.help), ai:optClean(g.opt && g.opt.ai)}; g.assisted = g.opt.help > 0 || g.opt.ai < 0;
   if(!g.ctrl || !g.nations || !Array.isArray(g.units) || !CN[g.player]) return false;
   if(!PIDS.every(p => p in g.ctrl && CN[g.ctrl[p]])) return false;
   if(!CIDS.every(c => g.nations[c] && typeof g.nations[c] === 'object')) return false;
@@ -45,9 +48,45 @@ function validSave(s){
   if(!Number.isFinite(g.speed) || g.speed < 1 || g.speed > 4) g.speed = 1;
   return true;
 }
+// tekst uit een bewaard of geladen spel komt later als HTML in de pagina (namen, doelen, land-id's): haal de tekens weg waarmee je
+// er elementen van kunt maken, en de sleutel __proto__. Zo kan een bestand van een ander geen HTML of prototype-vervuiling inbrengen.
+function cleanStrings(o, depth){
+  if(!o || typeof o !== 'object' || (depth || 0) > 12) return;
+  for(const k of Object.keys(o)){
+    if(k === '__proto__' || k === 'constructor' || k === 'prototype'){ delete o[k]; continue; }
+    const v = o[k];
+    if(typeof v === 'string'){ if(/[<>"`]/.test(v)) o[k] = v.replace(/[<>"`]/g, ''); }
+    else if(v && typeof v === 'object') cleanStrings(v, (depth || 0) + 1);
+  }
+}
+/* een spel als bestand bewaren en weer laden (voor als de browser zijn gegevens wist, of op een ander apparaat) */
+function exportGame(){
+  if(!G) return;
+  try{
+    const name = 'vesting-europa-' + G.player + '-dag' + Math.floor(G.day) + '.json';
+    const body = JSON.stringify({app:'vesting-europa', format:1, exported:new Date().toISOString(), map:MAPNAME, G});
+    const url = URL.createObjectURL(new Blob([body], {type:'application/json'}));
+    const a = document.createElement('a');
+    a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    toast('Spel bewaard als bestand: ' + name, 'good', 'exp');
+  }catch(e){ toast('Bewaren als bestand lukt niet in deze browser', 'war', 'exp'); }
+}
+async function importGameFile(file){
+  if(!file) return;
+  if(file.size > 20 * 1024 * 1024){ toast('Dit bestand is te groot voor een spel van Vesting Europa', 'war', 'imp'); return; }
+  let o;
+  try{ o = JSON.parse(await file.text()); }catch(e){ toast('Dit bestand is geen geldig spelbestand', 'war', 'imp'); return; }
+  if(!o || o.app !== 'vesting-europa' || !o.G || typeof o.G !== 'object' || !MAPS[o.map]){ toast('Dit bestand is geen spel van Vesting Europa', 'war', 'imp'); return; }
+  if(o.G.v !== 5){ toast('Dit spel komt van een andere versie van Vesting Europa en kan niet worden geladen', 'war', 'imp'); return; }
+  UI.menuPage = 'main'; menuSig = null;
+  await loadSaved({map:o.map, G:o.G});
+  if(G) autosave();   // meteen ook in deze browser bewaren
+}
+$('importFile').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; importGameFile(f); });
 function autosaveIdle(){ if(window.requestIdleCallback) requestIdleCallback(() => autosave(), {timeout:2000}); else setTimeout(autosave, 0); }
-async function loadSaved(){
-  const s = readSave();
+async function loadSaved(s0){
+  const s = s0 || readSave();
   if(!s || !s.G || s.G.v !== 5 || !MAPS[s.map]){ toast('Opgeslagen spel kon niet worden geladen', 'war'); return; }
   try{
     UI.loading = true; renderAll();

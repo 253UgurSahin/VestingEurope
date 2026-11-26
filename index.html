@@ -6,10 +6,10 @@
 <meta name="referrer" content="no-referrer">
 <title>Vesting Europa</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="description" content="Vesting Europa: een grand-strategyspel over Europa en de wereld in 1936. Bouw je industrie, leid je leger of laat de generaal het doen, en herschrijf de geschiedenis.">
+<meta name="description" content="Vesting Europa: een grand-strategyspel over Europa en de wereld in 1936. Bouw je industrie, leid je leger of laat de generaal het doen, en herschrijf de geschiedenis. Gratis, zonder account, aankopen of advertenties.">
 <meta name="theme-color" content="#1B1C15">
 <meta property="og:title" content="Vesting Europa">
-<meta property="og:description" content="Grand strategy in de browser: kies een land in 1936, bouw je industrie, leid je leger of laat de generaal het doen, en herschrijf de geschiedenis.">
+<meta property="og:description" content="Grand strategy in de browser: kies een land in 1936, bouw je industrie, leid je leger of laat de generaal het doen, en herschrijf de geschiedenis. Gratis, zonder account, aankopen of advertenties.">
 <link rel="icon" href="icons/icoon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -22,7 +22,9 @@
 <link rel="stylesheet" href="css/skin.css">
 </head>
 <body>
-<div id="stage"><canvas id="base" aria-hidden="true"></canvas><canvas id="over" role="application" aria-label="Speelkaart met provincies"></canvas></div>
+<input type="file" id="importFile" accept=".json,application/json" hidden aria-label="Spelbestand kiezen">
+<div id="stage"><canvas id="base" aria-hidden="true"></canvas><canvas id="over" tabindex="0" role="application" aria-label="Speelkaart met provincies. Pijltjestoetsen kiezen een provincie, Enter selecteert of geeft een bevel, plus en min zoomen, Escape annuleert"></canvas></div>
+<div id="mapLive" class="sr" aria-live="polite"></div>
 <div id="toasts" aria-live="polite"></div>
 <div id="flash" aria-hidden="true"></div>
 <header id="hud" hidden>

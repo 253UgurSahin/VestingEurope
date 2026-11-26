@@ -111,8 +111,8 @@ function inBuf(p){
 }
 let POLSTALE = true;
 function setFill(p){
-  const c = G ? G.ctrl[p] : P[p].c;
-  const occ = G && P[p].c !== c;
+  const c = ownerNow(p);
+  const occ = P[p].c !== c && !(G && G.year === 1939 && annexedIn(1939)[P[p].c]) && !(!G && UI.year === 1939);
   const m = mapMode();
   FILL[p] = m !== 'pol' ? modeFill(m, p, c) : shade(colorOf(c), JIT[p] + (occ ? -0.12 : 0));
   MM.dirty.add(p);
@@ -131,7 +131,7 @@ function computePolitical(){
   if(G) for(const p of PIDS){ const c = G.ctrl[p]; if(c !== G.player && atWar(G.player, c)) WARSET.add(p); }
   const acc = {};
   for(const p of PIDS){
-    const c = G ? G.ctrl[p] : P[p].c;
+    const c = ownerNow(p);
     const w = Math.sqrt(P[p].ar || 1);
     const a = acc[c] ||= {x:0, y:0, w:0, ar:0, ps:[]};
     a.x += P[p].a[0]*w; a.y += P[p].a[1]*w; a.w += w; a.ar += P[p].ar || 0; a.ps.push(p);
@@ -693,7 +693,7 @@ function fitBox(x0, y0, x1, y1, pad, instant){
 }
 function fitAll(instant){ tweenView(W/2, H/2 + 10, kFit(), instant); }
 function fitCountry(c){
-  const ps = PIDS.filter(p => (G ? G.ctrl[p] : P[p].c) === c);
+  const ps = PIDS.filter(p => ownerNow(p) === c);
   if(!ps.length) return;
   const cap = CN[c].cap;
   const near = ps.filter(p => dist(p, cap)*KM < 2600);

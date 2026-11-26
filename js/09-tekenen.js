@@ -418,7 +418,7 @@ function modeFill(m, p, c){
   }
   return shade(colorOf(c), j + (occ ? -0.12 : 0));
 }
-function modeFills(){ let ch = false; for(const p of PIDS){ const f = modeFill(mapMode(), p, G ? G.ctrl[p] : P[p].c); if(f !== FILL[p]){ FILL[p] = f; ch = true; } } return ch; }
+function modeFills(){ let ch = false; for(const p of PIDS){ const f = modeFill(mapMode(), p, ownerNow(p)); if(f !== FILL[p]){ FILL[p] = f; ch = true; } } return ch; }
 function setMode(m){
   if(!G || !MODES.some(x => x.k === m && (!x.strat || stratOn()))) return;
   UI.mapMode = m; if(m === 'sup') computeSupply();

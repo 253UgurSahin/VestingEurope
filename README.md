@@ -45,6 +45,25 @@ Upload de inhoud van de repo naar een map op je website (de hoofdmap of een subm
 
 De scripts zijn gewone (geen module-)scripts die in deze volgorde laden en elkaars functies en variabelen delen.
 
+## Opties bij een nieuw spel
+
+- **Startjaar** (Europa): 1936, of 1939 na de Anschluss, München en de inname van Albanië (grenzen bij benadering). Een spel vanaf 1939 heeft zijn eigen records.
+- **Eigen spel**: bovenop het niveau kies je jouw voordeel (geen, standaard, groot) en de tegenstand (zwakker, standaard, sterker). Met groot voordeel of zwakkere tegenstand telt je score niet voor de records.
+- **Opslaan als bestand**: Menu → *Bewaar als bestand*; in het hoofdmenu *Spel laden uit bestand*. Handig voor een ander apparaat of als de browser zijn gegevens wist. Tekst uit een geladen bestand wordt opgeschoond.
+- **Toetsenbord op de kaart**: pijltjes kiezen een provincie, Enter selecteert of geeft een bevel, plus en min zoomen.
+
+## Testen
+
+```bash
+npm install
+npx playwright install chromium
+npm test
+```
+
+De tests (`tests/`) openen de echte pagina met CSP in Chromium: laden zonder fouten en zonder verzoeken naar andere sites,
+200 dagen spelen in alle drie de speelstijlen, start in 1939, eigen spel, opslaan en laden als bestand, opschonen van geladen
+tekst, foutmelding bij een ontbrekende kaart, telefoonformaat. Op GitHub draaien ze bij elke push (`.github/workflows/tests.yml`).
+
 ## Wat zit erin
 
 - **Drie speelstijlen**: *Eenvoudig* (standaard), *Volledig* en *Strategisch*, te kiezen bij de landkeuze en in Menu → Instellingen. In de eenvoudige stand lopen leger en productie automatisch, zie je alleen de voortgang naar de overwinning, je divisies en je fabrieken, en kies je via Aanvallen, Diplomatie en Productie. Een adviesregel noemt steeds een aanbevolen zet en leidt je door je eerste spel. De volledige stand toont alles hieronder.

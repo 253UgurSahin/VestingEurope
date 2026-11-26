@@ -514,3 +514,14 @@ body.strat #strip{margin-bottom:calc(var(--abh, 3rem) + .5rem)}
   body.strat .al b{position:absolute;right:-.3rem;top:-.3rem;min-width:1.05rem;height:1.05rem;display:grid;place-items:center;border-radius:.6rem;background:var(--ac,#8E7330);color:#14130C;font-size:.66rem;padding:0 .2rem}
   body.strat .al.war{animation:none}
 }
+
+/* ---- toegankelijkheid en tablets ---- */
+#over:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+/* tablets en andere grote touchschermen: knoppen minstens 44 px (Apple en WCAG 2.5.5); telefoons en computers blijven zoals ze waren */
+@media (hover:none) and (pointer:coarse) and (min-width:600px){
+  .btn,.kbtn,.gseg,.tab,.ib,.abc,.al,.xclose,.mb{min-height:44px}
+  .btn.sm,.xclose,.gseg{min-width:44px}
+}
+/* hoofdmenu: de belofte onder de titel */
+.mt .mpromise{display:block;margin-top:.35rem;color:var(--dim);font:500 .74rem var(--f-ui);letter-spacing:.06em;text-transform:uppercase;text-wrap:balance}
