@@ -251,7 +251,7 @@ const NSHIP = {dd:['Torpedobootjagers', 14, 1, 'Snel en goedkoop; beschermt konv
 const ADM_TR = {agr:['Agressief', '+15% in zeeslagen', 'zwaard'], kon:['Konvooijager', 'onderzeeboten +40%', 'sub'], esc:['Escorteleider', 'konvooibescherming +60%', 'schild'], vuur:['Vuursteun', 'landingen in zijn zeegebied +8%', 'mar']};
 const NMODE = {auto:['Auto', 'De admiraal kiest zelf zeegebied en taak', 'gen'], sup:['Overwicht', 'Vecht om het zeegebied: dekt landingen en oversteken', 'zwaard'], raid:['Konvooien', 'Onderzeeboten vallen vijandelijke konvooien aan', 'sub'], esc:['Escorte', 'Beschermt je eigen konvooien in al je zeegebieden', 'schild']};
 const ADM_NM = ['Doorman', 'Van Ghent', 'Tromp', 'Evertsen', 'De Ruyter', 'Kortenaer', 'Helfrich', 'Karel', 'Van Galen', 'Piet Hein', 'Banckert', 'Van Speijk'];
-const NAV_MUL = {gb:3, gbr:3, usa:2.4, jpn:2.6, fr:1.5, fra:1.5, it:1.4, ita:1.4, de:0.7, deu:0.7, su:0.6, rus:0.6, nl:1.3, nld:1.3, es:0.9, esp:0.9};
+const NAV_MUL = {ru:0.7, tr:0.8, gb:3, gbr:3, usa:2.4, jpn:2.6, fr:1.5, fra:1.5, it:1.4, ita:1.4, de:0.7, deu:0.7, su:0.6, rus:0.6, nl:1.3, nld:1.3, es:0.9, esp:0.9};
 let NZ = null, NZ_MAP = null, NZOF = new Map(), NZNEAR = {}, ZP = null;
 const shipPow = s => (s.dd || 0) * 1 + (s.cr || 0) * 2.5 + (s.bb || 0) * 6 + (s.sub || 0) * 1.5;
 const shipN = s => (s.dd || 0) + (s.cr || 0) + (s.bb || 0) + (s.sub || 0);

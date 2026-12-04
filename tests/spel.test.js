@@ -3,7 +3,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const { open, play } = require('./helpers');
+const { open, play, waitFor } = require('./helpers');
 
 test('de pagina laadt zonder fouten, met eigen lettertypes en zonder verzoeken naar andere sites', async t => {
   const { page, errors, ev } = await open(t);
@@ -53,7 +53,7 @@ test('een spel als bestand bewaren en weer laden', async t => {
   await ev(`(()=>{ G = null; UI.menuPage = 'main'; renderAll(); })()`);
   const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.locator('[data-m="file"]').click()]);
   await fc.setFiles(file);
-  await page.waitForFunction('G && G.player === "it"');
+  await waitFor(page, 'G && G.player === "it"');
   assert.equal(await ev('G.day'), 30);
   assert.deepEqual(errors, []);
 });
@@ -68,6 +68,15 @@ test('een duidelijke melding als de kaart niet geladen kan worden', async t => {
   const { ev } = await open(t);
   const msg = await ev(`fetchMap('bestaat-niet.json').then(() => 'geen fout', e => e.message)`);
   assert.match(msg, /staat niet op de server/);
+});
+
+test('Rusland, Turkije en Cyprus staan op de Europakaart, met buren en een oversteek naar Cyprus', async t => {
+  const { errors, ev } = await open(t);
+  const r = await ev(`({ru:CPROV.ru.length, tr:CPROV.tr.length, cy:CPROV.cy.length, krim:P[PIDS.find(p => P[p].n === 'Krim')].c, ruFi:ADJ[PIDS.find(p => P[p].n === 'Karelië')].some(q => P[q].c === 'fi'), trBg:CPROV.tr.some(p => ADJ[p].some(q => P[q].c === 'bg')), cyZee:SEA.has(ek(CPROV.cy[0], ADJ[CPROV.cy[0]][0]))})`);
+  assert.deepEqual(r, { ru: 21, tr: 16, cy: 1, krim: 'ua', ruFi: true, trBg: true, cyZee: true });
+  await ev(`(()=>{ newGame('ru', 1); onGameLoaded(); nat('ru').auto = true; declare('ru', 'ua'); })()`);
+  await play(ev, 120);
+  assert.deepEqual(errors, []);
 });
 
 test('telefoon: het spel start en de balk onderaan past', async t => {

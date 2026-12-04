@@ -34,12 +34,18 @@ async function open(t, { viewport, mobile, acceptDownloads } = {}) {
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('response', r => { if (r.status() >= 400) errors.push(r.status() + ' ' + r.url()); });
   await page.goto(env.base);
-  await page.waitForFunction('typeof MAPNAME !== "undefined" && MAPNAME === "europe" && !UI.loading');
+  await waitFor(page, 'typeof MAPNAME !== "undefined" && MAPNAME === "europe" && !UI.loading');
   t.after(() => ctx.close());
   // ev: een expressie in de pagina uitvoeren (ziet alle globale let/const van het spel; de CSP blijft aan)
   return { page, errors, ev: s => page.evaluate(s) };
 }
+// wachten tot een expressie waar is. Niet met page.waitForFunction: die gebruikt bij herhalen eval, en dat blokkeert de CSP (terecht)
+async function waitFor(page, expr, ms = 15000){
+  const t0 = Date.now();
+  while(Date.now() - t0 < ms){ if(await page.evaluate(expr).catch(() => false)) return; await new Promise(r => setTimeout(r, 100)); }
+  throw new Error('wachten mislukt: ' + expr);
+}
 // n dagen doorspelen, beslissingen worden automatisch genomen
 const play = (ev, n) => ev(`(()=>{ G.paused = true; for(let i = 0; i < ${n} && !G.over; i++){ while(G.cards && G.cards.length) resolveCard(G.cards[0].k === 'surr' ? 'conf' : G.cards[0].k === 'conf' ? 'sign' : 'no'); moveUnits(1); G.day++; dailyTick(); } return G.day; })()`);
 
-module.exports = { env, open, play };
+module.exports = { env, open, play, waitFor };

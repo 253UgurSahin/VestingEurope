@@ -2,7 +2,7 @@
    Werkwijze: eerst het netwerk (zo krijg je altijd de nieuwste versie), en lukt dat niet, dan de bewaarde kopie.
    Bij installeren worden de kernbestanden en de Europakaart alvast bewaard; de wereldkaart en de scherpe kaarten
    worden bewaard zodra je ze een keer hebt geladen. Pas VERSIE aan als de lijst met bestanden verandert. */
-const VERSIE = 've-2026-11-26';
+const VERSIE = 've-2026-12-04';
 const KERN = [
   './', 'index.html', 'manifest.webmanifest', 'europe.json',
   'css/fonts.css', 'css/basis.css', 'css/eenvoudig.css', 'css/skin.css',

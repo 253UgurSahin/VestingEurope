@@ -17,7 +17,7 @@ Open daarna http://localhost:8000.
 
 Upload de inhoud van de repo naar een map op je website (de hoofdmap of een submap, beide werken). Nodig zijn:
 `index.html`, `.htaccess`, `manifest.webmanifest`, `sw.js`, `robots.txt`, de vier kaartbestanden (`*.json`) en de mappen
-`css/`, `js/`, `fonts/` en `icons/`. Niet nodig: `.git`, `.github`, `tests/`, `README.md`.
+`css/`, `js/`, `fonts/` en `icons/`. Niet nodig: `.git`, `.github`, `tests/`, `tools/`, `README.md`.
 
 - Geen PHP, database of Node nodig; elke host die bestanden serveert werkt.
 - `.htaccess` (Apache, de meeste shared hosting) pakt de bestanden in (kaarten 4 tot 5 keer kleiner), regelt de cache en zet
@@ -77,7 +77,7 @@ tekst, foutmelding bij een ontbrekende kaart, telefoonformaat. Op GitHub draaien
   - *Infrastructuur*: wegen van niveau 1 tot 5 per provincie (sneller rijden, meer aanvoer); kaartmodus Infrastructuur, tik op een eigen provincie om aan te leggen; de generaal legt zelf wegen naar het front.
   - *Onderzoek*: acht richtingen met drie niveaus en twee onderzoeksplaatsen (drie vanaf 20 fabrieken); geen focusboom.
 - **Vormgeving**: militair (veldgrijs en messing, stafkaart met raster, NAVO-tekens op de fiches; plaatjes kan ook in de instellingen) en compact, met een schaal die de schermhoogte volgt (telefoon tot 5K2K). Meldingen staan bovenaan, één tegelijk, en alleen wat jou direct raakt; de rest staat in het logboek. Beslissingen verschijnen ook bovenaan: dringende (overgave, eigen capitulatie, kernaanval) open en met pauze, voorstellen als één regel die je openklapt en die na 14 dagen vervalt.
-- **Twee kaarten**: Europa (285 provincies, 38 landen) en de wereld (1576 provincies, 175 landen). Elk land heeft een kleur die duidelijk verschilt van zijn buren; rivieren, steden, terrein en **oversteekplaatsen** (zeeroutes met ankers en veertekens) staan op de kaart.
+- **Twee kaarten**: Europa (324 provincies, 41 landen, met West-Rusland tot de Wolga, Turkije en Cyprus; de Krim hoort bij Oekraïne) en de wereld (1576 provincies, 175 landen). Elk land heeft een kleur die duidelijk verschilt van zijn buren; rivieren, steden, terrein en **oversteekplaatsen** (zeeroutes met ankers en veertekens) staan op de kaart.
 - **Kaartmodi** (toetsen 5–9): politiek, terrein, aanvoer, diplomatie, industrie. Minimap rechtsonder.
 - **Leger**: divisies uit bataljons (eigen ontwerpen), frontbreedte, aanvoer, ingraven, bunkers, luchtmacht met missiezones, parachutisten en mariniers.
 - **Generaal** (auto-generaal): voert het leger voor je. Hij trekt troepen samen voor een aanval, bewaakt de hoofdstad, breekt uit een omsingeling, belegert vestingen, stuurt niet meer troepen dan de vijand waard is en vecht ook vanuit het land van bondgenoten. Met *Positie* houd je divisies buiten zijn bereik.

@@ -1,2 +1,4 @@
 .claude/
 node_modules/
+tools/kaart/node_modules/
+tools/kaart/bron/

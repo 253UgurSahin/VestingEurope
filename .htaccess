@@ -50,4 +50,4 @@ DirectoryIndex index.html
 <FilesMatch "^(README\.md|package(-lock)?\.json)$">
   Require all denied
 </FilesMatch>
-RedirectMatch 404 /(\.git|\.github|\.claude|tests)(/|$)
+RedirectMatch 404 /(\.git|\.github|\.claude|tests|tools)(/|$)
