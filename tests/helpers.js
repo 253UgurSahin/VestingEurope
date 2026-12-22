@@ -46,7 +46,9 @@ async function waitFor(page, expr, ms = 15000){
   while(Date.now() - t0 < ms){ if(await page.evaluate(expr).catch(() => false)) return; await new Promise(r => setTimeout(r, 100)); }
   throw new Error('wachten mislukt: ' + expr);
 }
+// vast toeval in de pagina: dezelfde test speelt dan elke keer hetzelfde spel
+const zaad = n => `(() => { let a = ${n}*7919 + 13; Math.random = () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0)/4294967296; }; })()`;
 // n dagen doorspelen, beslissingen worden automatisch genomen
-const play = (ev, n) => ev(`(()=>{ G.paused = true; for(let i = 0; i < ${n} && !G.over; i++){ while(G.cards && G.cards.length) resolveCard(G.cards[0].k === 'surr' ? 'conf' : G.cards[0].k === 'conf' ? 'sign' : 'no'); moveUnits(1); G.day++; dailyTick(); } return G.day; })()`);
+const play = (ev, n) => ev(`(()=>{ G.paused = true; ${zaad('(G.day + 1)')}; for(let i = 0; i < ${n} && !G.over; i++){ while(G.cards && G.cards.length) resolveCard(G.cards[0].k === 'surr' ? 'conf' : G.cards[0].k === 'conf' ? 'sign' : 'no'); moveUnits(1); G.day++; dailyTick(); } return G.day; })()`);
 
-module.exports = { env, open, play, waitFor };
+module.exports = { env, open, play, waitFor, zaad };

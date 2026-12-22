@@ -2,20 +2,45 @@
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { open, play, waitFor } = require('./helpers');
+const { open, play, waitFor, zaad } = require('./helpers');
 
-const begin = (land, niveau) => `(()=>{ SET.easy = false; SET.strat = true; newGame('${land}', ${niveau}); onGameLoaded(true); G.paused = true; renderAll(); })()`;
+const begin = (land, niveau) => `(()=>{ ${zaad(1)}; SET.easy = false; SET.strat = true; newGame('${land}', ${niveau}); onGameLoaded(true); G.paused = true; renderAll(); })()`;
 
-test('een nieuw spel beginnen met de knoppen, en de drie eerste stappen', async t => {
+test('een nieuw spel beginnen met de knoppen, en de vier eerste stappen', async t => {
   const { page, errors, ev } = await open(t);
   await page.click('[data-m="new"]'); await ev(`(()=>{ UI.pick = 'de'; renderAll(); })()`);
   await page.click('.stl[data-ezmode="2"]'); await page.click('.nv[data-pd="1"]'); await page.click('[data-pk="start"]');
-  await waitFor(page, 'G && !UI.intro'); assert.deepEqual(await ev('[G.player, G.diff, stratOn(), G.day]'), ['de', 1, true, 0]);
-  await ev('G.paused = true'); assert.equal(await ev('fscAt()[0]'), 'prod');
+  await waitFor(page, 'G && !UI.intro'); assert.deepEqual(await ev('[G.player, G.diff, stratOn(), G.day, G.paused]'), ['de', 1, true, 0, true], 'Commandant begint op pauze');
+  assert.equal(await ev('fscAt()[0]'), 'prod');
   await page.click('[data-cmd^="fsc"]'); await waitFor(page, `UI.sheet === 'prod'`); await page.click('#sheet [data-cmd^="rq:inf"]'); assert.ok(await ev(`G.rq.some(x => x.k === 'inf')`));
   const twee = await ev('fscAt()[0]'); assert.notEqual(twee, 'prod');
   await ev(`(()=>{ declare('de', 'pl'); cmdDo('army:' + G.armies[0].id); cmdProvince(CN.pl.cap); })()`);
   assert.equal(await ev('G.armies[0].plan.k'), 'att'); assert.equal(await ev(`!!G.fs.att`), true);
+  await waitFor(page, `document.body.classList.contains('fsc-tijd')`); await page.click('#playBtn'); await waitFor(page, 'G.day > 0 || G.frac > 0'); assert.equal(await ev('G.paused'), false, 'de laatste stap start de tijd');
+  assert.deepEqual(errors, []);
+});
+
+test('op dag 0 ligt er nog geen oorlogsdoel klaar: meteen oorlog is een verrassingsaanval met een prijs', async t => {
+  const { page, errors, ev } = await open(t); await ev(begin('de', 1)); await ev(`(()=>{ UI.info = CN.pl.cap; renderAll(); })()`);
+  assert.deepEqual(await ev(`['just:pl', 'war:pl', 'decl:pl'].map(a => !!document.querySelector('[data-act="' + a + '"]'))`), [true, true, false]);
+  const ws = await ev(`nat('de').ws`); await page.click('[data-act="war:pl"]'); await page.click('[data-act="war:pl"]');
+  assert.equal(await ev(`atWar('de', 'pl')`), true); assert.equal(ws - await ev(`nat('de').ws`), 10, 'een verrassingsaanval kost 10% oorlogssteun');
+  assert.deepEqual(errors, []);
+});
+
+test('de getoonde kans van een aanval klopt met hoe vaak zo een aanval slaagt', async t => {
+  const { errors, ev } = await open(t);
+  const uit = await ev(`(()=>{ ${zaad(3)};
+    const kies = L => L[Math.floor(Math.random()*L.length)], dag = () => { while(G.cards.length) resolveCard(G.cards[0].k === 'surr' ? 'conf' : G.cards[0].k === 'conf' ? 'sign' : 'no'); moveUnits(1); G.day++; dailyTick(); }, uit = [], teken = renderAll; renderAll = renderOver = () => {}; SET.easy = false; SET.strat = true;
+    for(let i = 0; i < 50; i++){ const me = kies(['de', 'fr', 'it', 'pl', 'es', 'tr', 'nl', 'se', 'ro', 'hu', 'ua', 'gr', 'cz', 'bg', 'at']); newGame(me, i % 4); onGameLoaded(true); G.paused = true; for(let d = 5 + Math.floor(Math.random()*40); d-- && !G.over;) dag(); if(G.over) continue;
+      const L = neighbors(me).filter(x => alive(x) && !friendly(me, x) && !(truceLeft(me, x) > 0)), A = G.armies.find(x => x.ids.length > 2); if(!L.length || !A) continue; const e = kies(L); genCfg().prep = e; if(!atWar(me, e)) declare(me, e);
+      const D = owned(e).filter(p => { const o = planOdds(A, p); return o && o.n <= 4; }); if(!D.length) continue; const doel = kies(D); act('plan', A.id, 'att', doel); let k = null, start = 0, raak = 0;
+      for(let d = 0; d < 70 && !G.over && A.ids.length; d++){ const go = A.plan.st === 'go'; if(!go && start) break; if(!go){ const o = opOdds(A); if(o) k = o.k; } else start = 1; dag(); if(G.ctrl[doel] === me){ raak = 1; break; } if(A.plan.k !== 'att') break; } if(start && k != null) uit.push([k, raak]); }
+    renderAll = teken; return uit; })()`);
+  const gem = (L, i) => L.reduce((s, x) => s + x[i], 0)/L.length, hoog = uit.filter(x => x[0] >= 0.8), laag = uit.filter(x => x[0] < 0.4), tekst = L => L.length + ' aanvallen, beloofd ' + gem(L, 0).toFixed(2) + ', gelukt ' + gem(L, 1).toFixed(2);
+  t.diagnostic(tekst(uit) + ' · hoge kans: ' + tekst(hoog) + ' · lage kans: ' + tekst(laag));
+  assert.ok(uit.length >= 25, 'genoeg aanvallen gespeeld: ' + uit.length); assert.ok(Math.abs(gem(uit, 0) - gem(uit, 1)) < 0.2, tekst(uit));
+  assert.ok(gem(hoog, 1) > 0.7, tekst(hoog)); if (laag.length >= 5) assert.ok(gem(laag, 1) < 0.6, tekst(laag));
   assert.deepEqual(errors, []);
 });
 
@@ -23,7 +48,7 @@ test('een aanval wordt voorbereid, begint vanzelf en verovert terrein; verdedige
   const { errors, ev } = await open(t);
   await ev(begin('de', 1)); await ev(`(()=>{ declare('de', 'pl'); act('plan', G.armies[0].id, 'att', CN.pl.cap); act('plan', G.armies[1].id, 'def', null); })()`);
   assert.equal(await ev('G.armies[0].plan.st'), 'prep'); await play(ev, 12); const pr = await ev('G.armies[0].plan.pr'); assert.ok(pr > 0, 'het leger verzamelt zich en de voorbereiding loopt op: ' + pr);
-  await play(ev, 34); assert.ok(await ev(`G.armies[0].plan.st !== 'prep' || G.armies[0].plan.k !== 'att'`), 'de aanval is begonnen');
+  let begonnen = false; for (let i = 0; i < 17; i++) { await play(ev, 2); begonnen ||= await ev(`G.armies[0].plan.st === 'go' || G.armies[0].plan.k !== 'att'`); } assert.ok(begonnen, 'de aanval begint vanzelf');
   assert.ok(await ev(`owned('de').length`) > 16, 'er is terrein veroverd');
   assert.equal(await ev('G.armies[1].plan.k'), 'def'); assert.deepEqual(errors, []);
 });

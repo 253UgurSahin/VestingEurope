@@ -8,11 +8,12 @@
    · vrij       {k:'vrij'}     : de generaal beslist zelf, zonder bonus. Alle vrije legers samen zijn één leger voor aiArmy.
    Vijandelijke landen werken met dezelfde regels: G.off bevat hun aangekondigde offensieven (offDay).
    De rest van het spel roept alleen aan: cmdDay, offDay, genMul (13), entMax, drawPlans en de knoppen in 13d. */
-const OP_B = 0.4, OP_D = 18, OP_R = 1/10;      // volle voorbereiding: +40% aanval · na 18 dagen is de vaart eruit · per dag 1/10 voorbereid
+const OP_B = 0.4, OP_D = 18, OP_R = 1/10;      // volle voorbereiding: +40% aanval · een offensief van de vijand duurt 18 dagen · per dag 1/10 voorbereid
+const OP_VAART = [10, 14, 8];                  // zo lang houdt jouw aanval vaart: 10 dagen, +14 bij volle voorbereiding, +8 bij een blitz (dan komt hij ook verder)
 const OP_RAIL = 1.6, OP_MOM = 12, OP_NU = 2.6; // met een opdracht per spoor: 1,6× zo snel door eigen gebied · na een zege 12 dagen lang half voorbereid beginnen · bij zoveel overmacht meteen gaan
 const OP_DEF = 0.25;                           // een leger met de opdracht verdedigen: +25% verdediging, los van het ingraven
 const DEF_GEN = {mode:'def', need:1.6};       // verdedigen zonder eigen plek: de generaal houdt het hele front en pakt alleen eigen grond terug
-const OP_BZ = 0.2, OP_BZCP = 25;               // blitz voor één leger: +20%, kost 25 bevelpunten
+const OP_BZ = 0.2, OP_BZV = 1.5, OP_BZCP = 25; // blitz voor één leger: +20% aanval en anderhalf keer zo snel, kost 25 bevelpunten
 const OP_AIB = [0, 0.15, 0.25, 0.35], OFF_EVERY = [0, 60, 42, 30], OFF_PREP = 12, OFF_WARN = [0, 12, 10, 8];   // offensieven van de vijand per niveau
 // de vrije generaal per niveau: Makkelijk en Normaal veroveren vanzelf, op Moeilijk pakt hij alleen wat voor het grijpen ligt, op Zwaar houdt hij de linie
 const VRIJ = [{mode:'bal', need:1.3}, {mode:'bal', need:1.5}, {mode:'bal', need:2.8}, {mode:'def', need:2.2}];
@@ -26,11 +27,25 @@ const opFree = u => !u.att && !u.path.length && !u.man && !u.hold && !u.gst && u
 const opAt = us => { let x = 0, y = 0; for(const u of us){ const a = P[u.loc].a; x += a[0]; y += a[1]; } return us.length ? [x/us.length, y/us.length] : null; };
 const hpush = (h, k, v) => { h.push([k, v]); let i = h.length - 1; while(i > 0){ const j = (i - 1) >> 1; if(h[j][0] <= h[i][0]) break; [h[i], h[j]] = [h[j], h[i]]; i = j; } };
 const hpop = h => { const t = h[0], l = h.pop(); if(h.length){ h[0] = l; let i = 0; for(;;){ const a = 2*i + 1, b = a + 1; let m = i; if(a < h.length && h[a][0] < h[m][0]) m = a; if(b < h.length && h[b][0] < h[m][0]) m = b; if(m === i) break; [h[i], h[m]] = [h[m], h[i]]; i = m; } } return t; };
-// kans op een doorbraak bij krachtsverhouding r, als percentage: 1 op 1 is ongeveer een muntje opgooien
-const oddPct = r => r === Infinity ? 100 : Math.round(100 / (1 + Math.exp(-3.6*(r - 0.95))));
-const oddCls = r => r >= 1.25 ? 'g' : r >= 0.85 ? 'y' : 'r';
+/* Kans dat een aanval zijn doel haalt voordat de vaart eruit is. Gemeten in 2055 uitgespeelde aanvallen op alle niveaus, dus zegt de kaart 70%, dan
+   lukt het ook ongeveer 7 van de 10 keer. r = kracht tegen de eerste provincie, q = kracht tegen alles wat de vijand op en rond de route heeft,
+   n = provincies te gaan, pr = voorbereiding (0..1), bz = blitz. Verander je de regels van een aanval, meet dan opnieuw (tests/commandant.test.js bewaakt het). */
+const opKans = (r, q, n, pr, bz) => 1/(1 + Math.exp(-(0.89 + 1.76*Math.log(clamp(1.4*r, 0.165, 3)) + 0.91*Math.log(clamp(1.4*q, 0.165, 6.05)) - 0.89*(n - 1) - 0.97*(1 - pr) + (bz ? 0.33 : 0))));
+const OP_RING = [1, 0.7, 0.4, 0.2];   // wat 0, 1, 2 of 3 provincies van de route af staat, telt zo zwaar mee
+function opRond(us, rt){
+  if(!us.length) return 0;
+  const me = us[0].c, e = G.ctrl[rt[rt.length - 1]], seen = new Set(rt); let F = rt, d = 0, a = 0;
+  OP_RING.forEach((w, k) => {
+    for(const p of F) for(const u of IDX[p] || []) if(u.c !== me && !friendly(me, u.c) && (u.c === e || atWar(me, u.c) || friendly(e, u.c))) d += w*defPlain(u, p);
+    if(k < 3){ const N = []; for(const p of F) for(const q of ADJ[p]) if(!seen.has(q)){ seen.add(q); N.push(q); } F = N; }
+  });
+  for(const u of us) a += atkPlain(u);
+  return a/Math.max(1, d);
+}
+const oddPct = k => Math.round(100*k), oddCls = k => k >= 0.7 ? 'g' : k >= 0.45 ? 'y' : 'r';
 
 /* ---- bonus van een lopende operatie (via genMul in atkPlain, dus overal: gevecht, voorspelling en kaart) ---- */
+const opDuur = o => o.c !== G.player ? OP_D : OP_VAART[0] + OP_VAART[1]*(o.pr0 || 0) + (o.bz === 2 ? OP_VAART[2] : 0);   // hoeveel dagen vaart zit er in deze aanval?
 const opBonus = o => o.st !== 'go' || !(o.m > 0) ? 0 : (o.c === G.player ? OP_B : OP_AIB[G.diff] || 0) * o.pr * (0.35 + 0.65*o.m) + (o.bz === 2 ? OP_BZ : 0);
 // ingraven: gewoon tot 20%, een leger met de opdracht verdedigen tot 35% (een verdediger 45%) en twee keer zo snel
 const isDef = u => { if(!ARMYOF.size || u.c !== G.player || !stratOn()) return null; const a = ARMYOF.get(u.id); return a && a.plan && a.plan.k === 'def' ? a : null; };
@@ -38,7 +53,7 @@ const isDef = u => { if(!ARMYOF.size || u.c !== G.player || !stratOn()) return n
 const fallAt = u => isDef(u) ? 40 : 20;
 function entUp(u){ const a = isDef(u); u.ent = a ? Math.max(u.ent || 0, Math.min(a.gen.tr === 'def' ? 45 : 35, (u.ent || 0) + 2)) : Math.max(Math.min(u.ent || 0, 45), Math.min(20, (u.ent || 0) + 1)); }
 // een leger met een opdracht reist per spoor door eigen gebied
-const opMove = (u, nx) => { if(u.c !== G.player || !ARMYOF.size || !stratOn()) return 1; const a = ARMYOF.get(u.id); return a && a.plan && a.plan.k !== 'vrij' && G.ctrl[nx] === u.c && G.ctrl[u.loc] === u.c && !SEA.has(ek(u.loc, nx)) ? OP_RAIL : 1; };
+const opMove = (u, nx) => { if(u.c !== G.player || !ARMYOF.size || !stratOn()) return 1; const a = ARMYOF.get(u.id), o = a && a.plan; if(!o || o.k === 'vrij' || SEA.has(ek(u.loc, nx))) return 1; const v = o.st === 'go' && o.bz === 2 ? OP_BZV : 1; return G.ctrl[nx] === u.c && G.ctrl[u.loc] === u.c ? Math.max(OP_RAIL, v) : v; };
 function opIndex(){
   OPOF = new Map(); if(!stratOn()) return;
   for(const a of G.armies) if(a.plan && a.plan.k === 'att'){ a.plan.c = G.player; for(const id of a.ids) OPOF.set(id, a.plan); }
@@ -157,7 +172,7 @@ function opHit(c, t, us, need, used, full){
 function opStep(o, us){
   const c = o.c; if(G.ctrl[o.goal] === c) return 'win';
   const R = opRoute(c, o.goal, opAt(us), o.rt); if(!R) return 'weg';
-  const T = R.path[0]; o.rt = R.path; o.d = (o.d || 0) + 1; o.m = Math.max(0, (o.m || 0) - 1/OP_D);
+  const T = R.path[0]; o.rt = R.path; o.d = (o.d || 0) + 1; o.m = Math.max(0, (o.m || 0) - 1/opDuur(o));
   if(!atWar(c, G.ctrl[T])) return 'weg';
   const S = opStage(c, T); o.A = S.A;
   const by = new Map(); for(const u of us) if(!u.att && !u.path.length){ const l = by.get(u.loc); l ? l.push(u) : by.set(u.loc, [u]); }
@@ -179,7 +194,7 @@ function opStep(o, us){
   opGather(c, us, S);
   if(!act) act = us.some(u => u.att || u.path.length && atWar(c, G.ctrl[u.path[u.path.length - 1]])) ? 1 : 0;
   o.sk = act ? 0 : (o.sk || 0) + 1;
-  return o.sk >= 9 ? 'vast' : o.m <= 0 && (!act || o.d > OP_D + 8) ? 'op' : '';
+  return o.sk >= 9 ? 'vast' : o.m <= 0 && (!act || o.d > opDuur(o) + 8) ? 'op' : '';
 }
 
 /* ---- jouw legers: elke dag de opdracht uitvoeren ---- */
@@ -199,7 +214,7 @@ function cmdSane(){
     const o = a.plan; if(o == null) return;
     if(!isO(o) || !hasK(ORD, o.k) || o.k === 'att' && !prov(o.goal)) a.plan = {k:'vrij'};
     else if(o.k === 'def'){ if(!prov(o.at)) o.at = null; }
-    else if(o.k === 'att'){ o.st = o.st === 'go' ? 'go' : 'prep'; o.pr = num(o.pr, 0, 0, 1); if(o.st === 'go') o.m = num(o.m, 0.5, 0, 1); o.A = provs(o.A); o.rt = provs(o.rt); if(!o.rt.length){ o.rt = null; o.st = 'prep'; } }
+    else if(o.k === 'att'){ o.st = o.st === 'go' ? 'go' : 'prep'; o.pr = num(o.pr, 0, 0, 1); if(o.st === 'go'){ o.m = num(o.m, 0.5, 0, 1); o.pr0 = num(o.pr0, o.pr, 0, 1); } o.A = provs(o.A); o.rt = provs(o.rt); if(!o.rt.length){ o.rt = null; o.st = 'prep'; } }
   });
   if(G.fleets != null){
     const nz = navZones().length; G.fleets = uniq(arr(G.fleets)); G.fid = G.fleets.reduce((m, f) => Math.max(m, f.id), num(G.fid, 0, 0, 1e9));
@@ -386,13 +401,16 @@ function paraGo(a){
 function opWon(a){
   const g = a.plan.goal; planSet(a, {k:'def', at:g}); a.mom = G.day + OP_MOM; genXp(a, 12); toast(a.nm + ': ' + P[g].n + ' bereikt! Kies het volgende doel: het leger is al half klaar', 'good', 'goal' + a.id);
 }
-// kans van slagen bij het eerste doel: nu, en met volle voorbereiding
+// r = verhouding bij de eerste provincie zoals het nu is · k = kans om het doel te halen als je nu gaat (of verder gaat), met wat er al staat · kv = met het hele leger en volle voorbereiding
 function opOdds(a){
   const o = a.plan, T = o.rt && o.rt[0]; if(!T) return null;
   const us = opFit(armyU(a)).filter(u => u.hp >= 40), S = o.A || [], near = us.filter(u => S.includes(u.loc) || ADJ[u.loc].some(n => S.includes(n)));
   const L = near.length >= us.length*0.5 ? near : us; if(!L.length) return null;
-  const b = battleOdds(L.map(u => ({...u, path:[], loc:S.includes(u.loc) ? u.loc : S[0] || u.loc})), T), k = o.st === 'go' ? 1 : (1 + OP_B*(o.pr || 0) + (o.bz ? OP_BZ : 0));
-  return {T, r:b.r*k, full:b.r*(o.st === 'go' ? 1 : 1 + OP_B + (o.bz ? OP_BZ : 0)), n:b.n, tags:b.tags};
+  const bo = V => battleOdds(V.map(u => ({...u, path:[], loc:S.includes(u.loc) ? u.loc : S[0] || u.loc})), T);
+  const b = bo(L), go = o.st === 'go', x = go ? 1 + opBonus(o) : 1, q = opRond(us, o.rt)/x, n = o.rt.length;
+  // onderweg telt de vaart die er nog in zit: 10 dagen staat gelijk aan een aanval zonder voorbereiding, 24 aan een volledig voorbereide
+  const pr = go ? clamp((o.m*opDuur(o) - OP_VAART[0])/OP_VAART[1], -0.7, 1.3) : o.pr || 0, bz = !go && o.bz;
+  return {T, r:go ? b.r : b.r*(1 + OP_B*pr + (bz ? OP_BZ : 0)), k:opKans(b.r/x, q, n, pr, bz), kv:go ? 0 : opKans(L.length < us.length ? bo(us).r : b.r, q, n, 1, bz), n:b.n, tags:b.tags};
 }
 
 /* ---- offensieven van de vijand: aangekondigd, met een teller, en daarna uitgeput ---- */

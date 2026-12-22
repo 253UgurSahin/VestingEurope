@@ -141,4 +141,4 @@ body.strat .al .ic{width:1.35rem;height:1.35rem} body.strat .al b{position:absol
 /* eerste stappen: kaartje onderin en een lichtring om waar je moet tikken */
 #strip .fsc{gap:.6rem} .fsc .fig{width:2.9rem;height:2.5rem;margin:-.35rem 0} .fsc .dots{display:inline-flex;gap:.25rem} .fsc .dots i{width:.5rem;height:.5rem;border-radius:50%;background:var(--a3)} .fsc .dots i.ok{background:var(--ok)} .fsc .dots i.on{background:var(--accent)} .fsc .btn{margin-left:auto}
 @keyframes fsring{50%{box-shadow:inset 0 0 0 2px var(--accent), 0 0 .9rem rgba(226,196,106,.55)}}
-body.fsc-prod #bar [data-sheet="prod"],body.fsc-prod .tt[data-cmd="rq:inf"],body.fsc-war #strip [data-act^="just:"],body.fsc-plan #armybar .ac:not(.nav):not(.plus):not(.leeg),body.fsc-plan #armypanel .o-att{animation:fsring 1.5s ease-in-out infinite}
+body.fsc-tijd #playBtn,body.fsc-prod #bar [data-sheet="prod"],body.fsc-prod .tt[data-cmd="rq:inf"],body.fsc-war #strip [data-act^="just:"],body.fsc-plan #armybar .ac:not(.nav):not(.plus):not(.leeg),body.fsc-plan #armypanel .o-att{animation:fsring 1.5s ease-in-out infinite}

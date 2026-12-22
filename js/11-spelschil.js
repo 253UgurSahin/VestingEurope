@@ -555,6 +555,7 @@ function startGame(){
   const dl = dailyOf(), daily = UI.dailyKey === dl.key && dl.c === c && dl.map === MAPNAME && UI.diff === dl.diff;
   UI.pick = null; UI.dailyKey = null;
   newGame(c, UI.diff, daily ? null : UI.opt, daily ? 1936 : UI.year); if(daily) G.daily = dl.key;
+  if(SET.strat && !SET.easy) G.paused = true;   // Commandant: eerst je plan maken, dan pas de tijd starten
   veilFlash(cname(c), DIFF[UI.diff].name + ' · ' + MAPS[MAPNAME].name);
   onGameLoaded(true); netOpenStraks();
 }

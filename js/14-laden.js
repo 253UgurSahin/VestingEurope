@@ -33,9 +33,11 @@ const G_LST = 'air battles tmpl cards obj lend armies off weak fleets rq bq log 
 function soortSchoon(g){
   const isO = v => !!v && typeof v === 'object' && !Array.isArray(v);
   for(const k of G_OBJ) if(g[k] !== undefined && !isO(g[k])) delete g[k]; for(const k of G_LST) if(g[k] !== undefined) Array.isArray(g[k]) ? g[k] = g[k].filter(x => k === 'tmpl' || k === 'newAch' ? x != null : isO(x)) : delete g[k];
-  if(g.obj) g.obj = g.obj.filter(o => o.c == null || hasK(CN, o.c)); if(g.cards) g.cards = g.cards.filter(c => typeof c.k === 'string' && (c.e == null || hasK(CN, c.e)) && (c.p == null || hasK(P, c.p)));
+  if(g.obj) g.obj = g.obj.filter(o => hasK(DOELLOON, o.k) && (o.c == null || hasK(CN, o.c))); if(g.cards) g.cards = g.cards.filter(c => typeof c.k === 'string' && (c.e == null || hasK(CN, c.e)) && (c.p == null || hasK(P, c.p)));
   g.hold ||= {}; g.peaceCd ||= {}; if(g.stats) for(const k of ['lost', 'caps', 'coal', 'wins', ...Object.keys(g.stats)]) if(!Number.isFinite(g.stats[k])) g.stats[k] = 0;
   for(const k of ['ae', 'wg', 'aiJust', 'rel', 'relB', 'relM', 'pact', 'access', 'ally', 'prot', 'protD']) if(g[k]) for(const c in g[k]){ const v = g[k][c]; if(!hasK(CN, c) || !(k === 'relM' ? isO(v) : k === 'prot' ? hasK(CN, v) : Number.isFinite(v))) delete g[k][c]; }   // per land: een getal (dag of houding), behalve de redenen (relM) en de beschermheer (prot)
+  const okT = t => isO(t) && hasK(CN, t.by) && Number.isFinite(t.day);   // vredesverdragen: per verliezer de laatste, met de vorige erachter
+  if(g.tr) for(const c in g.tr){ if(!hasK(CN, c) || !okT(g.tr[c])){ delete g.tr[c]; continue; } for(let t = g.tr[c]; t; t = t.prev) if(t.prev !== undefined && !okT(t.prev)) delete t.prev; }
   if(!Number.isInteger(g.diff) || !DIFF[g.diff]) g.diff = 1; if(g.just && (!isO(g.just) || !hasK(CN, g.just.c))) g.just = null; if(g.over != null && typeof g.over !== 'string') g.over = null;
   for(const c of CIDS){ const n = g.nations[c]; for(const [k, d] of [['capB', 8], ['mobil', 0], ['cp', 25], ['ro', 0], ['blitz', -1], ['ppd', 0]]) if(!Number.isFinite(n[k])) n[k] = d; if(!Array.isArray(n.q)) n.q = []; n.q = n.q.filter(isO); if(!isO(n.cd)) n.cd = {}; if(!isO(n.tech)) n.tech = {}; for(const k of ['inf', 'arm', 'air']) if(!Number.isFinite(n.tech[k])) n.tech[k] = 0; }
 }

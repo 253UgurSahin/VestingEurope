@@ -339,7 +339,7 @@ function renderStrip(){
         : '<span class="chip2" title="Alle bouwplekken in gebruik">' + ic('fab') + 'plekken vol</span>';
     }
     if(c !== me && !atWar(me, c) && alive(c) && !tl && !dipBound(c)){
-      const wg = (G.wg[c] || 0) >= G.day, busy = G.just && G.just.c === c;
+      const wg = wgKlaar(c), busy = G.just && G.just.c === c;
       const ae = Math.round(G.ae[c] || 0);
       if(ae) h = h.replace('</span></div><div class="acts">', '<span class="chip2' + (ae >= COAL_THR()*0.7 ? ' hot' : '') + '" title="Hoe bang ' + esc(cname(c)) + ' voor je is (coalitie bij ' + COAL_THR() + ')">' + ic('agr') + ae + '</span></span></div><div class="acts">');
       if(prepOf(me) === c) h += '<span class="chip2" title="Deel van je leger aan de grens met ' + esc(cname(c)) + '">' + ic('gen') + pct(prepReady(me, c)) + '% klaar</span>';

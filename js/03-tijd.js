@@ -836,6 +836,7 @@ function neighbors(c){
   for(const p of owned(c)) for(const n of ADJ[p]){ const o = G.ctrl[n]; if(o !== c && !LONG.has(ek(p, n))) s.add(o); }
   return NB[c] = [...s].filter(alive);
 }
+const wgKlaar = c => G.wg[c] != null && G.wg[c] >= G.day;   // ligt er een geldig oorlogsdoel klaar? (zonder doel ook op dag 0 niet)
 function declare(a, b, joining){
   if(atWar(a,b) || !alive(a) || !alive(b)) return;
   if(G.truce && truceLeft(a, b) > 0 && a !== G.player) return;   // bestand na capitulatie
@@ -843,7 +844,7 @@ function declare(a, b, joining){
   fxeBaseSplit(a, b);   // wat de ander bij het begin al heeft, hoort niet (meer) bij jouw grondgebied
   G.wars[wk(a,b)] = G.day;
   if(G.aggr){
-    const just = a !== G.player || (G.wg[b] || 0) >= G.day;
+    const just = a !== G.player || wgKlaar(b);
     G.aggr[wk(a,b)] = {a, just};
     if(a === G.player && !joining){
       delete G.wg[b];

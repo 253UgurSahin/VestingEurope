@@ -795,7 +795,7 @@ function fitCountry(c){
   const use = near.length ? near : ps;
   let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
   for(const p of use){ const [x,y] = P[p].a; x0=Math.min(x0,x); y0=Math.min(y0,y); x1=Math.max(x1,x); y1=Math.max(y1,y); }
-  const m = Math.max(40, 300/KM);
+  const m = Math.max(40, 200/KM);   // rand om het land: ruim genoeg voor de buren, krap genoeg om je eigen troepen uit elkaar te houden
   fitBox(x0-m, y0-m, x1+m, y1+m, 1.1);
 }
 // vredesconferentie: zet het verslagen land in het vrije deel van het scherm, naast of boven de kaart met eisen

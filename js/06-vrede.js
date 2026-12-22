@@ -466,7 +466,7 @@ function udTick(){
   const me = G.player, k = G.day <= 3 ? Math.round(UD.res * udBase(me)) : 0;
   if(!k) return;
   for(let i = 0; i < k; i++){ const loc = spawnLoc(me, 'unit'); if(loc) spawn(me, 'inf', loc); }
-  toast('Volksleger: ' + k + (k === 1 ? ' divisie' : ' divisies') + ' reservisten opgeroepen. Je bonus als klein land staat in Overzicht', 'good', 'ud');
+  toast('Volksleger: ' + k + (k === 1 ? ' divisie' : ' divisies') + ' extra, omdat je land klein is', 'good', 'ud');
 }
 // de bonus in getallen (voor het keuzescherm en het overzicht); ud = de factor van nu, of die bij de start
 function udFacts(c, ud, diff){
