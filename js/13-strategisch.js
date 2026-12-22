@@ -443,10 +443,21 @@ function drawFleets(ctx, u1){
   const at = {};
   for(const f of G.fleets){
     if(f.zone == null || !Z[f.zone]) continue;
-    const z = Z[f.zone], k = at[z.id] = (at[z.id] || 0) + 1, [x0, y0] = toScreen(z.lx ?? z.x, z.ly ?? z.y), x = x0 + (k - 1) * 34*u1 - 0*u1, y = y0 - 4*u1, w = 32*u1, h = 15*u1;
-    ctx.fillStyle = UI.fleet === f.id ? '#C9A44A' : '#1E2A36'; ctx.strokeStyle = 'rgba(10,10,6,.9)'; ctx.lineWidth = 1.5;
+    const z = Z[f.zone], k = at[z.id] = (at[z.id] || 0) + 1, [x0, y0] = toScreen(z.lx ?? z.x, z.ly ?? z.y), n = Math.round(shipN(f.ships)), sel = UI.fleet === f.id;
+    if(o3on()){   // het grootste schip van de vloot, met het aantal schepen eronder
+      const sz = o3usz(V.k)*1.15, x = x0 + (k - 1)*sz*0.8, y = y0 + 6*u1, t = ['bb', 'cr', 'dd', 'sub'].find(q => f.ships[q] >= 0.5) || 'dd', col = o3col(me);
+      if(sel){ ctx.beginPath(); ctx.ellipse(x, y, sz*0.5, sz*0.26, 0, 0, Math.PI*2); ctx.fillStyle = 'rgba(255,214,102,.25)'; ctx.fill(); ctx.strokeStyle = '#FFD666'; ctx.lineWidth = 2.4; ctx.stroke(); }
+      if(f.ships.dd + f.ships.cr > 3 && t !== 'sub') o3draw(ctx, 'dd', col, x - sz*0.3, y - sz*0.16, sz*0.62, Q2);
+      if(!o3draw(ctx, t, col, x, y, sz, Q2)) overDirty = true;
+      const w = (n > 9 ? 19 : 14)*u1, h = 13*u1, yy = y + sz*0.13; rrect(ctx, x - w/2 - 1.2, yy - 1.2, w + 2.4, h + 2.4, 3.4); ctx.fillStyle = sel ? '#FFD666' : 'rgba(12,12,7,.92)'; ctx.fill(); rrect(ctx, x - w/2, yy, w, h, 2.6); ctx.fillStyle = f.task === 'raid' ? '#5A3A14' : '#1D3A52'; ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.font = '700 ' + (11*u1).toFixed(1) + 'px ' + FONT_UI; ctx.fillText(String(n), x, yy + h/2 + .6);
+      HITS.push({kind:'fleet', key:f.id, x0:x - sz*0.45, x1:x + sz*0.45, y0:y - sz*0.4, y1:yy + h + 3});
+      continue;
+    }
+    const x = x0 + (k - 1) * 34*u1, y = y0 - 4*u1, w = 32*u1, h = 15*u1;
+    ctx.fillStyle = sel ? '#C9A44A' : '#1E2A36'; ctx.strokeStyle = 'rgba(10,10,6,.9)'; ctx.lineWidth = 1.5;
     ctx.fillRect(x - w/2, y - h/2, w, h); ctx.strokeRect(x - w/2, y - h/2, w, h);
-    ctx.fillStyle = UI.fleet === f.id ? '#1E1806' : '#D8E2EA'; ctx.fillText((f.task === 'raid' ? '▾' : '⚓') + ' ' + Math.round(shipN(f.ships)), x, y + 0.5);
+    ctx.fillStyle = sel ? '#1E1806' : '#D8E2EA'; ctx.fillText((f.task === 'raid' ? '▾' : '⚓') + ' ' + n, x, y + 0.5);
   }
   ctx.restore();
 }
@@ -699,12 +710,25 @@ function navGrid(){
     for(let i = 0; i < gw; i++){ const k = j * gw + i; if(d[k * 4 + 3] > 90) continue; const mx = (i + 0.5) / sc; let b = -1, bd = R;
       for(let q = 0; q < Z.length; q++){ const B = bx[q]; if(mx < B[0] || mx > B[1] || my < B[2] || my > B[3]) continue; const dd = Math.hypot(Z[q].x - mx, Z[q].y - my); if(dd < bd){ bd = dd; b = q; } }
       id[k] = b; if(b >= 0){ acc[b][0] += mx; acc[b][1] += my; acc[b][2]++; } } }
-  for(const z of Z){ const a = acc[z.id]; z.cells = a[2]; z.lx = a[2] ? a[0] / a[2] : z.x; z.ly = a[2] ? a[1] / a[2] : z.y;
-    if(a[2]){ const k = Math.floor(z.ly * sc) * gw + Math.floor(z.lx * sc); if(id[k] !== z.id){   // zwaartepunt op land of in een ander gebied: het dichtstbijzijnde vakje van het eigen gebied
-      let bd = 1e18, bk = -1; for(let q = 0; q < id.length; q++) if(id[q] === z.id){ const dx = (q % gw) / sc - z.lx, dy = Math.floor(q / gw) / sc - z.ly, d2 = dx*dx + dy*dy; if(d2 < bd){ bd = d2; bk = q; } }
-      if(bk >= 0){ z.lx = (bk % gw + 0.5) / sc; z.ly = (Math.floor(bk / gw) + 0.5) / sc; } } } }
-  NZG = {map:MAPNAME, d:DATA, gw, gh, sc, id, cv:document.createElement('canvas'), sig:''}; NZG.cv.width = gw; NZG.cv.height = gh;
+  // het punt van elk gebied dat het verst van land en buren ligt (en niet te ver van het midden): daar liggen de vloten en staat de naam
+  const dist = new Uint16Array(gw * gh);
+  for(let k = 0; k < id.length; k++){ if(id[k] < 0) continue; const i = k % gw, a = i && id[k-1] === id[k] ? dist[k-1] : 0, b = k >= gw && id[k-gw] === id[k] ? dist[k-gw] : 0; dist[k] = Math.min(a, b) + 1; }
+  for(let k = id.length - 1; k >= 0; k--){ if(id[k] < 0) continue; const i = k % gw, a = i < gw - 1 && id[k+1] === id[k] ? dist[k+1] : 0, b = k + gw < id.length && id[k+gw] === id[k] ? dist[k+gw] : 0; dist[k] = Math.min(dist[k], a + 1, b + 1); }
+  const best = Z.map(() => [-1e9, -1]);
+  for(let k = 0; k < id.length; k++){ const v = id[k]; if(v < 0 || dist[k] < 2 && best[v][1] >= 0) continue; const a = acc[v], dx = (k % gw)/sc - a[0]/a[2], dy = Math.floor(k / gw)/sc - a[1]/a[2], q = dist[k] - Math.hypot(dx, dy)*sc*0.3; if(q > best[v][0]) best[v] = [q, k]; }
+  for(const z of Z){ const b = best[z.id][1]; z.cells = acc[z.id][2]; z.lx = b < 0 ? z.x : (b % gw + 0.5)/sc; z.ly = b < 0 ? z.y : (Math.floor(b / gw) + 0.5)/sc; }
+  NZG = {map:MAPNAME, d:DATA, gw, gh, sc, id, cv:document.createElement('canvas'), sig:'', lijn:navLines(id, gw, gh, sc)}; NZG.cv.width = gw; NZG.cv.height = gh;
   return NZG;
+}
+// de grenzen tussen zeegebieden als vloeiende lijnen: vakjesranden aan elkaar rijgen en gladstrijken
+function navLines(id, gw, gh, sc){
+  const at = new Map(), W1 = gw + 1, add = (a, b) => { let q = at.get(a); if(!q) at.set(a, q = []); q.push(b); q = at.get(b); if(!q) at.set(b, q = []); q.push(a); };
+  for(let k = 0; k < id.length; k++){ const v = id[k]; if(v < 0) continue; const i = k % gw, j = (k - i)/gw; if(i < gw - 1 && id[k+1] >= 0 && id[k+1] !== v) add(j*W1 + i + 1, (j + 1)*W1 + i + 1); if(j < gh - 1 && id[k+gw] >= 0 && id[k+gw] !== v) add((j + 1)*W1 + i, (j + 1)*W1 + i + 1); }
+  const out = new Path2D(), seen = new Set(), ek2 = (a, b) => a < b ? a*4e6 + b : b*4e6 + a;
+  const loop = (a, b) => { const L = [a, b]; seen.add(ek2(a, b)); for(;;){ const c = L[L.length-1], n = at.get(c); if(n.length !== 2) break; const d = n[0] === L[L.length-2] ? n[1] : n[0]; if(seen.has(ek2(c, d))) break; seen.add(ek2(c, d)); L.push(d); } return L; };
+  const draw = L => { if(L.length < 8) return; const x = L.map(c => c % W1), y = L.map(c => Math.floor(c / W1)), n = L.length, R = 9; for(let i = 0; i < n; i += i + 4 < n ? 4 : Math.max(1, n - 1 - i)){ const r = Math.min(R, i, n - 1 - i); let a = 0, b = 0; for(let q = i - r; q <= i + r; q++){ a += x[q]; b += y[q]; } a /= (2*r + 1)*sc; b /= (2*r + 1)*sc; i ? out.lineTo(a, b) : out.moveTo(a, b); } };
+  for(const pass of [0, 1]) for(const [a, n] of at){ if(!pass && n.length === 2) continue; for(const b of n) if(!seen.has(ek2(a, b))) draw(loop(a, b)); }
+  return out;
 }
 const seaAt = (mx, my) => { const g = navGrid(), i = Math.floor(mx * g.sc), j = Math.floor(my * g.sc); return i < 0 || j < 0 || i >= g.gw || j >= g.gh ? -1 : g.id[j * g.gw + i]; };
 // zijden in een zeegebied: jij plus wie met jouw vijanden vecht, tegen je vijanden
@@ -723,18 +747,19 @@ function navPaint(){
     const s = A / (A + X); return s >= 0.5 ? [110, 165, 85, Math.round(55 + 60 * s)] : [190, 70, 55, Math.round(55 + 60 * (1 - s))];
   });
   const sig = (zm ? 'z' : 'p') + col.map(c => c.join(',')).join('|'); if(sig === g.sig) return g.cv; g.sig = sig;
-  const x = g.cv.getContext('2d'), im = x.createImageData(g.gw, g.gh), o = im.data, id = g.id, gw = g.gw;
+  const x = g.cv.getContext('2d'), im = x.createImageData(g.gw, g.gh), o = im.data, id = g.id;
   for(let k = 0; k < id.length; k++){
     const v = id[k]; if(v < 0) continue;
-    const r = id[k + 1], dn = id[k + gw], bord = (k % gw < gw - 1 && r >= 0 && r !== v) || (dn !== undefined && dn >= 0 && dn !== v);
-    const c = bord ? [225, 232, 220, zm ? 120 : 55] : col[v]; o[k*4] = c[0]; o[k*4+1] = c[1]; o[k*4+2] = c[2]; o[k*4+3] = c[3];
+    const c = col[v]; o[k*4] = c[0]; o[k*4+1] = c[1]; o[k*4+2] = c[2]; o[k*4+3] = c[3];
   }
   x.putImageData(im, 0, 0); return g.cv;
 }
 // in renderBase, direct na de zee (de kaart staat dan in kaartcoördinaten)
 function drawSeaZones(ctx){
   if(!G || !G.navy || SET.easy) return;
-  const cv = navPaint(); ctx.save(); ctx.imageSmoothingEnabled = true; ctx.drawImage(cv, 0, 0, W, H); ctx.restore();
+  const zm = mapMode() === 'zee', px = Q/ctx.getTransform().a; ctx.save();
+  if(zm){ ctx.imageSmoothingEnabled = true; ctx.drawImage(navPaint(), 0, 0, W, H); }
+  ctx.strokeStyle = zm ? 'rgba(225,232,220,.5)' : 'rgba(225,232,220,.17)'; ctx.lineWidth = 1.3*px; ctx.setLineDash([7*px, 6*px]); ctx.lineJoin = 'round'; ctx.stroke(navGrid().lijn); ctx.restore();
 }
 // namen op het water (bovenlaag)
 function drawSeaNames(ctx, u1){

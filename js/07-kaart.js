@@ -696,7 +696,8 @@ function drawCities(ctx, cam, bw, bh, x0, y0, x1, y1, taken, part){
   // namen mogen elkaar (en de landnamen) niet overlappen: wie eerst komt, staat; hoofdsteden gaan voor
   const hit = (ax, ay, bx, by) => { for(const r of taken) if(ax < r[2] && bx > r[0] && ay < r[3] && by > r[1]) return true; return false; };
   const inV = p => { const a = P[p].a; return !(a[0] < x0 - m || a[0] > x1 + m || a[1] < y0 - m || a[1] > y1 + m); };
-  const scr = p => { const a = P[p].a; return [(a[0] - cam.cx)/k + bw/2, (a[1] - cam.cy)/k + bh/2 - (k < 1.2 ? 18*u : 0)]; };
+  const geb = p => typeof o3top === 'function' ? o3top(p, k) : 0;   // staat er een 3D-gebouw? Dan komt de naam erboven
+  const scr = p => { const a = P[p].a, g = geb(p); return [(a[0] - cam.cx)/k + bw/2, (a[1] - cam.cy)/k + bh/2 - (g ? g + 3*u : k < 1.2 ? 18*u : 0)]; };
   const list = STARP.filter(p => inV(p) && (CAPS.has(p) ? (k <= 1.5 || MAJORS.has(P[p].c)) : cityDots)).sort((a, b) => (CAPS.has(b) - CAPS.has(a)) || (STAR[b] - STAR[a]));
   for(const p of list){
     const cap = CAPS.has(p), b = BBOX[p], pw = (b[2] - b[0])/k, [sx, sy] = scr(p);
@@ -709,10 +710,11 @@ function drawCities(ctx, cam, bw, bh, x0, y0, x1, y1, taken, part){
       for(const d of [0, -14*u, -23*u]) if(!hit(sx - hw, sy + d - fs*0.6, sx + hw, sy + d + fs*0.6)){ oy = d; ok = true; break; }
       if(!ok){ name = ''; tw = 0; }
     }
-    const mx = name ? sx - (tw + r + 4*u)/2 + r/2 : sx, syy = sy + oy;
+    const stil = !cap && geb(p) > 0; if(stil && !name) continue;   // het gebouw zelf wijst de stad al aan
+    const mx = stil ? sx - tw/2 - r - 3.5*u : name ? sx - (tw + r + 4*u)/2 + r/2 : sx, syy = sy + oy;
     if(name) taken.push([sx - (tw + r)/2 - 4*u, syy - fs*0.6, sx + (tw + r)/2 + 4*u, syy + fs*0.6]); else taken.push([mx - r, syy - r, mx + r, syy + r]);
     if(cap){ starPath(ctx, mx, syy, r); ctx.fillStyle = '#F2D98A'; ctx.strokeStyle = 'rgba(13,19,36,.9)'; ctx.lineWidth = 2.2; ctx.stroke(); ctx.fill(); }
-    else { ctx.beginPath(); ctx.arc(mx, syy, r, 0, Math.PI*2); ctx.fillStyle = '#F1F3EE'; ctx.fill(); ctx.strokeStyle = 'rgba(13,19,36,.9)'; ctx.lineWidth = 1.3; ctx.stroke(); }
+    else if(!stil){ ctx.beginPath(); ctx.arc(mx, syy, r, 0, Math.PI*2); ctx.fillStyle = '#F1F3EE'; ctx.fill(); ctx.strokeStyle = 'rgba(13,19,36,.9)'; ctx.lineWidth = 1.3; ctx.stroke(); }
     if(name){
       const txx = mx + r + 3.5*u;
       ctx.lineWidth = 3.2; ctx.strokeStyle = 'rgba(13,19,36,.82)'; ctx.strokeText(name, txx, syy + 0.5);

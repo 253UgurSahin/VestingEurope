@@ -140,7 +140,7 @@ function fxjFights(ctx, u, t, calm){
     const mine = b.att === me || b.def === me, sd = fxjHash(b.t);
     const more = fxjMore();
     if(!mine && (!more || ++nOther > 24)) continue;
-    if(more && !calm && (mine || few) && nPuff++ < 16) fxjPuffs(ctx, B[0], B[1], u, sd, mine ? 4 : 2);
+    if(!calm && (more ? (mine || few) && nPuff++ < 16 : mine && nPuff++ < 7)) fxjPuffs(ctx, B[0], B[1], u, sd, more ? (mine ? 4 : 2) : 3);   // rook en flitsen bij je eigen gevechten
     fxjSwords(ctx, x, y, (mine ? 1 : 0.66)*u, calm ? 0.4 : more ? t/1000*5.4 + sd : t/1000*1.6 + sd, mine, '#E5484D');
   }
 }

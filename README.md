@@ -39,6 +39,7 @@ Upload de inhoud van de repo naar een map op je website (de hoofdmap of een subm
 | `js/05-ai.js` | de computerlanden en de generaal, routes |
 | `js/06-vrede.js` | vrede, verdragen, kernwapen, kleine landen, speciale acties |
 | `js/07-kaart.js` · `js/08-invoer.js` · `js/09-tekenen.js` | kaart opbouwen, camera · muis/aanraken/toetsen · bovenlaag tekenen, kaartmodi |
+| `js/09b-objecten.js` · `img/objecten.webp` | 3D-figuren op de kaart: troepen, vliegtuigen, schepen, steden, bunkers. De modellen staan in `tools/objecten` (`node tools/objecten/maak.js` maakt het plaatje opnieuw) |
 | `js/10-interface.js` · `js/11-spelschil.js` | geluid, meldingen, balk, panelen · topbalk, hoofdmenu, logboek |
 | `js/12-eenvoudig.js` · `js/13-strategisch.js` | de eenvoudige stand · de strategische stand (legers, productie, marine, lucht, onderzoek) |
 | `js/14-laden.js` · `js/15-effecten.js` · `js/16-hoofdlus.js` | laden en opslaan · effecten · start en hoofdlus |

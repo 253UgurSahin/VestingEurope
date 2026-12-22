@@ -85,7 +85,7 @@ function hitAt(x, y){
   const sx = x - r.left, sy = y - r.top;
   for(let i = HITS.length - 1; i >= 0; i--){
     const h = HITS[i];
-    if(sx >= h.x0 && sx <= h.x1 && sy >= h.y0 && sy <= h.y1) return h.kind === 'air' ? {air:h.key, loc:h.loc} : {ctr:h.key, loc:h.loc};
+    if(sx >= h.x0 && sx <= h.x1 && sy >= h.y0 && sy <= h.y1) return h.kind === 'air' ? {air:h.key, loc:h.loc} : h.kind === 'fleet' ? {fleet:h.key} : {ctr:h.key, loc:h.loc};
   }
   const p = provinceAt(x, y);
   return p ? {p} : {sea:true};
@@ -120,6 +120,7 @@ const ptrUp = e => {
   if(!h) return;
   if(h.air) onAirGroup(h.air, e);
   else if(h.ctr) onCounter(h.ctr, e);
+  else if(h.fleet && G && !G.over && !UI.target && !UI.sel.size && !UI.selAir.size){ UI.fleet = UI.fleet === h.fleet ? null : h.fleet; UI.army = null; UI.airp = null; UI.info = null; UI.seaz = null; UI.sheet = null; renderAll(); }   // vloot op de kaart
   else if(h.p) onProvince(h.p, e);
   else onSea(e);
 };

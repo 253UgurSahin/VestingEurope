@@ -154,12 +154,16 @@ function renderOver(){
   const alist = Object.values(ag).sort((a,b) => (a.c === me) - (b.c === me));
   for(const g of alist){
     const [x, y] = toScreen(P[g.loc].a[0], P[g.loc].a[1]), foe = g.c !== me;
-    g.sx = x + (foe ? 0 : 20*u1); g.sy = y - (foe ? 22 : 26 + ord[g.t]*23)*u1;
+    if(o3on()){ const z = o3usz(V.k); g.sx = x + z*(0.5 + (ord[g.t] % 2)*0.34)*(foe ? -1 : 1); g.sy = y - z*(0.42 + ord[g.t]*0.34); }
+    else { g.sx = x + (foe ? 0 : 20*u1); g.sy = y - (foe ? 22 : 26 + ord[g.t]*23)*u1; }
   }
+  // 3D-figuren: maat, en de groepen van je legers
+  const o3 = o3on(), usz = o3 ? o3usz(V.k) : 0; O3A.nieuw = 0;
+  if(ARMYOF.size && stratOn()) for(const k in groups){ const g = groups[k]; if(g.c !== me) continue; const cnt = new Map(); for(const id of g.ids){ const ar = ARMYOF.get(id); if(ar) cnt.set(ar, (cnt.get(ar) || 0) + 1); } let bn = 0; for(const [a, v] of cnt) if(v > bn){ bn = v; g.army = a; } }
   // --- plaatsing zonder overlap (in schermpixels) ---
   const list = Object.values(groups).sort((a,b) => (a.sel - b.sel) || (a.c === me) - (b.c === me));
   // rooster: zoekt dezelfde (eerst geplaatste) overlapper als een lijst doorlopen, maar zonder alles met alles te vergelijken
-  const GWc = 64, GHc = 25*u1, grid = new Map(); let maxW = 34, nPl = 0;
+  const GWc = 64, GHc = o3 ? Math.max(19*u1, usz*0.5) : 25*u1, grid = new Map(); let maxW = 34, nPl = 0;
   const gk = (x, y) => x * 65536 + y;
   const place = o => { o._pi = nPl++; const k = gk(Math.floor(o.sx / GWc), Math.floor(o.sy / GHc)); let a = grid.get(k); if(!a) grid.set(k, a = []); a.push(o); if(o.w > maxW) maxW = o.w; };
   const overlap = g => {
@@ -167,21 +171,23 @@ function renderOver(){
     let hit = null;
     for(let i = cx - rx; i <= cx + rx; i++) for(let j = cy - 1; j <= cy + 1; j++){
       const a = grid.get(gk(i, j)); if(!a) continue;
-      for(const o of a) if((!hit || o._pi < hit._pi) && Math.abs(o.sx - g.sx) < (o.w + g.w)/2*u1 && Math.abs(o.sy - g.sy) < 25*u1) hit = o;
+      for(const o of a) if((!hit || o._pi < hit._pi) && Math.abs(o.sx - g.sx) < (o.w + g.w)/2*u1 && Math.abs(o.sy - g.sy) < GHc - 0.01) hit = o;
     }
     return hit;
   };
-  for(const g of alist) place({sx:g.sx + 6*u1, sy:g.sy, w:34});
+  const rowH = o3 ? Math.max(19*u1, usz*0.5) : 25*u1;   // hoogte van een rij: figuren mogen elkaar iets overlappen, de plaatjes met aantallen niet
+  if(!o3) for(const g of alist) place({sx:g.sx + 6*u1, sy:g.sy, w:34});
   for(const g of list){
     g.types = UTYPES.filter(t => g.ty[t]);
-    g.w = 4 + SEG * g.types.length;
+    g.w = o3 ? Math.max(30, usz*0.62/u1) : 4 + SEG * g.types.length;
+    g.oy = o3 ? (V.k < 0.85 ? usz*0.36 : usz*0.16) : 0;   // het figuur staat vóór de stad en de naam
     [g.sx, g.sy] = toScreen(g.x/g.n, g.y/g.n);
     g.px = g.x/g.n; g.py = g.y/g.n;
     if(!onScreen(g.sx, g.sy, 80)) continue;
     for(let k=0; k<6; k++){
       const hit = overlap(g);
       if(!hit) break;
-      g.sy = hit.sy + 25*u1;
+      g.sy = hit.sy + rowH;
     }
     place(g);
   }
@@ -269,9 +275,15 @@ function renderOver(){
       drawStars(ctx, A[0], A[1] + 17*u1, STAR[p], war, u1);
     }
   }
-  // --- divisiefiches ---
+  // --- divisies als 3D-figuren: van achter naar voren ---
+  if(o3){
+    const lst = list.filter(g => onScreen(g.sx, g.sy, 80)).sort((a, b) => a.sy - b.sy);
+    for(const g of lst) if(!o3group(ctx, g, u1, usz, now)) overDirty = true;
+    for(const g of alist) if(onScreen(g.sx, g.sy, 60)) o3wing(ctx, g, u1, usz*0.82, now);
+  }
+  // --- divisiefiches (instelling: vlakke fiches) ---
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  for(const g of list){
+  if(!o3) for(const g of list){
     if(!onScreen(g.sx, g.sy, 60)) continue;
     const hp = Math.max(0, Math.min(100, g.hp / g.n)), foe = g.c !== me && !isAlly(g.c), x0 = -g.w/2;
     ctx.save(); ctx.translate(g.sx, g.sy); ctx.scale(u1, u1);
@@ -287,10 +299,8 @@ function renderOver(){
     if(g.oos){   // afgesneden van bevoorrading
       rrect(ctx, x0 - 3, -14, g.w + 6, 28, 2); ctx.setLineDash([3, 2.5]); ctx.strokeStyle = '#F0962E'; ctx.lineWidth = 1.6; ctx.stroke(); ctx.setLineDash([]);
     }
-    if(g.c === me && ARMYOF.size && stratOn()){   // strategische stand: een lipje in de kleur van het leger, met het nummer
-      const cnt = new Map(); for(const id of g.ids){ const ar = ARMYOF.get(id); if(ar) cnt.set(ar, (cnt.get(ar) || 0) + 1); }
-      let ar = null, bn = 0; for(const [k, v] of cnt) if(v > bn){ bn = v; ar = k; }
-      if(ar){ rrect(ctx, x0 - 8, -11, 9, 22, 1.5); ctx.fillStyle = ar.col; ctx.fill(); ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(16,15,8,.9)'; ctx.stroke(); ctx.fillStyle = '#14130C'; ctx.font = '700 10px ' + FONT_UI; ctx.textAlign = 'center'; ctx.fillText(String(ar.id), x0 - 3.5, 0.5); }
+    if(g.army){   // strategische stand: een lipje in de kleur van het leger, met het nummer
+      const ar = g.army; rrect(ctx, x0 - 8, -11, 9, 22, 1.5); ctx.fillStyle = ar.col; ctx.fill(); ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(16,15,8,.9)'; ctx.stroke(); ctx.fillStyle = '#14130C'; ctx.font = '700 10px ' + FONT_UI; ctx.textAlign = 'center'; ctx.fillText(String(ar.id), x0 - 3.5, 0.5);
     }
     ctx.font = '700 12.5px ' + FONT_UI; ctx.textAlign = 'left';
     g.types.forEach((t, i) => {
@@ -308,7 +318,7 @@ function renderOver(){
     HITS.push({kind:'ctr', key:g.key, loc:g.loc, x0:g.sx + (x0 - 6)*u1, x1:g.sx + (x0 + g.w + 6)*u1, y0:g.sy - 16*u1, y1:g.sy + 18*u1});
   }
   // --- eskaders ---
-  for(const g of alist){
+  if(!o3) for(const g of alist){
     if(!onScreen(g.sx, g.sy, 60)) continue;
     const hp = Math.max(0, Math.min(100, g.hp / g.n)), foe = g.c !== me;
     ctx.save(); ctx.translate(g.sx, g.sy); ctx.scale(u1, u1);
@@ -586,7 +596,7 @@ function drawRouteHi(ctx, locs, hov){
 }
 // ver ingezoomd: bunkers als klein teken boven de provincienaam (fabrieken staan in de industriemodus: overal een getal is te druk)
 function drawProvIcons(ctx){
-  if(!G || V.k > 0.42) return;
+  if(!G || V.k > 0.42 || o3on()) return;   // met 3D-gebouwen staat de bunker zelf op de kaart
   const u = REM/16, k = V.k, x0 = V.cx - CW/2*k, x1 = V.cx + CW/2*k, y0 = V.cy - CH/2*k, y1 = V.cy + CH/2*k;
   ctx.font = '700 ' + (10.5*u).toFixed(1) + 'px ' + FONT_UI; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
   for(const p of PIDS){
