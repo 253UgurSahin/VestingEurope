@@ -119,7 +119,7 @@ function fgLaad(){   // ophalen en klaarzetten; lukt het niet, dan blijven het p
   try{ g = FG.c.getContext('webgl2', {alpha:true, antialias:true, depth:true, stencil:true, premultipliedAlpha:true, failIfMajorPerformanceCaveat:SET.gl !== 1}); }catch(e){}
   if(g && SET.gl !== 1){ const x = g.getExtension('WEBGL_debug_renderer_info'), n = String(g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER)); if(/swiftshader|llvmpipe|softpipe|software|basic render/i.test(n)){ const w = g.getExtension('WEBGL_lose_context'); if(w) w.loseContext(); g = null; } }   // zonder echte grafische kaart zijn de plaatjes sneller
   if(!g){ FG.stand = -1; return; }
-  FG.g = g; FG.c.addEventListener('webglcontextlost', e => { e.preventDefault(); FG.stand = -1; FG.g = null; overDirty = true; }); FG.c.addEventListener('webglcontextrestored', () => { FG.g = FG.c.getContext('webgl2'); if(FG.bron) fgBegin(FG.bron); });
+  FG.g = g; FG.c.addEventListener('webglcontextlost', e => { e.preventDefault(); FG.stand = -1; FG.g = null; fgMaat(); overDirty = true; }); FG.c.addEventListener('webglcontextrestored', () => { FG.g = FG.c.getContext('webgl2'); if(FG.bron) fgBegin(FG.bron); });
   fetch('img/figuren.json').then(r => r.ok ? r.json() : Promise.reject(new Error('img/figuren.json: ' + r.status))).then(j => { FG.bron = j; fgBegin(j); }).catch(e => { FG.stand = -1; console.warn('[Vesting Europa] geen 3D-laag:', e); });
 }
 // hoe snel is dit apparaat? Haalt het de vloeiende beweging niet, dan wordt er eerst minder fijn getekend, en daarna gaat het terug naar de plaatjes.
@@ -164,7 +164,7 @@ function fgRuis(){   // wolkenruis van 32x32x32 die naadloos rondloopt: r = twee
 }
 // de maat van de laag: op een gewoon scherm wat fijner dan de pixels (dat is rustiger bij bewegen), en minder fijn op een traag apparaat
 function fgMaat(){
-  const aan = fgAan(), w = aan ? Math.round(CW*Q2) : 1, h = aan ? Math.round(CH*Q2) : 1; if(FG.top.width !== w || FG.top.height !== h){ FG.top.width = w; FG.top.height = h; } if(!aan){ if(FG.c.width > 1 && FG.g){ FG.c.width = FG.c.height = 1; } return; }
+  const aan = fgAan(); FG.c.hidden = !aan; const w = aan ? Math.round(CW*Q2) : 1, h = aan ? Math.round(CH*Q2) : 1; if(FG.top.width !== w || FG.top.height !== h){ FG.top.width = w; FG.top.height = h; } if(!aan){ if(FG.c.width > 1 && FG.g){ FG.c.width = FG.c.height = 1; } return; }
   const dpr = Math.min(devicePixelRatio || 1, 3), q = Math.min(Math.max(dpr, 1.5), isTouch ? 2 : 2.5, Math.sqrt((isTouch ? 2.6e6 : 4.2e6)/(CW*CH)))*[1, .8, .62][FG.kw]; FG.q = Math.max(q, .6);
   const a = Math.round(CW*FG.q), b = Math.round(CH*FG.q); if(FG.c.width !== a || FG.c.height !== b){ FG.c.width = a; FG.c.height = b; } FG.vuil = true;
 }

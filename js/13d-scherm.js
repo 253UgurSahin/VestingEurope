@@ -89,7 +89,7 @@ function planOdds(a, p){
 function goalTips(a){
   const me = G.player, us = armyU(a); if(!us.length) return []; let ens = enemiesOf(me); if(!ens.length){ const x = prepOf(me); ens = x ? [x] : []; }
   const at = opAt(us), L = []; for(const e of ens) for(const p of owned(e)) if(starOf(p) >= 2 || P[p].c === me) L.push([p, Math.hypot(P[p].a[0] - at[0], P[p].a[1] - at[1])*KM/(1 + 0.5*starOf(p))]);
-  L.sort((x, y) => x[1] - y[1]); const out = []; for(const [p] of L.slice(0, 24)){ if(out.length >= 8) break; const o = planOdds(a, p); if(o && o.n <= 8) out.push([p, o, -o.k*(1 + 0.25*starOf(p) + (CAPS.has(p) ? 0.3 : 0))]); } return out.sort((x, y) => x[2] - y[2]).slice(0, 4);
+  L.sort((x, y) => x[1] - y[1]); const out = []; for(const [p] of L.slice(0, 24)){ if(out.length >= 8) break; const o = planOdds(a, p); if(o && o.n <= stap(8)) out.push([p, o, -o.k*(1 + 0.25*starOf(p) + (CAPS.has(p) ? 0.3 : 0))]); } return out.sort((x, y) => x[2] - y[2]).slice(0, 4);
 }
 
 // de kans in het bevelpaneel rekent met alle divisies: één keer per dag, en opnieuw na een bevel (act)

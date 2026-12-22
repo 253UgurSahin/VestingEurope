@@ -210,7 +210,7 @@ function navTick(){
     if(!alive(c)) continue;
     const zs = calc.zw[c]; if(!zs || !enemiesOf(c).length){ if(G.raid[c]) G.raid[c] *= 0.8; continue; }
     let R = 0, E = 0; for(const id of zs){ for(const n in calc.zr[id]) if(atWar(c, n)) R += calc.zr[id][n]; E += calc.zd[id][c] || 0; }
-    const dep = clamp(2 * (calc.zc[c] || 0) / Math.max(1, owned(c).length), 0.15, 1);   // hoe afhankelijk van de zee: eilanden en kustlanden het meest
+    const dep = clamp(2 * FFAC * (calc.zc[c] || 0) / Math.max(1, owned(c).length), 0.15, 1);   // hoe afhankelijk van de zee: eilanden en kustlanden het meest
     const tgt = Math.min(0.3, 0.04 * R / (1 + 0.15 * E)) * dep;
     G.raid[c] = (G.raid[c] || 0) * 0.7 + tgt * 0.3;
     if(R > 0 && E > 0 && G.navy){   // escorte jaagt op onderzeeboten

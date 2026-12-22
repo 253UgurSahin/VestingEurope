@@ -59,7 +59,7 @@ function moveUnits(d, kijk){   // kijk: alleen laten zien (gast online), niets b
     }
   }
 }
-let capToast = {n:0, t:0};
+let capToast = {n:0, t:0}, lostToast = {n:0, t:0};
 function capture(p, c){
   const prev = G.ctrl[p];
   c = dipCapFor(p, c, prev);   // bevrijde provincie van een bondgenoot gaat terug naar die bondgenoot
@@ -68,7 +68,7 @@ function capture(p, c){
   fxjCap(p, c, prev);   // effect: provincie licht op, vlaggetje, +1 of −1
   if(c === G.player) fx(p, 'cap'); else if(prev === G.player) fx(p, 'loss');
   if(G.nations[prev]){
-    const st = starOf(p);
+    const st = SW[p];
     if(baseOf(prev).includes(p)) nat(prev).ws = clamp(nat(prev).ws - 0.8*st, 0, 100);   // Warschau kwijt doet meer pijn dan een stuk bos
     nat(c).ws = clamp(nat(c).ws + 0.2*st, 0, 100);
     if(atWar(c, prev)) (G.wlast ||= {})[wk(c, prev)] = G.day;
@@ -79,7 +79,8 @@ function capture(p, c){
     capToast.n = now - capToast.t < 1800 ? capToast.n + 1 : 1; capToast.t = now;
     toast(capToast.n > 1 ? capToast.n + ' provincies ingenomen' : plek(p) + ' ingenomen', 'good', 'cap');
   } else if(prev === G.player){
-    toast(plek(p) + ' verloren aan ' + cname(c), 'war', 'lost');
+    const now = performance.now(), n = lostToast.n = now - lostToast.t < 4000 ? lostToast.n + 1 : 1; lostToast.t = now;
+    toast((n > 2 ? n + ' provincies' : plek(p)) + ' verloren aan ' + cname(c), 'war', STAR[p] >= 2 || n > 2 ? 'lost' : 'lostl');   // één dorp minder staat alleen in het logboek
     if(CN[G.player].cap === p){ shake(); flash(); sfx('loss'); } else sfx('lossmin');
   }
   if(c === G.player){ sfx(STAR[p] >= 2 ? 'capbig' : 'cap'); if(G.nations[prev] && (IDX[p] || []).concat(G.units.filter(u => u.c === c && u.att === p)).some(u => u.c === c && SEA.has(ek(u.loc, p)))) achAward('island'); }
@@ -150,7 +151,7 @@ function economy(initOnly){
     if(LL && LL[c]) n.ppd = Math.max(0, n.ppd + LL[c]);
     if(n.atom && n.atom.on && !initOnly && fxeAtomRun(c, n)) n.ppd -= atomDrain(c, n);   // atoomproject: slokt een deel van de productie op
     // legerlimiet = mankracht (bevolking), niet fabrieken: nieuw land en integratie maken je leger groter
-    n.man = pe[c]; n.capB = manCap(pe[c]) + 0.3 * pp[c] / FAB_ADD;   // + een beetje industrie (begrensd door de bouwplekken)
+    n.man = pe[c]; n.capB = capRaw(pe[c], pp[c]);
     if(initOnly) continue;
     n.cp = Math.min(100, n.cp + 0.5);
     let head = n.q[0];
@@ -406,7 +407,7 @@ function battles(){
   }
 }
 // verloren divisies tellen voor de oorlogspunten van de winnaar en drukken de steun van de verliezer
-function kill(k, v){ const key = k + '>' + v; (G.kill ||= {})[key] = (G.kill[key] || 0) + 1; const n = G.nations[v]; if(n) n.ws = clamp(n.ws - 10 / Math.max(10, armyCap(v)), 0, 100); }
+function kill(k, v){ const key = k + '>' + v; (G.kill ||= {})[key] = (G.kill[key] || 0) + 1; const n = G.nations[v]; if(n) n.ws = clamp(n.ws - 10 / Math.max(10*DIVF, armyCap(v)), 0, 100); }
 function canDrop(u, p){
   return u.t === 'para' && !u.att && !u.path.length && (u.dropCd||0) <= G.day && atWar(u.c, G.ctrl[p]) && distKm(u.loc, p) <= PARA_KM && dipBase(u.c, u.loc, G.ctrl[p]) && (!G.navy || paraAir(u.c, p));   // ook door de lucht: een neutraal doorgangsland is geen uitvalsbasis
 }
@@ -432,12 +433,12 @@ function doDrop(u, p){
 }
 
 /* ================= oorlogsverloop: sterren, overgavemeter, laatste verzet, overgave en vrede ================= */
-// Elke provincie heeft 1 tot 3 sterren: hoofdstad en wereldsteden 3, grote steden 2, de rest 1.
-// Hoe meer sterren een land kwijt is, hoe voller zijn overgavemeter. Lage oorlogssteun vult hem sneller.
+// Elke provincie heeft 1 tot 3 sterren: hoofdstad en wereldsteden 3, grote steden 2, de rest 1 (starOf). Wat ze samen waard zijn staat in SW (starSum):
+// een stad telt drie keer zo zwaar als platteland. Hoe meer daarvan een land kwijt is, hoe voller zijn overgavemeter. Lage oorlogssteun vult hem sneller.
 const TRUCE = 365;
 const truceLeft = (a, b) => Math.max(0, ((G.truce || {})[wk(a, b)] || 0) - G.day);
 const starOf = p => STAR[p] || 1;
-const starSum = ps => { let s = 0; for(const p of ps) s += STAR[p] || 1; return s; };
+const starSum = ps => { let s = 0; for(const p of ps) s += SW[p]; return s; };
 // het grondgebied waarmee een land de oorlog in ging; in vrede gewoon wat het nu heeft
 function baseOf(c){ const n = nat(c); return n.base && n.base.length ? n.base : owned(c); }
 function baseTick(){ for(const c of CIDS){ const n = nat(c); if(n.alive && !enemiesOf(c).length) n.base = owned(c).slice(); } }
@@ -458,7 +459,7 @@ function mainW(c){
     if(sc > bs){ bs = sc; best = comp; }
   }
   const main = new Set(best || []), w = new Float64Array(b.length); let tot = 0;
-  for(let i = 0; i < b.length; i++){ w[i] = (STAR[b[i]] || 1) * (main.has(b[i]) ? 1 : 0.2); tot += w[i]; }
+  for(let i = 0; i < b.length; i++){ w[i] = SW[b[i]] * (main.has(b[i]) ? 1 : 0.2); tot += w[i]; }
   const res = {n: b.length, w, tot};
   MAINC.set(b, res);
   return res;
@@ -490,7 +491,7 @@ function pickDeal(ps, frac, gainer){
   const lim = Math.min(1, frac) * starSum(ps) + 1e-6, home = new Set(baseOf(gainer));
   const sc = p => (ADJ[p].some(q => home.has(q)) ? 10 : 0) + starOf(p);
   const out = []; let s = 0;
-  for(const p of ps.slice().sort((x, y) => sc(y) - sc(x))){ const v = starOf(p); if(s + v <= lim){ out.push(p); s += v; } }
+  for(const p of ps.slice().sort((x, y) => sc(y) - sc(x))){ const v = SW[p]; if(s + v <= lim){ out.push(p); s += v; } }
   return out;
 }
 const plist = ps => ps.length <= 3 ? ps.map(p => plek(p)).join(', ') : ps.slice(0, 2).map(p => plek(p)).join(', ') + ' en ' + (ps.length - 2) + ' andere';
@@ -603,7 +604,7 @@ function lastStand(c){
   const own = owned(c);
   const front = own.filter(p => ADJ[p].some(q => atWar(c, G.ctrl[q])));
   const spots = front.concat(own.filter(p => !front.includes(p)));
-  const k = clamp(Math.round(own.length / 3), 1, 4);
+  const k = dvs(clamp(Math.round(oudN(own) / 3), 1, 4));
   for(let i = 0; i < k && spots.length; i++) spawn(c, 'mil', spots[i % spots.length]);
   if(c === me){ toast('Noodtoestand: ' + k + ' milities, steden +20% verdediging, steun +8%', 'war', 'ls'); if(spots[0]) fx(spots[0], 'spawn'); }
   else if(atWar(me, c)) toast(cname(c) + ' roept de noodtoestand uit: ' + k + ' milities en zwaar verdedigde steden', 'war', 'ls' + c);
@@ -634,15 +635,15 @@ function surrender(c){
 // na de vrede houdt een verslagen land een klein restleger (zoals Duitsland na 1919)
 function rumpArmy(c){
   if(!alive(c) || enemiesOf(c).length || G.units.some(u => u.c === c)) return;
-  const own = owned(c).slice().sort((x, y) => inDmz(x) - inDmz(y)), k = clamp(Math.round(own.length / 3), 1, 3);   // liefst buiten een gedemilitariseerde grensstrook
+  const own = owned(c).slice().sort((x, y) => inDmz(x) - inDmz(y)), k = dvs(clamp(Math.round(oudN(own) / 3), 1, 3));   // liefst buiten een gedemilitariseerde grensstrook
   for(let i = 0; i < k && own.length; i++) spawn(c, 'inf', own[i % own.length], 70);
 }
 // jij eist onvoorwaardelijke overgave: de oorlog gaat door tegen milities, tot je het hele land hebt
 function fightOn(e){
   const me = G.player, n = nat(e);
   n.total = 1;
-  const own = owned(e), k = Math.min(8, own.length);
-  for(let i = 0; i < k; i++) spawn(e, 'mil', own[i]);
+  const own = owned(e), k = dvs(clamp(Math.round(oudN(own)), 1, 8));
+  for(let i = 0; i < k; i++) spawn(e, 'mil', own[i % own.length]);
   for(const x of neighbors(e)) if(x !== me) addAE(x, 8 * aeMult(e));
   toast('Onvoorwaardelijke overgave: verover de rest van ' + cname(e) + '. De buren kijken angstig toe.', 'war');
 }
@@ -663,7 +664,7 @@ function capitulateMe(){
 function confInit(e){
   const me = G.player, occ = occBy(me, e), os = starSum(occ);
   const kills = (G.kill || {})[me + '>' + e] || 0;
-  const c = {e, occ, pts: os + Math.min(os, Math.floor(kills / 2)) + 3, kills, sel:new Set(), s:{}, preset:null, rev:0};
+  const c = {e, occ, pts: Math.round(os + Math.min(os, Math.floor(kills / 2 / DIVF)) + 3), kills, sel:new Set(), s:{}, preset:null, rev:0};
   confPreset(c, 'alles');
   return c;
 }

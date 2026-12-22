@@ -101,14 +101,46 @@ async function importGameFile(file){
 $('importFile').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; importGameFile(f); });
 // vanuit de dagelijkse gang van zaken: op echte tijd begrensd, want op hoge snelheid vliegen de dagen voorbij
 function autosaveIdle(){ if(performance.now() - lastSave < 20000) return; lastSave = performance.now(); if(window.requestIdleCallback) requestIdleCallback(() => autosave(), {timeout:2000}); else setTimeout(autosave, 0); }
+/* een spel van vóór de fijnere kaart (324 of 1576 provincies): elke oude provincie is nu een groepje nieuwe, zie <kaart>-oud.json. Land, fabrieken,
+   bunkers en verdragen verhuizen mee; ieder land krijgt naar verhouding meer divisies (DIVF), net als in een nieuw spel. Wat onderweg of in voorbereiding was
+   begint opnieuw. Geeft true als er iets is overgezet; past het spel niet bij de tabel, dan beslist validSave. */
+async function verhuis(s){
+  const g = s.G; if(!g.ctrl || typeof g.ctrl !== 'object' || PIDS.every(p => hasK(g.ctrl, p))) return false;
+  const r = await fetch(MAPS[s.map].file.replace('.json', '-oud.json')); if(!r.ok) return false;
+  const T = (await r.json()).p, oud = Object.keys(T), isO = v => !!v && typeof v === 'object' && !Array.isArray(v), arr = v => Array.isArray(v) ? v.filter(isO) : [];
+  if(!oud.every(o => hasK(g.ctrl, o)) || Object.keys(g.ctrl).length !== oud.length || !isO(g.nations)) return false;   // nog ouder, of kapot
+  const van = {}, gr = {}, kop = o => hasK(gr, o) ? gr[o][0] : null; for(const o of oud) for(const p of T[o]) if(!(p in van)){ van[p] = o; (gr[o] ||= []).push(p); }
+  if(!PIDS.every(p => van[p])) return false; for(const o in gr) gr[o].sort((a, b) => SW[b] - SW[a] || P[b].ar - P[a].ar);   // de stad voorop
+  const per = m => { const n = {}; if(isO(m)) for(const p of PIDS) if(hasK(m, van[p])) n[p] = m[van[p]]; return n; }, w = p => Math.sqrt(P[p].ar || 1)*STER_W[STAR[p]], fac = isO(g.fac) ? g.fac : {};
+  for(const k of ['ctrl', 'dmg', 'forts', 'hold', 'rad', 'infra', 'shock', 'intD']) if(g[k]) g[k] = per(g[k]);
+  g.fac = {}; for(const o in gr){ const t = gr[o].reduce((s, p) => s + w(p), 0); for(const p of gr[o]) g.fac[p] = (+fac[o] || 0)*w(p)/t; }
+  if(isO(g.bld)){ const n = {}; for(const o in g.bld) if(kop(o)) n[kop(o)] = g.bld[o]; g.bld = n; }
+  // divisies: verdeeld over het groepje, met er naar verhouding divisies bij
+  const at = {}, rest = {}, bij = new Map(), zet = u => { const L = gr[u.loc], i = at[u.loc] = (at[u.loc] ?? -1) + 1; return L[i % L.length]; }, us = [];
+  g.nid = Math.max(Number.isFinite(g.nid) ? g.nid : 0, 1 + arr(g.units).reduce((m, u) => Math.max(m, u.id || 0), 0));
+  for(const u of arr(g.units)){
+    if(!hasK(gr, u.loc)) continue; const n = Object.assign({}, u, {path:[], att:null, prog:0, air:false, g:null, man:false}); us.push(Object.assign(n, {loc:zet(u)}));
+    rest[u.c] = (rest[u.c] || 0) + DIVF - 1; for(; rest[u.c] >= 1; rest[u.c]--){ const id = g.nid++; us.push(Object.assign({}, n, {id, loc:zet(u)})); bij.set(u.id, (bij.get(u.id) || []).concat(id)); }
+  }
+  g.units = us; for(const a of arr(g.air)){ a.base = kop(a.base); a.zone = null; a.z = a.base; }
+  for(const c in g.nations){ const n = g.nations[c]; if(!isO(n)) continue; if(Array.isArray(n.base)) n.base = n.base.flatMap(o => hasK(gr, o) ? gr[o] : []); if(Number.isFinite(n.capX)) n.capX = Math.round(n.capX*DIVF); if(Array.isArray(n.q)) for(const q of n.q) if(isO(q) && q.at) q.at = kop(q.at) || undefined; delete n.nkAim; }
+  for(const a of arr(g.armies)){
+    if(Array.isArray(a.ids)) a.ids = a.ids.flatMap(id => [id, ...(bij.get(id) || [])]); const o = isO(a.plan) ? a.plan : {}, d = kop(o.k === 'def' ? o.at : o.goal); delete a.sec; delete a.ord;
+    a.plan = o.k === 'att' && d ? {k:'att', goal:d, st:'prep', pr:0} : o.k === 'def' ? {k:'def', at:d} : {k:'vrij'};
+  }
+  g.bq = arr(g.bq).map(b => Object.assign(b, {p:kop(b.p)})).filter(b => b.p); for(const f of arr(g.fleets)) f.zone = null; if(isO(g.gen)) g.gen.goal = kop(g.gen.goal); if(isO(g.kill)) for(const k in g.kill) g.kill[k] = Math.round(g.kill[k]*DIVF);
+  for(const k of ['cards', 'off', 'weak', 'battles']) g[k] = []; for(const k of ['ovT', 'over2', 'fdm', 'navT']) g[k] = {}; delete g.intN;
+  return true;
+}
 async function loadSaved(s0){
   const s = s0 || readSave();
   if(!s || !s.G || s.G.v !== 5 || !MAPS[s.map]){ toast('Opgeslagen spel kon niet worden geladen', 'war'); return; }
   try{
     UI.loading = true; renderAll();
     await loadMap(s.map);
+    const over = await verhuis(s).catch(() => false);
     UI.loading = false;
-    if(!validSave(s)){ UI.loading = false; toast('Dit opgeslagen spel hoort bij een oude ' + MAPS[s.map].name.toLowerCase() + 'kaart of is beschadigd en kan niet worden geladen', 'war'); renderAll(); return; }
+    if(!validSave(s)){ toast('Dit opgeslagen spel hoort bij een oude ' + MAPS[s.map].name.toLowerCase() + 'kaart of is beschadigd en kan niet worden geladen', 'war', 'beslis'); renderAll(); return; }
     const prevG = G;
     G = s.G; G.paused = true;
     // kaartverbindingen kunnen veranderd zijn: routes die niet meer bestaan worden geschrapt
@@ -118,7 +150,7 @@ async function loadSaved(s0){
       if(!ok){ u.path = []; u.prog = 0; }
       if(u.att && !(ADJ[u.loc] || []).includes(u.att) && !u.air) u.att = null;
     }
-    try{ onGameLoaded(true); if(!s0) netHervat(); }
+    try{ if(over) economy(true); onGameLoaded(true); if(!s0) netHervat(); if(over) toast('Je spel is overgezet naar de nieuwe kaart met ' + PIDS.length + ' provincies', 'good', 'beslis'); }
     catch(err){ G = prevG; onError(err, 'laden'); if(G) onGameLoaded(false); else { allFills(); fitAll(); renderAll(); } }
   }catch(err){ UI.loading = false; toast('Opgeslagen spel kon niet worden geladen', 'war'); renderAll(); }
 }

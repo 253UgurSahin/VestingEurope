@@ -8,6 +8,7 @@
    de generaal hem aan (uit te zetten). ecoDay draait vanuit economy(), de schermen staan in 13d. */
 const ECO = {leger:[0.8, 0.12, 0.08, 'leger', 'Leger'], mix:[0.6, 0.25, 0.15, 'balk', 'Gemengd'], bouw:[0.35, 0.5, 0.15, 'fab', 'Opbouw'], lab:[0.45, 0.2, 0.35, 'tech', 'Onderzoek']};
 const RQ_D = {inf:10, art:14, mot:14, tank:18, mar:16, para:16, aa:12, fi:14, cas:16, bo:20, dd:12, sub:12, cr:22, bb:45, rocket:14, nuke:60};
+const rqDur = k => (RQ_D[k] || 12)/(BAT[k] ? DIVF : 1);   // minstens zoveel dagen per stuk
 const RQ_G = [['leger', ['inf', 'art', 'tank', 'mot', 'mar', 'para', 'aa']], ['fi', ['fi', 'cas', 'bo']], ['vloot', ['dd', 'sub', 'cr', 'bb']], ['rocket', ['rocket', 'nuke']]];
 const SHIPC = {dd:24, sub:20, cr:55, bb:140}, RQ_MAX = 40, BQ_MAX = 40;
 const BLD = {fab:{nm:'Fabriek', d:22, ic:'fab', o3:'fabriek', tip:'+0,9 productie per dag'}, weg:{nm:'Wegen', d:8, ic:'prov', o3:'weg', tip:'Sneller rijden en meer aanvoer'},
@@ -62,7 +63,7 @@ function ecoDay(n){
   for(const it of G.rq.slice()){
     const kd = rqKind(it.k), cost = rqCost(it.k), wait = rqWait(it, kd === 'unit' ? un : ai); if(kd === 'unit') un++; else if(kd === 'air') ai++;   // plaatsen tellen in volgorde van de rij
     it.w = wait; if(wait && it.p >= cost*0.5) continue;   // vol: half afgebouwd laten wachten, de productie gaat naar de volgende
-    if(it.p < cost && pot > 0){ const v = Math.min(pot, cost/(RQ_D[it.k] || 12), cost - it.p); it.p += v; pot -= v; }
+    if(it.p < cost && pot > 0){ const v = Math.min(pot, cost/rqDur(it.k), cost - it.p); it.p += v; pot -= v; }
     if(it.p >= cost - 1e-6 && !wait){ G.rq.splice(G.rq.indexOf(it), 1); if(kd === 'unit') un--; else if(kd === 'air') ai--; rqDone(it); }
   }
   pot += inc*E[1];
@@ -75,7 +76,7 @@ function ecoDay(n){
 const stratEconomy = n => { ecoDay(n); return 0; };
 const stratHeal = (u, amt) => { if(!stratOn() || u.c !== G.player) return amt; const a = ARMYOF.get(u.id); return amt * (1 + 0.2*resLv('log')) * (a && a.gen.tr === 'log' ? 1.5 : 1); };
 // hoeveel dagen nog, met het huidige inkomen (ruwe schatting voor de ring op de knop)
-function rqDays(it){ const c = rqCost(it.k), inc = Math.max(0.1, (G.incN || nat(G.player).ppd) * (ECO[G.eco] || ECO.mix)[0]); let before = 0; for(const x of G.rq){ if(x === it) break; if(!x.w) before += rqCost(x.k) - x.p; } return Math.max(1, Math.ceil(Math.max((c - it.p)/(c/(RQ_D[it.k] || 12)), (before + c - it.p - (G.bank || 0))/inc))); }
+function rqDays(it){ const c = rqCost(it.k), inc = Math.max(0.1, (G.incN || nat(G.player).ppd) * (ECO[G.eco] || ECO.mix)[0]); let before = 0; for(const x of G.rq){ if(x === it) break; if(!x.w) before += rqCost(x.k) - x.p; } return Math.max(1, Math.ceil(Math.max((c - it.p)/c*rqDur(it.k), (before + c - it.p - (G.bank || 0))/inc))); }
 // de generaal vult aan: wat het leger mist, dan de lucht, dan de zee
 function rqAuto(){
   const me = G.player, war = enemiesOf(me), f = CN[me].f || 1; if(G.rq.filter(x => !x.w).length >= 2) return;
@@ -95,7 +96,7 @@ function rqAuto(){
 }
 /* ---- bouwen ---- */
 const bldHas = (p, k) => !!(G.bld && G.bld[p] && G.bld[p][k]);
-const bldCost = (k, p) => k === 'fab' ? itemCost(G.player, 'fab') : k === 'weg' ? infCost(p) : k === 'bun' ? 70 + 30*(G.forts[p] || 0) : k === 'rad' ? 110 : 130;
+const bldCost = (k, p) => k === 'fab' ? itemCost(G.player, 'fab') : k === 'weg' ? infCost(p) : k === 'bun' ? Math.round((70 + 30*(G.forts[p] || 0))/FFAC) : k === 'rad' ? 110 : 130;
 const bldFits = (k, p) => k === 'fab' ? slotFree(p) >= FAB_MIN : k === 'weg' ? infLv(p) < 5 : k === 'bun' ? (G.forts[p] || 0) < 3 : !bldHas(p, k);
 function bldOk(k, p){   // mag hier (nog) zo'n gebouw komen?
   if(G.ctrl[p] !== G.player || G.bq.length >= BQ_MAX || !bldFits(k, p)) return false; const q = G.bq.filter(b => b.p === p && b.k === k).length;
@@ -167,7 +168,7 @@ function resTick(){
 /* ---- wegen: elke provincie heeft niveau 1 tot 5. Hoe hoger, hoe sneller divisies er rijden en hoe meer aanvoer er past ---- */
 const INF_COL = ['#2A2A26', '#5A3426', '#8A5A2E', '#A68E3C', '#7EA04A', '#4FB873'];
 const infLv = p => G && G.infra ? (G.infra[p] ?? 2) : 2;
-const infCost = p => 30 * (infLv(p) + 1);
+const infCost = p => Math.round(30 * (infLv(p) + 1) / FFAC);
 const infMove = p => G && G.infra ? 0.8 + 0.08 * infLv(p) : 1;   // niveau 1: −12%, niveau 5: +20%
 const infSup = p => G && G.infra ? 0.7 + 0.15 * infLv(p) : 1;    // niveau 2: gewoon, niveau 5: +45%
 function infraInit(){

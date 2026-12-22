@@ -65,7 +65,7 @@ function dmzAfter(T, keep, hold){
 function capEst(c, ps, ws){   // ws: de oorlogssteun waarmee gerekend wordt (na een capitulatie 45%), anders die van nu
   let pe = 0, pp = 0;
   for(const p of ps){ const home = P[p].c === c; pe += PPOP[p] * (home ? 1 : 0.3); pp += G.fac[p] * (home ? 1 : 0.4); }
-  return Math.max(1, Math.round(((manCap(pe) + 0.3 * pp / FAB_ADD) * (ws != null ? 0.6 + 0.6 * ws / 100 : wsMul(c)) + (nat(c).capX || 0)) * (c === G.player ? (D().meCap || 1) : (D().aiCap || 1)) + (c === G.player ? D().udCap || 0 : 0)));
+  return Math.max(1, Math.round((capRaw(pe, pp) * (ws != null ? 0.6 + 0.6 * ws / 100 : wsMul(c)) + (nat(c).capX || 0)) * (c === G.player ? (D().meCap || 1) : (D().aiCap || 1)) + (c === G.player ? D().udCap || 0 : 0)));
 }
 // ontwapening: leger en luchtmacht gaan direct naar de helft (of naar de nieuwe limiet als die lager is); de limiet blijft drie jaar gehalveerd
 function disarmPlan(c, after, ws){
@@ -447,7 +447,7 @@ function dCalc(){
   const o = Object.assign({}, b);
   // een vast bedrag dat wordt opgeteld (geen factor): herstelbetalingen, tribuut, lend-lease, doelbeloningen en de luchtmacht groeien er niet door mee
   o.udPp = UD.pp * ud * 0.6 * (b.mePp || 1);     // werkplaatsen: extra productie per dag (zie economy)
-  o.udCap = UD.cap * ud * (b.meCap || 1);        // volksleger: extra divisies op de legerlimiet (zie armyCap)
+  o.udCap = DIVF * UD.cap * ud * (b.meCap || 1);        // volksleger: extra divisies op de legerlimiet (zie armyCap)
   o.integ = Math.round((b.integ || INTEG) * (1 - UD.integ * ud));
   o.occ = (b.occ || 0.3) + UD.occ * ud;
   o.ae = (b.ae || 1) * (1 - UD.ae * ud);
@@ -464,7 +464,7 @@ function coastDef(t){ D(); const ud = DC.ud; return ud && P[t].c === G.player ? 
 function udTick(){
   if(G.udInit) return;
   G.udInit = 1;
-  const me = G.player, k = G.day <= 3 ? Math.round(UD.res * udBase(me)) : 0;
+  const me = G.player, k = G.day <= 3 ? Math.round(DIVF * UD.res * udBase(me)) : 0;
   if(!k) return;
   for(let i = 0; i < k; i++){ const loc = spawnLoc(me, 'unit'); if(loc) spawn(me, 'inf', loc); }
   toast('Volksleger: ' + k + (k === 1 ? ' divisie' : ' divisies') + ' extra, omdat je land klein is', 'good', 'ud');

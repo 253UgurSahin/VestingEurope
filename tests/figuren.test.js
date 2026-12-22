@@ -36,7 +36,7 @@ test('figuren: legers en gevechten worden in 3D getekend, torens draaien naar hu
 
 test('figuren: zonder echte grafische kaart, of als je hem uitzet, tekent het spel plaatjes', async t => {
   const { page, ev, errors } = await open(t, { viewport: { width: 640, height: 420 } });
-  await ev(oorlog); await waitFor(page, 'BWA.ok', 20000); assert.deepEqual(await ev('[FG.stand, fgAan(), FG.top.width]'), [-1, false, 1], 'deze browser rekent in software: geen 3D-laag'); assert.deepEqual(errors, []);
+  await ev(oorlog); await waitFor(page, 'BWA.ok', 20000); assert.deepEqual(await ev(`[FG.stand, fgAan(), FG.top.width, getComputedStyle($('gl')).display]`), [-1, false, 1, 'none'], 'deze browser rekent in software: geen 3D-laag, en ook geen leeg vlak over de kaart'); assert.deepEqual(errors, []);
 });
 
 test('figuren: haalt het apparaat het niet, dan eerst minder fijn en daarna plaatjes', async t => {

@@ -34,7 +34,7 @@ function aiProduce(c){
   const airQ = () => wcnt.fi < at0.fi ? 'fi' : wcnt.cas < at0.cas ? 'cas' : wcnt.bo < at0.bo ? 'bo' : null;
   while(n.q.length < 2){
     let k;
-    if(divs < Math.max(3, front*1.5) && divs < cap) k = 'inf';
+    if(divs < Math.max(3, front*1.5*DIVF/FFAC) && divs < cap) k = 'inf';
     else if(war.length && eAir > wcnt.fi*1.3 && wcnt.fi < at0.fi && Math.random() < 0.45) k = 'fi';
     else if(war.length && eAir > 2 && share('aa') < 0.08 && divs < cap) k = 'aa';
     else if(divs >= cap) k = airQ() || (fabOk() ? 'fab' : techK() || (n.ro < 5 && f >= 5 ? 'rocket' : null));
@@ -64,7 +64,7 @@ function aiProduce(c){
 function airTarget(c, divs, war, eAir, f){
   const cap = airCap(c);
   let nb = 0; if(!war.length) for(const x of neighbors(c)) if(alive(x)) nb = Math.max(nb, ACNT[x] || 0);
-  const fi = Math.round(Math.max(3, 0.3*divs, war.length ? 1.25*eAir : 0.7*nb));
+  divs /= DIVF; const fi = Math.round(Math.max(3, 0.3*divs, war.length ? 1.25*eAir : 0.7*nb));
   const cas = f >= 3 && divs >= 8 ? Math.round(0.1*divs) + (war.length ? 1 : 0) : 0;
   const bo = f >= 4 && war.length ? Math.round(0.04*divs) : 0;
   const tot = fi + cas + bo, k = tot > cap ? cap / tot : 1;
@@ -314,8 +314,8 @@ function aiArmy(c){
   let nH = land.length - nS, farFirst = true;
   // inzet naar wat de vijand waard is: tegen een dwergstaat zonder leger marcheert niet het hele leger op.
   // Drie divisies per vijandelijke divisie, plus bezettingstroepen; de rest blijft waar hij staat (grenzen, reserve)
-  { let eDiv = 0, eProv = 0; for(const e of ens){ eDiv += UCNT[e] || 0; eProv += owned(e).length; }
-    let kC = Math.min(1, Math.ceil(3*eDiv + 4 + Math.min(front.length, eProv) + 0.15*eProv) / Math.max(1, land.length));
+  { let eDiv = 0, eProv = 0; for(const e of ens){ eDiv += UCNT[e] || 0; eProv += oudN(owned(e)); }
+    let kC = Math.min(1, Math.ceil(3*eDiv + DIVF*(4 + Math.min(front.length/FFAC, eProv) + 0.15*eProv)) / Math.max(1, land.length));
     if((nat(c).stall || 0) >= 10) kC = 1;   // al weken vastgelopen: dan toch alles erheen
     nH *= kC; nS *= kC; if(kC < 1) farFirst = false; }
   let sT = 0, sW = 0, sO = 0;
@@ -401,11 +401,11 @@ function aiArmy(c){
       if(rh < 1 && rs < 1) break;
     }
   }
-  // opmars in echelons: het gebied tot twee stappen achter het front is het verzamelgebied. Daar past maar zoveel (aanvoer);
+  // opmars in echelons: het gebied tot twee (op een fijnere kaart: drie of vier) stappen achter het front is het verzamelgebied. Daar past maar zoveel (aanvoer);
   // wat er niet in past wacht in de rug als reserve, binnen de aanvoer, en schuift op zodra er plek komt
   const stage = new Set(alloc);
   { const q = [...alloc], dd = new Map(q.map(f => [f, 0]));
-    for(let i = 0; i < q.length; i++){ const x = q[i], dx = dd.get(x) + 1; if(dx > 2) continue; for(const n of ADJ[x]) if(!dd.has(n) && mineL(n) && !LONG.has(ek(x, n))){ dd.set(n, dx); q.push(n); stage.add(n); } } }
+    for(let i = 0; i < q.length; i++){ const x = q[i], dx = dd.get(x) + 1; if(dx > stap(2)) continue; for(const n of ADJ[x]) if(!dd.has(n) && mineL(n) && !LONG.has(ek(x, n))){ dd.set(n, dx); q.push(n); stage.add(n); } } }
   const stDest = stackAt(c);
   let room = 0; const roomAt = new Map();
   for(const p of stage){ const r = (frontSet.has(p) ? Math.floor(supCap(p, c) * FRONT_MUL) + 1 : Math.floor(supCap(p, c))) - (stDest[p] || 0); if(r > 0 && SUP[p] !== 0){ room += r; if(!allocSet.has(p)) roomAt.set(p, r); } }
@@ -448,7 +448,7 @@ function aiArmy(c){
         let w = shock ? defS[f] : defH[f];
         if(u.t === 'aa') w += airT[f]; else if(u.t === 'mar' && seaF[f]) w += 2;
         if(w <= 0.25) continue;
-        const s = w / (3 + d);
+        const s = w / (3 + d/FFAC);
         if(s > bs){ bs = s; best = f; }
       }
       if(!best) continue;
@@ -560,7 +560,7 @@ function sendTo(c, movers, need){
       if(f === u.loc) continue;
       const d = DF.get(f).dist.get(u.loc); if(d === undefined) continue;
       const v = need.get(f); if(v <= 0.25) continue;
-      const sc = v / (3 + d); if(sc > bs){ bs = sc; best = f; }
+      const sc = v / (3 + d/FFAC); if(sc > bs){ bs = sc; best = f; }
     }
     if(!best) continue;
     const key = u.loc + '>' + best; let path = routes.get(key);
@@ -715,7 +715,7 @@ function noFront(ens){
 function aiParas(c){
   const paras = (UBY[c] || []).filter(u => u.t === 'para' && !(c === G.player && u.man) && !u.att && !u.path.length && (u.dropCd||0) <= G.day && u.hp > 60);
   if(!paras.length || !enemiesOf(c).length) return;
-  const fr = frontier(c, 3);
+  const fr = frontier(c, stap(3));
   const attacking = new Set((UBY[c] || []).filter(v => v.att).map(v => v.att));
   for(const u of paras){
     let best = null, bs = 0;
@@ -774,6 +774,7 @@ function aiAir(c){
   let safe; const safeBase = hub => { if(safe !== undefined) return safe; safe = null; let bs = Infinity;
     for(const p of own){ if(SUP[p] === 0) continue; const s = eFiAt(p) * 1000 + distKm(p, hub); if(s < bs){ bs = s; safe = p; } }   // zo min mogelijk vijandelijke jagers in bereik, dan zo dicht mogelijk bij de vuist
     return safe; };
+  let diep = null;   // vijandelijk gebied tot vijf stappen achter het front: daar zoeken de bommenwerpers hun doel
   for(const w of wings){
     const hub = hubOf(w), range = AIR[w.t].range;
     if(!engage[hub]){ w.zone = null; if(eFiAt(w.base) > 0){ const sb = safeBase(hub); if(sb && sb !== w.base && eFiAt(sb) < eFiAt(w.base)) w.base = sb; } continue; }
@@ -790,7 +791,7 @@ function aiAir(c){
     } else {
       // bommenwerpers: industrie in bereik zonder vijandelijke jagers erboven, dichtbij de vuist eerst
       let best = null, bs = 0;
-      for(const p of frontier(c, 5)){ if(!inR(p) || !G.fac[p]) continue; const e = eFiAt(p); if(e > myFiPow*0.8 + 0.5) continue; const s = G.fac[p] / (1 + dist(p, hub)/(2*RZ)); if(s > bs){ bs = s; best = p; } }
+      for(const p of diep ||= frontier(c, stap(5))){ if(!inR(p) || !G.fac[p]) continue; const e = eFiAt(p); if(e > myFiPow*0.8 + 0.5) continue; const s = G.fac[p] / (1 + dist(p, hub)/(2*RZ)); if(s > bs){ bs = s; best = p; } }
       w.zone = best;
     }
   }
@@ -827,13 +828,13 @@ function aiDeclare(c){
 function aiSpecials(c){
   const n = nat(c);
   if(!enemiesOf(c).length){
-    if(n.cp >= 60 && Math.random() < 0.05){
+    if(n.cp >= 60 && Math.random() < 0.05*FFAC){
       const fr = owned(c).filter(p => ADJ[p].some(q => G.ctrl[q] !== c) && (G.forts[p]||0) < 2);
       if(fr.length) doSpecial(c, 'bunker', fr[Math.floor(Math.random()*fr.length)]);
     }
     return;
   }
-  const fr = frontier(c, 2);
+  const fr = frontier(c, stap(2));
   const hot = km => {
     let best = null, bs = 0;
     for(const p of fr){

@@ -8,7 +8,7 @@
    - Maakt een gast een leger of vloot, dan heeft die bij hem een voorlopig nummer (NET_TMP + het nummer van zijn bericht) tot de gastheer
      het echte nummer teruggeeft. Zo komt een vervolgbevel nooit bij een leger terecht dat een ander op hetzelfde moment maakte.
    - Niets van een ander wordt blind vertrouwd: de gastheer controleert elk bevel (NETA), een gast schoont alles op wat binnenkomt (netSchoon). */
-const NET_V = 1, NET_URL = 'online/relay.php', NET_WEG = 15, NET_TMP = 1e6, NET_KL = ['#E9C46A', '#5BC0EB', '#F58549', '#9BE564', '#D08CE8'];   // NET_V: ophogen als bevelen of de spelstand veranderen · NET_WEG: zo lang stil = weg
+const NET_V = 2, NET_URL = 'online/relay.php', NET_WEG = 15, NET_TMP = 1e6, NET_KL = ['#E9C46A', '#5BC0EB', '#F58549', '#9BE564', '#D08CE8'];   // NET_V: ophogen als bevelen of de spelstand veranderen · NET_WEG: zo lang stil = weg
 const netEp = () => Math.random().toString(36).slice(2, 10), netCode = c => typeof c === 'string' && /^[A-HJ-NP-Z2-9]{6}$/.test(c);
 const netKl = i => NET_KL[(i - 1) % NET_KL.length], netNu = () => performance.now();
 const NETP = {att:['zwaard', 'Val hier aan'], def:['schild', 'Verdedig hier'], kijk:['oog', 'Kijk hier'], top:['ster', 'Goed gedaan']};   // aanwijzen op de kaart

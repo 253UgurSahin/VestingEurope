@@ -86,7 +86,8 @@ npm test
 De tests (`tests/`) openen de echte pagina met CSP in Chromium: laden zonder fouten en zonder verzoeken naar andere sites,
 200 dagen spelen in alle speelstijlen, start in 1939, eigen spel, opslaan en laden als bestand, opschonen van geladen tekst en
 beschadigde spellen, foutmelding bij een ontbrekende kaart, telefoonformaat, de opdrachten en de aanvalskans in Commandant,
-legers die op de kaart rijden en vechten (en rustig blijven als dat hoort), en samen spelen met meerdere browsers via beide
+legers die op de kaart rijden en vechten (en rustig blijven als dat hoort), de kaartbestanden zelf (sluit alles aan, klopt elke
+naam en buur), oude spellen die naar de fijnere kaart verhuizen, en samen spelen met meerdere browsers via beide
 doorgeefluiken, ook als de verbinding wegvalt (het PHP-deel wordt overgeslagen als PHP ontbreekt). Op GitHub draaien ze bij
 elke push (`.github/workflows/tests.yml`).
 
@@ -106,7 +107,7 @@ elke push (`.github/workflows/tests.yml`).
 - **Samen spelen** (alleen in Commandant): met maximaal vier spelers hetzelfde land leiden. Verdeel de legers, stuur korte seinen, en ga verder waar je was als de verbinding wegvalt.
 - **Vormgeving**: militair (veldgrijs en messing, stafkaart met raster, NAVO-tekens op de fiches; plaatjes kan ook in de instellingen) en compact, met een schaal die de schermhoogte volgt (telefoon tot 5K2K). Meldingen staan bovenaan, één tegelijk, en alleen wat jou direct raakt; de rest staat in het logboek. Beslissingen verschijnen ook bovenaan: dringende (overgave, eigen capitulatie, kernaanval) open en met pauze, voorstellen als één regel die je openklapt en die na 14 dagen vervalt.
 - **Kaart die leeft**: elk leger is één figuur in de kleur van zijn land, met een plaatje dat zegt hoeveel divisies erin zitten. Legers rijden, varen en vliegen echt, en wie vecht staat in linie te schieten: met inslagen, explosies, rook en wrakken. Hoe verder uitgezoomd, hoe meer legers samen één plaatje worden. Uit te zetten met *Effecten* (de figuren staan dan stil) of *3D-figuren* (gewone fiches).
-- **Twee kaarten**: Europa (1010 provincies, 41 landen, met West-Rusland tot de Wolga, Turkije en Cyprus; de Krim hoort bij Oekraïne) en de wereld (1576 provincies, 175 landen). Elk land heeft een kleur die duidelijk verschilt van zijn buren; rivieren, steden, terrein en **oversteekplaatsen** (een stippellijn over zee, een streepje bij een smalle zeestraat) staan op de kaart.
+- **Twee kaarten**: Europa (1010 provincies, 41 landen, met West-Rusland tot de Wolga, Turkije en Cyprus; de Krim hoort bij Oekraïne) en de wereld (2436 provincies, 175 landen). Een stad telt drie keer zo zwaar als platteland en een hoofdstad vijf keer: voor de overgave van een land, de bevolking, de fabrieken en de vredesconferentie. Elk land heeft een kleur die duidelijk verschilt van zijn buren; rivieren, steden, terrein en **oversteekplaatsen** (een stippellijn over zee, een streepje bij een smalle zeestraat) staan op de kaart.
 - **Kaartmodi** (toetsen 5–9): politiek, terrein, aanvoer, diplomatie, industrie. Minimap rechtsonder.
 - **Leger**: divisies uit bataljons (eigen ontwerpen), frontbreedte, aanvoer, ingraven, bunkers, luchtmacht met missiezones, parachutisten en mariniers.
 - **Generaal** (auto-generaal): voert het leger voor je. Hij trekt troepen samen voor een aanval, bewaakt de hoofdstad, breekt uit een omsingeling, belegert vestingen, stuurt niet meer troepen dan de vijand waard is en vecht ook vanuit het land van bondgenoten. Met *Positie* houd je divisies buiten zijn bereik.
@@ -138,9 +139,9 @@ H (stop) en C (toon op de kaart). In Klassiek: Shift+1…9 / Alt+1…9 voor lege
 |---|---|
 | `europe.json` / `europe-hd.json` | Kaartdata Europa (standaard / hoge resolutie) |
 | `world.json` / `world-hd.json` | Kaartdata wereld (standaard / hoge resolutie) |
-| `europe-oud.json` | Tabel van de oude provincies (324) naar de nieuwe, om oude opgeslagen spellen om te zetten |
+| `europe-oud.json` / `world-oud.json` | Tabel van de oude provincies (324 en 1576) naar de nieuwe: daarmee verhuist een oud opgeslagen spel vanzelf mee |
 
-De indeling in provincies staat als leesbare tabel in `tools/kaart/streken-europa.txt`; de programma's daar maken er de kaart van (zie `tools/kaart/LEESMIJ.md`).
+De indeling in provincies staat als leesbare tabel in `tools/kaart/streken-europa.txt` en `streken-wereld.txt`; de programma's daar maken er de kaart van (zie `tools/kaart/LEESMIJ.md`).
 Streekgrenzen, rivieren en reliëf: [Natural Earth](https://www.naturalearthdata.com) en NOAA ETOPO1 (publiek domein). Plaats van steden: [GeoNames](https://www.geonames.org) (CC BY 4.0).
 
 Voortgang en instellingen worden lokaal in de browser opgeslagen (`localStorage`).

@@ -42,7 +42,7 @@ const defTmpl = () => [ {name:'Infanterie 7-2', comp:{inf:7, art:2}}, {name:'Pan
 const compByKey = tp => tp[0] === 'p' && tp.length <= 3 ? (G.tmpl[+tp.slice(1)] || G.tmpl[0]).comp : FIXT[tp].comp;
 const compOf = u => compByKey(u.tp);
 const domOfKey = tp => tp[0] === 'p' && tp.length <= 3 ? domOf(compByKey(tp)) : (FIXT[tp] && FIXT[tp].t) || tp;
-function tplCost(tp){ const c = compByKey(tp); let t2 = 0; for(const k in c) t2 += BAT[k].pp * c[k]; return t2; }
+function tplCost(tp){ const c = compByKey(tp); let t2 = 0; for(const k in c) t2 += BAT[k].pp * c[k]; return Math.round(t2/DIVF); }
 // divisiestats per land (met techniek), gecachet; leeggemaakt per dag en bij ontwerp- of techwijziging
 let TPC = {};
 function tstat(c, tp){
@@ -67,17 +67,16 @@ ITEMS.fab = {name:'Fabriek', pp:200, kind:'fab'};
 ITEMS.nuke = {name:'Kernbom', pp:1200, kind:'nuke'};   // kan pas na het atoomproject (zie het blok kernwapen)
 const FAB_ADD = 1.5;   // één fabriek = 1,5 capaciteit = +0,9 productie per dag
 /* ---- bouwplekken (zoals HOI4): elke provincie heeft een vast aantal plekken voor fabrieken.
-   Dorp 2, grote stad 5, hoofdstad of wereldstad 8; grote provincies +1, piepkleine 1.
+   Platteland 1, stad 3, hoofdstad of wereldstad 6; in een land met weinig maar grote provincies naar verhouding meer.
    Vol = verder groeien kan alleen met nieuw land. ---- */
 let SLOTS = {};
+const SLOT_W = [0, 1, 3, 6];
 function initSlots(){
   SLOTS = {};
-  const ars = PIDS.map(p => P[p].ar || 0).sort((a, b) => a - b), med = ars[ars.length >> 1] || 1, big = ars[Math.floor(ars.length*0.9)] || 1;
-  for(const p of PIDS){
-    const st = STAR[p] || 1, ar = P[p].ar || 0;
-    let n = st >= 3 ? 8 : st === 2 ? 5 : 2;
-    if(ar >= big) n++; else if(st === 1 && ar < med*0.15) n = 1;
-    SLOTS[p] = n;
+  for(const c of CIDS){
+    let w = 0; for(const p of CPROV[c]) w += SLOT_W[STAR[p]];
+    const n0 = CN[c].n0 || CPROV[c].length, k = Math.max(1, (3*(CN[c].s0 || 2*n0) - n0)/w);   // samen minstens wat het land op de oude kaart had
+    for(const p of CPROV[c]) SLOTS[p] = Math.min(10, Math.round(k*SLOT_W[STAR[p]]));
   }
 }
 const facN = p => (G.fac[p] || 0) / FAB_ADD;                     // aantal fabrieken in een provincie
@@ -130,7 +129,7 @@ const SPECIALS = {
   sabot: {name:'Sabotage',       cp:25, cd:30,  km:900,  desc:'Legt de industrie van een vijandelijke provincie 60 dagen half stil.'},
   blitz: {name:'Blitzoffensief', cp:50, cd:80,           desc:'+35% aanvalskracht voor al je divisies, 15 dagen lang.'},
   mobil: {name:'Mobilisatie',    cp:30, cd:200,          desc:'Legerlimiet 180 dagen lang +30%: meer divisies tegelijk.'},
-  bunker:{name:'Bunkerlinie',    cp:20, cd:0,            desc:'Eigen provincie: +20% verdediging per niveau, maximaal 3.'},
+  bunker:{name:'Bunkerlinie',    get cp(){ return Math.round(20/FFAC); }, cd:0,            desc:'Eigen provincie: +20% verdediging per niveau, maximaal 3.'},
   nuke:  {name:'Kernaanval',     cp:60, cd:150,          desc:'Kost één kernbom. Een bommenwerper brengt hem naar een vijandelijke provincie binnen 1400 km van zijn basis. Vernietigt de meeste divisies daar, verwoest de industrie en besmet de provincie. De hele wereld schrikt.'}
 };
 // moeilijkheid: alle AI-voordelen staan open en bloot in het startmenu
@@ -223,25 +222,27 @@ function newGame(player, diff, opt, year){
         ctrl:{}, fac:{}, dmg:{}, forts:{}, hold:{}, wars:{}, nations:{}, units:[], air:[], nid:1, battles:[], peaceCd:{}, rally:'cap' };
   for(const p of PIDS) G.ctrl[p] = ann[P[p].c] || P[p].c;
   for(const c of CIDS){
-    const f = CN[c].f, provs = CPROV[c], cap = CN[c].cap;
-    const ws = provs.reduce((s,p) => s + Math.sqrt(P[p].ar || 1), 0);
-    for(const p of provs) G.fac[p] = (p === cap ? f*0.3 : 0) + f*0.7*Math.sqrt(P[p].ar || 1)/ws;
+    const f = CN[c].f, provs = CPROV[c], cap = CN[c].cap, fw = p => Math.sqrt(P[p].ar || 1)*STER_W[STAR[p]];   // de meeste fabrieken staan in en om de steden
+    const ws = provs.reduce((s,p) => s + fw(p), 0);
+    for(const p of provs) G.fac[p] = (p === cap ? f*0.2 : 0) + f*0.8*fw(p)/ws;
     G.nations[c] = { alive:true, capB:8, mobil:0, cp:25, q:[], ro:0, tech:{inf:0,arm:0,air:0}, cd:{}, blitz:-1, auto:false, ppd:0 };
   }
   for(const c of CIDS){
     const f = CN[c].f, pe = popE(c);
     const provs = CPROV[c];
-    const border = provs.filter(p => ADJ[p].some(n => P[n].c !== c));
+    // langs de grens, het land rond: met minder divisies dan grensprovincies staan ze op gelijke afstand in plaats van allemaal aan één kant
+    const [mx, my] = opAt(provs.map(p => ({loc:p}))), hoek = p => Math.atan2(P[p].a[1] - my, P[p].a[0] - mx);
+    const border = provs.filter(p => ADJ[p].some(n => P[n].c !== c)).sort((a, b) => hoek(a) - hoek(b));
     const order = border.length ? border.concat(provs.filter(p => !border.includes(p))) : provs;
     // startleger: ruim de helft van wat het land op de been kan houden, zodat ook kleine landen een echt front kunnen vormen
-    const nArt = Math.floor(f/6), nTank = Math.floor(f/5), nMot = Math.floor(f/7);
-    const start = Math.round(0.6 * (manCap(pe) + 0.3 * f / FAB_ADD));
-    const nInf = Math.max(1, Math.round(pe/9 + f*0.25), start - nArt - nTank - nMot);
-    let k = 0; const own = ann[c] || c;   // een opgegaan land: zijn leger is nu van de nieuwe eigenaar
-    for(let i=0; i<nInf; i++) spawn(own, 'inf', order[k++ % order.length]);
-    for(let i=0; i<nArt; i++) spawn(own, 'art', order[k++ % order.length]);
-    for(let i=0; i<Math.floor(f/5); i++) spawn(own, 'tank', CN[c].cap);
-    for(let i=0; i<Math.floor(f/7); i++) spawn(own, 'mot', CN[c].cap);
+    const nArt = Math.floor(DIVF*f/6), nTank = Math.floor(DIVF*f/5), nMot = Math.floor(DIVF*f/7);
+    const start = Math.round(0.6 * capRaw(pe, f));
+    const nInf = Math.max(1, Math.round(DIVF*(pe/9 + f*0.25)), start - nArt - nTank - nMot);
+    const own = ann[c] || c, st = Math.max(1, border.length/(nInf + nArt)), zet = k => order[Math.floor(k*st) % order.length];   // own: een opgegaan land, zijn leger is nu van de nieuwe eigenaar
+    for(let i=0; i<nInf; i++) spawn(own, 'inf', zet(i));
+    for(let i=0; i<nArt; i++) spawn(own, 'art', zet(nInf + i));
+    for(let i=0; i<nTank; i++) spawn(own, 'tank', CN[c].cap);
+    for(let i=0; i<nMot; i++) spawn(own, 'mot', CN[c].cap);
     for(let i=0; i<Math.min(6, Math.floor(f/3)); i++) spawnAir(own, 'fi', CN[c].cap);
     for(let i=0; i<Math.min(4, Math.floor(f/7)); i++) spawnAir(own, 'cas', CN[c].cap);
     for(let i=0; i<Math.min(4, Math.floor(f/6)); i++) spawnAir(own, 'bo', CN[c].cap);
@@ -339,6 +340,7 @@ function computeSupply(force){
 }
 /* ---- legerlimiet: hoeveel divisies je land tegelijk op de been kan houden ---- */
 function manCap(pe){ const e = Math.min(pe, 300) + 0.15*Math.max(0, pe - 300); return 4 + 2.2*Math.sqrt(e) + 0.05*e; }
+const capRaw = (pe, pp) => DIVF*(manCap(pe) + 0.3*pp/FAB_ADD);   // mankracht en een beetje industrie (begrensd door de bouwplekken)
 function armyCap(c){ const n = nat(c), me = c === G.player; return Math.round((((n.capB || 8) * (n.ws == null ? 1 : wsMul(c)) * ((n.mobil || 0) > G.day ? 1.3 : 1) + (n.capX || 0)) * (me ? (D().meCap || 1) : (D().aiCap || 1)) + (me ? D().udCap || 0 : 0)) * ((n.demil || 0) > G.day ? 0.5 : 1)); }   // udCap: vaste bonus voor kleine landen
 function unitsQueued(c){ return nat(c).q.filter(q => (ITEMS[q.k] || {}).kind === 'unit').length; }
 const meB = c => c === G.player ? (D().meCbt || 1) : 1;   // hulp voor de speler op lagere niveaus

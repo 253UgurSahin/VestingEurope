@@ -24,7 +24,7 @@ function aeOnCapture(p, prev){
   const me = G.player, w = G.aggr[wk(me, prev)];
   const mult = !w ? 1 : w.a === me ? (w.just ? 0.5 : 1.4) : 0.3;
   // een heel land veroveren kost ~36 agressie bij zijn buren, ongeacht in hoeveel provincies het verdeeld is
-  const per = clamp(45 / Math.max(1, CPROV[prev].length), 1.5, 8);
+  const per = clamp(45 / Math.max(1, CN[prev].n0 || CPROV[prev].length), 1.5, 8) * PW[p];
   const nb = new Set(neighbors(prev));
   for(const x of CIDS){
     if(x === me || x === prev || !alive(x) || atWar(x, me)) continue;
@@ -68,7 +68,7 @@ function makeObjectives(){
   const sh = owned(me).length / PIDS.length;
   const o = [];
   if(nb[0]) o.push({k:'cap', c:nb[0], t:'Neem de hoofdstad van ' + cname(nb[0]) + ' in', r:'+2 fabrieken'});
-  o.push({k:'pp', v:+(Math.max(2, nat(me).ppd) * 1.6).toFixed(1), t:'Groei naar ' + NF.format(Math.max(2, nat(me).ppd) * 1.6) + ' productie per dag', r:'Legerlimiet +4'});
+  o.push({k:'pp', v:+(Math.max(2, nat(me).ppd) * 1.6).toFixed(1), t:'Groei naar ' + NF.format(Math.max(2, nat(me).ppd) * 1.6) + ' productie per dag', r:'Legerlimiet +' + dvs(4)});
   o.push({k:'share', v:Math.min(0.5, Math.max(sh*2.2, sh + 0.04)), t:'Beheers ' + Math.round(100*Math.min(0.5, Math.max(sh*2.2, sh + 0.04))) + '% van de kaart', r:'+50 bevelpunten, +15% oorlogssteun'});
   o.push({k:'win', t:'Win een oorlog: laat een land capituleren of sluit vrede met winst', r:'+20% oorlogssteun'});
   o.push({k:'calm', t:'Drie jaar lang geen coalitie tegen je', r:'+1 fabriek'});
@@ -92,7 +92,7 @@ function objCheck(){
     if(!ok) continue;
     o.done = G.day;
     if(o.k === 'cap') addFac(me, 2*FAB_ADD);
-    else if(o.k === 'pp') n.capX += 4;
+    else if(o.k === 'pp') n.capX += dvs(4);
     else if(o.k === 'share'){ n.cp = Math.min(100, n.cp + 50); n.ws = clamp(n.ws + 15, 0, 100); }
     else if(o.k === 'win') n.ws = clamp(n.ws + 20, 0, 100);
     else if(o.k === 'calm') addFac(me, FAB_ADD);
@@ -569,8 +569,8 @@ function dipSendExp(y){
   const me = G.player;
   if(owned(y).some(p => ADJ[p].some(n => atWar(y, G.ctrl[n]) && !LONG.has(ek(p, n))))) return 0;   // heeft zelf een front
   const pool = (UBY[y] || G.units.filter(u => u.c === y)).filter(u => !u.att && !u.home && u.hp >= 60 && u.tp !== 'mil');
-  if(pool.length < 6) return 0;
-  const k = clamp(Math.round(pool.length * 0.25), 1, 5);
+  if(pool.length < dvs(6)) return 0;
+  const k = clamp(Math.round(pool.length * 0.25), 1, dvs(5));
   pool.sort((a, b) => b.hp - a.hp);
   const us = pool.slice(0, k), tgt = rallyTarget(me) || CN[me].cap;
   for(const u of us) u.loc = G.ctrl[tgt] === me ? tgt : u.loc;

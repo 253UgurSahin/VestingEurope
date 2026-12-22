@@ -108,7 +108,7 @@ function toast(msg, kind, key){
 const NTF_QUIET = /gereed|geïntegreerd|ontwikkeld|Onderzoek afgerond|^Onderscheiding|^Doel behaald|zoekt.*bescherming|garandeert|sabotage|beschadigd|offensief|noodtoestand|instorten|mobilis|Mobilisatie|provincies? ingenomen|ingenomen$|veroverd\.?$|^Nieuwe (fabriek|divisie|eskader)|Eerste stappen|Welkom/i;
 function ntfShow(msg, kind, key){
   if(typeof msg !== 'string') return true;
-  if(key === 'ez' || key === 'treaty' || key === 'beslis') return true;
+  if(key === 'ez' || key === 'treaty' || key === 'beslis') return true; if(key === 'lostl') return false;
   if(stratOn() && /^(plan|goal|off)\d/.test(key || '')) return true;   // Commandant: over je eigen legers en de offensieven tegen je
   if(NTF_QUIET.test(msg)) return false;
   return ezMine(msg);
@@ -520,6 +520,20 @@ function unitTable(){
 }
 // inklapbare sectie: dichtgeklapt is het één regel met het belangrijkste getal
 const starsH = n => '<span class="stars" aria-label="' + n + ' sterren">' + ic('ster').repeat(n) + '</span>';
+const punten = n => NF.format(n) + (Math.round(10*n) === 10 ? ' punt' : ' punten');   // oorlogspunten, afgerond op een tiende
+/* vredesconferentie: elke stad een eigen knop, het platteland samen in één (na een oorlog zijn het al snel tientallen provincies). Wat zo'n provincie kost staat in de tip */
+const confLand = c => c.occ.length > 12 ? c.occ.filter(p => starOf(p) < 2) : [];
+function confChips(c){
+  const land = confLand(c), S = new Set(land), n = land.filter(p => c.sel.has(p)).length, stad = c.occ.filter(p => !S.has(p)).sort((x, y) => starOf(y) - starOf(x) || SW[y] - SW[x]);
+  const knop = (k, on, t, lab) => '<button type="button" class="pchip' + (on ? ' on' : '') + '" data-cpp="' + k + '"' + tipA(t) + '>' + lab + '</button>';
+  return stad.map(p => knop(p, c.sel.has(p), plek(p) + ' houden: ' + punten(SW[p]), esc(plek(p)) + starsH(starOf(p)))).join('')
+    + (land.length ? knop('land', n > 0, 'Alle dorpen en velden eromheen: ' + punten(starSum(land)), ic('prov') + 'Platteland ' + n + '/' + land.length) : '');
+}
+function confTik(c, p){   // een provincie, of het hele platteland tegelijk (zoveel als de punten toelaten)
+  const L = p === 'land' ? confLand(c) : [p], weg = L.some(q => c.sel.has(q)); let vol = false;
+  for(const q of L){ if(weg){ c.sel.delete(q); continue; } if(confUsed(c) + SW[q] > c.pts){ vol = true; continue; } c.sel.add(q); }
+  if(vol) toast('Te weinig oorlogspunten' + (p === 'land' ? ' voor alles' : ''), 'war', 'pts'); c.preset = null; c.rev = (c.rev || 0) + 1;
+}
 const pchipsH = ps => '<div class="pls">' + ps.slice(0, 10).map(p => '<span class="pl">' + esc(plek(p)) + starsH(starOf(p)) + '</span>').join('') + (ps.length > 10 ? '<span class="pl mut">+' + (ps.length - 10) + '</span>' : '') + '</div>';
 // onderhandelen: drie mogelijke vredes, elk met precies wat jij krijgt en wat zij krijgen of houden (de kaart kleurt mee)
 function negBlock(e){
@@ -780,7 +794,7 @@ function termsH(T, noTxt){
     const names = ps.slice().sort((x, y) => starOf(y) - starOf(x) || facN(y) - facN(x)).map(p => '<span class="pl" title="' + esc(CITY[p] && !CAPS.has(p) ? CITY[p] + ' · ' : CAPS.has(p) ? 'hoofdstad · ' : '') + NF.format(Math.round(facN(p) * 10) / 10) + ' fabrieken">' + esc(plek(p)) + (starOf(p) > 1 ? starsH(starOf(p)) : '') + (facN(p) >= 0.45 ? '<small>' + NF.format(Math.round(facN(p) * 10) / 10) + ic('fab') + '</small>' : '') + '</span>').join('');
     const dk = 'tv' + cls + o, open = UI.od && UI.od[dk] !== undefined ? UI.od[dk] : ps.length <= 3;
     return '<details class="tvp" data-d="' + dk + '"' + (open ? ' open' : '') + '><summary><i class="tsw ' + cls + '" style="--oc:' + oc + '"></i><span><b>' + ps.length + '</b> ' + pv(ps.length) + ' ' + lab
-      + '<small>' + starSum(ps) + ic('ster') + ' · ' + NF.format(Math.round(f * 10) / 10) + ic('fab') + '</small></span><i class="chev"></i></summary><div class="pls">' + names + '</div></details>';
+      + '<small>' + Math.round(starSum(ps)) + ic('ster') + ' · ' + NF.format(Math.round(f * 10) / 10) + ic('fab') + '</small></span><i class="chev"></i></summary><div class="pls">' + names + '</div></details>';
   };
   const row = (icon, txt, cls) => '<div class="tvr' + (cls ? ' ' + cls : '') + '">' + ic(icon) + '<span>' + txt + '</span></div>';
   let a = '', b = '', m = '';
@@ -1118,17 +1132,17 @@ function renderCard(){
   if(cd.k === 'surr'){
     const occ = occBy(me, e), kills = (G.kill || {})[me + '>' + e] || 0;
     h = head('vlag', nm + ' biedt overgave aan', 'Het leger legt de wapens neer · ' + fmtDate(G.day), 'win')
-      + '<div class="crows"><div>' + ic('prov') + '<span>Jij bezet</span><b>' + occ.length + ' prov · ' + starSum(occ) + starsH(1) + '</b></div>'
+      + '<div class="crows"><div>' + ic('prov') + '<span>Jij bezet</span><b>' + occ.length + ' prov · ' + Math.round(starSum(occ)) + starsH(1) + '</b></div>'
       + '<div>' + ic('dood') + '<span>Divisies vernietigd</span><b>' + kills + '</b></div>'
       + '<div>' + ic('vlag') + '<span>Nog in hun handen</span><b>' + owned(e).length + ' prov</b></div></div>'
       + '<div class="copts">' + opt('conf', 'vrede', 'Vredesconferentie', 'Oorlog voorbij: verdeel de buit', 'pri') + opt('fight', 'oorlog', 'Doorvechten', 'Neem alles in. Kost meer agressie', 'war') + '</div>';
   } else if(cd.k === 'conf'){
-    const c = UI.conf, used = confUsed(c);
+    const c = UI.conf, used = Math.round(confUsed(c));
     h = stratOn() ? head('vrede', 'Vredesconferentie', nm, 'win') + cmdConfH(c) : head('vrede', 'Vredesconferentie', nm + ' · kies je eisen', 'win')
       + '<div class="pts"><span>Oorlogspunten<small>bezette sterren + vernietigde divisies</small></span><b>' + used + ' / ' + c.pts + '</b></div>' + meter(used, c.pts, used > c.pts ? 'hot' : '')
       + '<div class="seg3">' + [['alles', 'Alles', 'Houd alles wat je bezet'], ['grens', 'Grens + herstel', 'Alleen provincies aan je grens, plus herstel en een grensstrook: minder agressie'], ['veilig', 'Veilig', 'Geen land, wel herstel, ontwapening en garanties: bijna geen agressie']].map(([k, l, t]) => '<button class="btn sm' + (c.preset === k ? ' pri' : '') + '" data-cp="' + k + '" title="' + t + '">' + l + '</button>').join('') + '</div>'
-      + '<div class="sub2">Provincies<small>tik om te kiezen · kost hun sterren</small></div>'
-      + '<div class="pchips">' + (c.occ.length ? c.occ.slice().sort((x, y) => starOf(y) - starOf(x)).map(p => '<button class="pchip' + (c.sel.has(p) ? ' on' : '') + '" data-cpp="' + p + '">' + esc(plek(p)) + starsH(starOf(p)) + '</button>').join('') : '<span class="mut">Je bezet niets van hun land</span>') + '</div>'
+      + '<div class="sub2">Provincies<small>tik om te kiezen · een stad kost meer punten</small></div>'
+      + '<div class="pchips">' + (c.occ.length ? confChips(c) : '<span class="mut">Je bezet niets van hun land</span>') + '</div>'
       + '<div class="sub2">Sancties<small>tik om te eisen · prijs in oorlogspunten</small></div>'
       + SANC_ORDER.map(k => sancBtnH(c, k)).join('')
       + '<div class="sub2">Dit teken je</div>' + termsH(confTerms(c), true) + '<p class="tvs only-s">' + termsView(confTerms(c)).txt + '</p>'
@@ -1178,12 +1192,7 @@ $('card').addEventListener('click', e => {
   const c = UI.conf;
   if(b.dataset.c) cardPick(b.dataset.c);
   else if(c && b.dataset.cp) confPreset(c, b.dataset.cp);
-  else if(c && b.dataset.cpp){
-    const p = b.dataset.cpp;
-    if(c.sel.has(p)) c.sel.delete(p);
-    else { c.sel.add(p); if(confUsed(c) > c.pts){ c.sel.delete(p); toast('Te weinig oorlogspunten', 'war', 'pts'); } }
-    c.preset = null; c.rev = (c.rev || 0) + 1;
-  }
+  else if(c && b.dataset.cpp) confTik(c, b.dataset.cpp);
   else if(c && b.dataset.cx){ if(!confToggle(c, b.dataset.cx)) toast('Te weinig oorlogspunten', 'war', 'pts'); }
   cardSig = ''; stripSig = null; sheetSig = ''; renderAll();
 });

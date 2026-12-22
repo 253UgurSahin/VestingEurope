@@ -10,7 +10,7 @@
    De rest van het spel roept alleen aan: cmdDay, offDay, genMul (13), entMax, drawPlans en de knoppen in 13d. */
 const OP_B = 0.4, OP_D = 18, OP_R = 1/10;      // volle voorbereiding: +40% aanval · een offensief van de vijand duurt 18 dagen · per dag 1/10 voorbereid
 const OP_VAART = [10, 14, 8];                  // zo lang houdt jouw aanval vaart: 10 dagen, +14 bij volle voorbereiding, +8 bij een blitz (dan komt hij ook verder)
-const OP_RAIL = 1.6, OP_MOM = 12, OP_NU = 2.6; // met een opdracht per spoor: 1,6× zo snel door eigen gebied · na een zege 12 dagen lang half voorbereid beginnen · bij zoveel overmacht meteen gaan
+const OP_RAIL = 2, OP_MOM = 12, OP_NU = 2.6; // met een opdracht per spoor: twee keer zo snel door eigen gebied · na een zege 12 dagen lang half voorbereid beginnen · bij zoveel overmacht meteen gaan
 const OP_DEF = 0.25;                           // een leger met de opdracht verdedigen: +25% verdediging, los van het ingraven
 const DEF_GEN = {mode:'def', need:1.6};       // verdedigen zonder eigen plek: de generaal houdt het hele front en pakt alleen eigen grond terug
 const OP_BZ = 0.2, OP_BZV = 1.5, OP_BZCP = 25; // blitz voor één leger: +20% aanval en anderhalf keer zo snel, kost 25 bevelpunten
@@ -84,7 +84,7 @@ function opRoute(c, goal, us, prev){
     const [d, x] = hpop(H); if(d >= bc) break; if(done.has(x)) continue; done.add(x);
     for(const n of ADJ[x]){
       if(done.has(n)) continue; const mine = own(n); if(!mine && !foe(n)) continue;
-      const e = ek(n, x), sea = SEA.has(e); let w = 1 + dist(n, x)*KM/400 + (sea ? LONG.has(e) ? 5 : 2.5 : 0) + (RIV[e] ? 0.4 : 0) + hold(x);
+      const e = ek(n, x), sea = SEA.has(e); let w = 1/FFAC + dist(n, x)*KM/400 + (sea ? LONG.has(e) ? 5 : 2.5 : 0) + (RIV[e] ? 0.4 : 0) + hold(x);
       if(sea && mine && G.navy && navBlock(c, n, x)) w += 14;   // eerst de zee winnen
       if(pv.has(x)) w *= 0.75;                                  // liever bij de oude route blijven dan heen en weer
       const nd = d + w;
@@ -305,7 +305,7 @@ function armyXp(){   // wie vecht, leert; bij genoeg ervaring een bevordering
 function genXp(a, v){ const g = a.gen; g.xp += v; if(g.sk < 5 && g.xp >= 40*g.sk){ g.xp = 0; g.sk++; toast(a.nm + ': ' + g.nm + ' bevorderd tot ' + GEN_RK[g.sk - 1], 'good', 'promo' + a.id); } }
 
 /* ---- verdedigen: een stuk van de grens, verdeeld naar dreiging ---- */
-const defK = n => clamp(Math.round(n/2.5), 1, 12);
+const defK = n => clamp(Math.round(n/2.5*FFAC/DIVF), 1, stap(12));   // zoveel provincies houdt een leger van n divisies
 let DEFS = null;   // leger → provincies, voor alle legers op Verdedig samen verdeeld
 const defEdge = (p, war) => ADJ[p].some(x => war ? atWar(G.player, G.ctrl[x]) : G.ctrl[x] !== G.player && !friendly(G.player, G.ctrl[x]) && !LONG.has(ek(p, x)));
 // van een punt uit de dichtstbijzijnde grensprovincies, hooguit K, liefst die nog niemand houdt
@@ -484,16 +484,16 @@ function offEnd(o, why){
 function offPlan(c){
   const me = G.player, n = nat(c), lv = G.diff; if(G.off.some(o => o.c === c)) return;
   if(n.offT == null){ n.offT = G.day + Math.round(rnd(14, 26)); return; }   // vers in oorlog: eerst op gang komen
-  if(n.offT > G.day || (UCNT[c] || 0) < 6) return;
+  if(n.offT > G.day || (UCNT[c] || 0) < dvs(6)) return;
   const fr = new Set(); for(const p of owned(c)) for(const q of ADJ[p]) if(G.ctrl[q] === me && !(SEA.has(ek(p, q)) && (LONG.has(ek(p, q)) || G.navy && navBlock(c, p, q)))) fr.add(q);
   if(!fr.size){ n.offT = G.day + 12; return; }
   // doelen: steden en industrie tot drie stappen achter ons front, plus zwakke plekken aan het front zelf
-  const hop = new Map([...fr].map(p => [p, 0])), q = [...fr]; for(let i = 0; i < q.length; i++){ const h = hop.get(q[i]); if(h < 3) for(const y of ADJ[q[i]]) if(!hop.has(y) && G.ctrl[y] === me && !SEA.has(ek(q[i], y))){ hop.set(y, h + 1); q.push(y); } }
-  const cand = q.map(p => [p, starOf(p)*2 + (CN[me].cap === p ? 2 : 0) + facN(p)*0.25 - hop.get(p)*0.9 + rnd(0, 1.2)]).sort((a, b) => b[1] - a[1]).slice(0, 5);
-  const pool = (UBY[c] || []).filter(u => u.hp >= 50 && !u.att && u.t !== 'para' && u.t !== 'aa'); if(pool.length < 5){ n.offT = G.day + 8; return; }
-  const N = clamp(Math.round(pool.length*(0.3 + 0.08*lv)), 4, 10 + 3*lv); let best = null, bs = -1e9;
+  const hop = new Map([...fr].map(p => [p, 0])), q = [...fr]; for(let i = 0; i < q.length; i++){ const h = hop.get(q[i]); if(h < stap(3)) for(const y of ADJ[q[i]]) if(!hop.has(y) && G.ctrl[y] === me && !SEA.has(ek(q[i], y))){ hop.set(y, h + 1); q.push(y); } }
+  const cand = q.map(p => [p, starOf(p)*2 + (CN[me].cap === p ? 2 : 0) + facN(p)*0.25 - hop.get(p)*0.9/FFAC + rnd(0, 1.2)]).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  const pool = (UBY[c] || []).filter(u => u.hp >= 50 && !u.att && u.t !== 'para' && u.t !== 'aa'); if(pool.length < dvs(5)){ n.offT = G.day + 8; return; }
+  const N = clamp(Math.round(pool.length*(0.3 + 0.08*lv)), dvs(4), dvs(10 + 3*lv)); let best = null, bs = -1e9;
   for(const [g, sc] of cand){
-    const R = opRoute(c, g, null); if(!R || R.path.length > 5) continue;
+    const R = opRoute(c, g, null); if(!R || R.path.length > stap(5)) continue;
     const K = kompVan(c), kan = pool.filter(u => K.get(u.loc) === K.get(R.from)); if(kan.length < 4) continue; const S = opStage(c, R.path[0], kan); if(!S.A.length) continue; const at = P[S.A[0]].a, us = kan.sort((x, y) => Math.hypot(P[x.loc].a[0] - at[0], P[x.loc].a[1] - at[1]) - Math.hypot(P[y.loc].a[0] - at[0], P[y.loc].a[1] - at[1])).slice(0, N);
     let a = 0; for(const x of frontPick(us.map(u => [u, opPw(u, S.A[0], R.path[0]), 1]), widthOf(R.path[0]))) a += x[1]; const D0 = opDef(c, R.path[0]), r = D0.n ? a*(1 + (OP_AIB[lv] || 0))/D0.d : 3;
     if(r < 0.7) continue; const s = sc - R.cost*0.35 + Math.min(2, r); if(s > bs){ bs = s; best = {g, R, S, us}; }

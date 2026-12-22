@@ -497,7 +497,7 @@ function powRank(){
   return RANKC;
 }
 // startleger zoals newGame het opbouwt (zelfde formule; alleen voor de weergave)
-function startDivs(c){ const f = CN[c].f, pe = popE(c), ex = Math.floor(f/6) + Math.floor(f/5) + Math.floor(f/7); return Math.max(1, Math.round(pe/9 + f*0.25), Math.round(0.6 * (manCap(pe) + 0.3 * f / FAB_ADD)) - ex) + ex; }
+function startDivs(c){ const f = CN[c].f, pe = popE(c), ex = Math.floor(DIVF*f/6) + Math.floor(DIVF*f/5) + Math.floor(DIVF*f/7); return Math.max(1, Math.round(DIVF*(pe/9 + f*0.25)), Math.round(0.6 * capRaw(pe, f)) - ex) + ex; }
 const startWings = c => { const f = CN[c].f; return Math.min(6, Math.floor(f/3)) + Math.min(4, Math.floor(f/7)) + Math.min(4, Math.floor(f/6)); };
 function pickNbrs(c){ const s = new Set(); for(const p of PIDS) if(ownerNow(p) === c) for(const n of ADJ[p]){ const o = ownerNow(n); if(o !== c && !LONG.has(ek(p, n))) s.add(o); } return [...s].sort((a, b) => CN[b].f - CN[a].f); }
 // rangstrepen: niveau 1 tot 4
