@@ -931,6 +931,7 @@ function dipDetailH(c){
   if(inn) h += '<div class="alert own">' + ic('leger') + '<span>Expeditiekorps van ' + nm + ' onder jouw bevel</span><span class="num">' + inn + '</span></div>';
   return h + '</div>';
 }
+const DIP2 = new Set(['pactx', 'accessx', 'allyx', 'fab', 'give', 'dbrk']);
 function dipAct(a){
   const [k, c, arg] = a.split(':');
   if(k === 'f'){ UI.dipF = c; UI.dipC = null; return; }
@@ -939,8 +940,8 @@ function dipAct(a){
   if(k === 'open'){ UI.dipC = UI.dipC === c ? null : c; UI.confirm = null; return; }
   if(k === 'sheet'){ UI.sheet = 'dip'; UI.dipC = c; UI.target = null; UI.confirm = null; UI.info = null; setTimeout(() => { const r = $('sheet').querySelector('.dprow.on'); if(r) r.scrollIntoView({block:'nearest'}); }, 0); return; }
   if(k === 'go'){ fitCountry(c); return; }
-  if(UI.confirm && UI.confirm !== k + ':' + c) UI.confirm = null;
-  dipDo(k, c, arg);
+  const key = k + ':' + c; if(DIP2.has(k)){ if(UI.confirm !== key){ UI.confirm = key; return; } } UI.confirm = null;   // twee keer tikken bij iets wat je niet terugdraait
+  act('dip', k, c, arg, k === 'give' || k === 'loan' ? [...UI.sel] : null);
 }
 function dipClick(e){
   const b = e.target.closest('[data-dip]'); if(!b || b.disabled || !G || G.over) return;

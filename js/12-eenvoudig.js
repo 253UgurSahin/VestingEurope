@@ -110,6 +110,7 @@ function ezApply(){
   if(UI.sheet && UI.sheet !== 'set' && UI.sheet !== 'log') UI.sheet = null;
 }
 function ezSetMode(v){
+  if(NET.rol){ toast('Samen spelen gaat in de speelstijl Commandant', '', 'hud'); return; }
   const on = v === true || v === 1; SET.strat = v === 2; SET.easy = on; saveSettings(); baseDirty = true;   // de kaart tekent in de eenvoudige stand rustiger
   if(SET.strat && G && !G.over) stratInit();
   UI.ezSheet = null; UI.ezFull = false; ezTutOff();

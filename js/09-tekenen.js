@@ -52,7 +52,7 @@ function targetSet(){
 }
 function drawHighlights(){ overDirty = true; }
 function fx(p, kind){
-  if(fxjFx(p, kind)) return;
+  if(STIL || fxjFx(p, kind)) return;
   // wat tussen andere landen gebeurt (bombardement, luchtlanding, bunker) blijft buiten beeld, tenzij 'Extra veel effecten' aan staat
   if(G && kind !== 'nuke' && !fxjMore()){ const me = G.player, c = G.ctrl[p]; if(c !== me && !atWar(me, c) && !isAlly(c)) return; }
   FX.push({p, kind, t0:performance.now()}); overDirty = true;
@@ -381,6 +381,7 @@ function renderOver(){
   }
   drawMarks(ctx, u1);   // kerndreiging en besmetting
   if(stratOn()){ drawPlanTop(ctx, u1); drawFleets(ctx, u1); }   // Commandant: doelen, aftellers en vloten
+  if(NET.rol) netTeken(ctx, u1);   // samen spelen: waar je vriend kijkt en wat hij aanwijst
   drawFx();
 }
 /* ================= kaartmodi, minimap en kaart-extra's in de bovenlaag ================= */

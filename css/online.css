@@ -1,0 +1,23 @@
+/* Samen spelen: de pagina Online in het hoofdmenu, het paneel in het spel, de verbindingsbalk (js/15b-online.js) */
+.olm{display:grid;gap:.45rem;padding:.35rem .15rem 0}
+.oli{display:flex;align-items:center;gap:.55rem;padding:0 .7rem;border:1px solid var(--a3);border-radius:var(--r-s);background:rgba(0,0,0,.28)} .oli .ic{width:1.15rem;height:1.15rem;color:var(--dim)}
+.oli input,.olj input{flex:1;min-width:0;border:0;background:none;color:var(--ink);font:600 1rem var(--f-ui);height:2.7rem;outline:0} .oli:focus-within,.olj input:focus{box-shadow:0 0 0 2px var(--accent)}
+.olj{display:flex;gap:.45rem} .olj input{border:1px solid var(--a3);border-radius:var(--r-s);background:rgba(0,0,0,.28);text-align:center;font:700 1.25rem var(--f-ui);letter-spacing:.32em;padding:0 0 0 .32em;text-transform:uppercase} .olj input::placeholder{color:var(--dim);opacity:.55}
+.olj .btn{flex:none;min-width:8rem;gap:.4rem}
+.olw{display:flex;align-items:center;gap:.45rem;margin:.1rem 0 0;font-size:.86rem;color:#F2B8A6} .olw .ic{width:1rem;height:1rem;flex:none} .olw.ok{color:var(--dim);justify-content:center}
+.olof{display:flex;align-items:center;gap:.6rem;margin:.7rem .2rem .35rem;color:var(--dim);font-size:.78rem} .olof::before,.olof::after{content:'';flex:1;height:1px;background:var(--a3)}
+.olu{display:flex;justify-content:space-between;gap:.5rem;margin:.6rem .1rem 0} .olu span{flex:1;display:grid;justify-items:center;text-align:center;gap:.2rem;font-size:.74rem;line-height:1.25;color:var(--dim)} .olu .ic{width:1.35rem;height:1.35rem;color:var(--accent)}
+.oldr{display:inline-block;width:1em;height:1em;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:oldr .9s linear infinite;flex:none} @keyframes oldr{to{transform:rotate(1turn)}}
+/* paneel in het spel */
+.olo{display:grid;grid-template-columns:auto auto;justify-content:center;justify-items:center;gap:.3rem;padding:.6rem .4rem} .olo .fig{width:5.4rem;height:4.6rem} .olo p,.olo .btn{grid-column:1/-1} .olo p{margin:.1rem 0 .4rem;text-align:center;font-size:.92rem;max-width:19rem}
+.olc{display:grid;justify-items:center;gap:.15rem;padding:.7rem .5rem .75rem;margin:.1rem 0 .5rem;border:1px dashed var(--accent);border-radius:var(--r-m);background:rgba(0,0,0,.25)} .olc small{color:var(--dim);text-transform:uppercase;letter-spacing:.12em;font-size:.7rem} .olc > b{font:700 2.1rem var(--f-ui);letter-spacing:.14em;color:var(--accent);user-select:all} .olc span{display:flex;gap:.4rem;margin-top:.25rem} .olc .cb{width:auto;padding:0 .7rem;gap:.35rem}
+.olpl{display:grid;gap:.3rem} .olp{display:flex;align-items:center;gap:.6rem;padding:.35rem .5rem;border-radius:var(--r-s);background:var(--a1)} .olp b{font:600 .98rem var(--f-ui);overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .olp small{margin-left:auto;color:var(--dim);font-size:.78rem;white-space:nowrap} .olp.weg{opacity:.5} .olp.leeg small{margin:0;white-space:normal} .olp.leeg{color:var(--dim)}
+.olf{display:grid;place-items:center;width:1.8rem;height:1.8rem;flex:none;border-radius:50%;background:var(--wie);color:#15140C;font:700 .9rem var(--f-ui);font-style:normal;box-shadow:inset 0 -.15rem 0 rgba(0,0,0,.25)}
+.olwz{display:grid;grid-template-columns:repeat(4,1fr);gap:.35rem} .olwz .tt.on{outline:2px solid var(--accent)}
+/* legerkaart waar je vriend mee bezig is */
+.ac.samen{box-shadow:0 0 0 2px var(--wie),0 0 .8rem -.1rem var(--wie)} .ac.samen::after{content:attr(data-wie);position:absolute;right:-.3rem;top:-.45rem;width:1.25rem;height:1.25rem;display:grid;place-items:center;border-radius:50%;background:var(--wie);color:#15140C;font:700 .72rem var(--f-ui);z-index:2;box-shadow:0 .1rem .3rem rgba(0,0,0,.5)}
+body.strat .al.ol{--ac:#5BC0EB} body.strat .al.ok.ol{--ac:#9BE564}
+/* balk als de verbinding hapert */
+#olbar{position:fixed;z-index:60;left:50%;top:calc(var(--hud-h) + var(--sat) + .9rem);transform:translateX(-50%);display:flex;align-items:center;gap:.5rem;padding:.5rem .7rem;max-width:calc(100vw - 1.5rem);font-size:.92rem} #olbar[hidden]{display:none} #olbar span{display:flex;align-items:center;gap:.5rem} #olbar .btn{flex:none}
+@media (max-width:640px){ #olbar{flex-wrap:wrap;justify-content:center;width:calc(100vw - 1.5rem)} #olbar span{flex:1 1 100%;justify-content:center} .olj .btn{min-width:7rem} .olc > b{font-size:1.9rem} }
+@media (prefers-reduced-motion:reduce){ .oldr{animation-duration:2.6s} }

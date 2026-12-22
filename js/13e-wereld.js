@@ -100,4 +100,4 @@ function overzichtH(){
   h += det('ach', ic('ster') + 'Onderscheidingen<span class="sumv">' + got + '/' + ACH.length + '</span>', '<div class="bdg">' + ACH.map(z => '<span class="' + (a[z.id] ? 'got' : '') + '"' + tipA(z.t + '\n' + z.d + (a[z.id] ? '\n' + a[z.id] : '')) + '>' + ic(z.ic) + '</span>').join('') + '</div>', false);
   return h + det('how', ic('info') + 'Hoe werkt het?', cmdRulesH(), false);
 }
-const cmdSheetH = k => k === 'prod' ? troepH() : k === 'build' ? opbouwH() : k === 'spec' ? actiesH() : k === 'dip' ? wereldH() : k === 'info' ? overzichtH() : null;
+const cmdSheetH = k => k === 'prod' ? troepH() : k === 'build' ? opbouwH() : k === 'spec' ? actiesH() : k === 'dip' ? wereldH() : k === 'info' ? overzichtH() : k === 'ol' ? olPaneelH() : null;

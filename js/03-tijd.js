@@ -15,7 +15,7 @@ function uSpeed(u, nx){
   return sp;
 }
 let FORM = {day:-1}, PATHV = 0, MVC = new WeakMap();   // MVC: tempo per eenheid voor de huidige stap
-function moveUnits(d){
+function moveUnits(d, kijk){   // kijk: alleen laten zien (gast online), niets beslissen
   const occ = {}, occF = {};   // occF: bevriende troepen te gast (verdedigen mee tegen wie met hen in oorlog is)
   for(const u of G.units){ const o = G.ctrl[u.loc]; if(u.c === o) occ[u.loc] = (occ[u.loc]||0) + 1; else if(friendly(u.c, o)) (occF[u.loc] ||= []).push(u.c); }
   // formaties: eenheden met hetzelfde bevel op dezelfde stap lopen samen, in het tempo van de traagste
@@ -33,11 +33,12 @@ function moveUnits(d){
   for(const u of G.units){
     if(u.att || !u.path.length) continue;
     const nx = u.path[0];
-    if(!ADJ[u.loc].includes(nx)){ u.path = []; u.prog = 0; continue; }
+    if(!ADJ[u.loc].includes(nx)){ if(!kijk) u.path = []; u.prog = 0; continue; }
     const own = G.ctrl[nx];
     if(own !== u.c && !friendly(u.c, own)){
+      if(kijk){ if(occ[nx]) continue; } else
       if(!atWar(u.c, own) || !dipBase(u.c, u.loc, own)){ u.path = []; u.prog = 0; continue; }   // geen oorlog, of geen uitvalsbasis (neutraal doorgangsland)
-      if(occ[nx] || (occF[nx] && occF[nx].some(f => atWar(u.c, f)))){
+      if(!kijk && (occ[nx] || (occF[nx] && occF[nx].some(f => atWar(u.c, f))))){
         // de route liep door eigen gebied dat onderweg verloren ging: niet blind aanvallen, de generaal plant opnieuw
         if(!u.man){ u.path = []; u.prog = 0; u.g = null; continue; }
         // samen aanvallen: wacht (max 6 dagen) op de rest van het bevel dat nog onderweg is
@@ -51,7 +52,7 @@ function moveUnits(d){
       mc = {d:G.day, l:u.loc, n:nx, v:FORM.v, step: sp / Math.max(8, SEA.has(ek(u.loc, nx)) ? Math.min(70, dist(u.loc, nx)) : dist(u.loc, nx))}; MVC.set(u, mc);
     }
     u.ent = 0;
-    u.prog += d * mc.step;
+    u.prog += d * mc.step; if(kijk){ u.prog = Math.min(0.98, u.prog); continue; }
     if(u.prog >= 1){
       u.prog = 0; u.loc = nx; u.path.shift(); if(!u.path.length){ u.g = null; if(!u.gst) u.man = false; }   // gst: op jouw bevel in bevriend land, dat blijft zo tot je ze teruggeeft
       if(G.ctrl[nx] !== u.c && !friendly(u.c, G.ctrl[nx])) capture(nx, u.c);
@@ -312,13 +313,7 @@ function airTick(){
   if(G.air.some(w => w.dead)) G.air = G.air.filter(w => !w.dead);
 }
 function orderAir(p){
-  let ok = 0, reb = 0, far = 0;
-  for(const id of UI.selAir){
-    const w = airById(id); if(!w) continue;
-    if(distKm(w.base, p) <= AIR[w.t].range){ w.zone = (p === w.base ? null : p); w.man = !!w.zone; ok++; }
-    else if(G.ctrl[p] === G.player){ w.base = p; w.zone = null; w.man = true; reb++; }
-    else far++;
-  }
+  const {ok, reb, far} = act('vlieg', [...UI.selAir], p) || {};
   if(reb) toast('Basis verplaatst naar ' + P[p].n, 'good');
   else if(ok) toast('Missiezone: ' + P[p].n, 'good');
   if(far && !ok && !reb) toast('Buiten bereik. Tik een eigen provincie dichterbij om de basis te verplaatsen', 'war', 'bad');

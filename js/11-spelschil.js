@@ -64,6 +64,7 @@ let newsSig = '';
 function logAdd(msg, kind, key){
   if(!G || !msg) return false;
   const big = BIG.find(b => b[0].test(msg));
+  if(NET.rol === 'gast'){ if(big && SET.banner === true && fxjBigOk(big[1])){ showBanner(big[1], msg, kind || big[2]); return true; } return false; }   // het logboek komt van de gastheer
   const byUser = !!window.event;   // melding als direct gevolg van een klik of toets (geen spelgebeurtenis uit de simulatie)
   const skip = (key && LOG_SKIP.has(key)) || (byUser && !big && kind !== 'war' && !LOG_KEEP.test(msg));
   if(!skip){
@@ -116,7 +117,7 @@ function trendH(i, v, eps){ const s = TREND[0]; if(!s || !G || G.day - s[0] < 10
 
 /* ---- waarschuwingen (rechtsboven onder de wachtrij) en legergroepen ---- */
 function alertsOf(){
-  const me = G.player, n = nat(me), out = [];
+  const me = G.player, n = nat(me), out = olKnop();
   for(const x of Object.keys(G.aiJust || {})) if(CN[x] && alive(x) && !atWar(x, me)) out.push({ic:'oorlog', cls:'war', dot:colorOf(x), c:x, t:cname(x) + ' bereidt een oorlog tegen je voor' + (G.aiJust[x] > G.day ? ' (nog ' + Math.ceil(G.aiJust[x] - G.day) + ' dagen)' : '') + '\nKlik: toon het land'});
   for(const x in G.wg || {}) if(G.wg[x] >= G.day && CN[x] && alive(x) && !atWar(me, x)) out.push({ic:'vrede', cls:'ok', dot:colorOf(x), c:x, t:'Oorlogsdoel tegen ' + cname(x) + ' is klaar: nog ' + Math.ceil(G.wg[x] - G.day) + ' dagen geldig\nKlik: toon het land'});
   const mM = meterOf(me); if(mM >= 0.5) out.push({ic:'vlag', cls:'war', go:'info', t:'Je overgavemeter staat op ' + pct(mM) + '%: bij 100% moet je capituleren of doorvechten'});
@@ -266,9 +267,8 @@ function armyAct(a){
   if(a === 'grp'){ const gr = G.groups ||= {}; let k = 1; while(k < 9 && gr[k] && gr[k].some(id => unitById(id))) k++; groupSave(k); return true; }
   if(a === 'disband'){
     if(disbOk(us)){
-      const drop = new Set(us.map(u => u.id));
-      G.units = G.units.filter(u => !drop.has(u.id)); buildIdx(); clearSel(); UI.disb = null; overDirty = true;
-      toast(drop.size + (drop.size === 1 ? ' divisie ontbonden' : ' divisies ontbonden'), '', 'hud');
+      let n = act('weg', us.map(u => u.id)); if(n === 'net') n = us.length; clearSel();   // 'net': als gast online, de gastheer voert het zo uit UI.disb = null; overDirty = true;
+      toast(n + (n === 1 ? ' divisie ontbonden' : ' divisies ontbonden'), '', 'hud');
     } else if(us.length) UI.disb = {n:us.length, id:us[0].id, t:performance.now()};
     return true;
   }
@@ -348,13 +348,13 @@ function hudSheet(el){
   } else {
     const hb = (a, icon, t, cls) => '<button class="btn' + (cls ? ' ' + cls : '') + '" data-h="' + a + '">' + ic(icon) + t + '</button>';
     h = kop('wiel', 'Menu') + '<div class="mgrid">'
-      + hb('resume', 'speel', 'Verder') + hb('save', 'schijf', 'Opslaan') + hb('export', 'pijl', 'Als bestand')
+      + hb('resume', 'speel', 'Verder') + (stratOn() ? hb('ol', 'duo', 'Samen spelen', NET.rol ? 'pri' : '') : '') + (NET.rol === 'gast' ? '' : hb('save', 'schijf', 'Opslaan') + hb('export', 'pijl', 'Als bestand'))
       + hb('keys', 'toets', 'Toetsen') + hb('intro', 'info', 'Uitleg')
       + hb('home', 'huis', 'Mijn land') + hb('full', 'scherm', 'Schermvullend')
-      + (UI.confirm === 'new' ? hb('new', 'vlag', 'Zeker?', 'war') : hb('new', 'vlag', 'Nieuw spel'))
-      + (UI.confirm === 'menu' ? hb('menu', 'deur', 'Zeker? Spel is weg', 'war') : hb('menu', 'deur', 'Hoofdmenu')) + '</div>'
+      + (NET.rol === 'gast' ? '' : UI.confirm === 'new' ? hb('new', 'vlag', NET.rol ? 'Zeker? Je vriend valt weg' : 'Zeker?', 'war') : hb('new', 'vlag', 'Nieuw spel'))
+      + (UI.confirm === 'menu' ? hb('menu', 'deur', NET.rol === 'gast' ? 'Zeker?' : NET.rol ? 'Zeker? Je vriend valt weg' : 'Zeker? Spel is weg', 'war') : hb('menu', 'deur', 'Hoofdmenu')) + '</div>'
       + (saveFailed ? '<p class="help warc" style="margin:.2rem 0 0">Opslaan lukt niet (opslag vol of geblokkeerd in privémodus). Ga je naar het hoofdmenu of sluit je dit venster, dan is dit spel weg.</p>'
-        : '<p class="help" style="margin:.2rem 0 0">Je spel wordt vanzelf opgeslagen.</p>')
+        : '<p class="help" style="margin:.2rem 0 0">' + (NET.rol === 'gast' ? 'Het spel wordt bij ' + esc(netNaam(1)) + ' opgeslagen.' : 'Je spel wordt vanzelf opgeslagen.') + '</p>')
       + '<div class="sec">' + ic('wiel') + 'Instellingen</div>' + settingsH();
   }
   if(h === sheetSig || sheetPress) return true;
@@ -365,7 +365,7 @@ function hudSheet(el){
 }
 function hudAct(a){
   if(a === 'logclr'){ G.log = []; newsSig = null; }
-  else if(a === 'resume'){ UI.sheet = null; }
+  else if(a === 'resume'){ UI.sheet = null; } else if(a === 'ol'){ UI.sheet = 'ol'; if(!NET.rol) netKan(); }
   else if(a === 'save'){ if(autosave(true)) toast('Spel opgeslagen', 'good', 'hud'); }
   else if(a === 'export'){ exportGame(); }   // mislukt: autosave meldt het zelf, elke keer
   else if(a === 'keys'){ UI.keys = true; renderKeys(); }
@@ -375,7 +375,8 @@ function hudAct(a){
   else if(a === 'full'){ fullScreen(); }
   else if(a === 'new'){ if(UI.confirm === 'new'){ UI.confirm = null; toPick(); return; } UI.confirm = 'new'; }
   else if(a === 'menu'){
-    if(UI.confirm !== 'menu' && !G.over && !autosave(true)){ UI.confirm = 'menu'; return; }   // opslaan lukt niet: eerst bevestigen, anders is het spel zonder waarschuwing weg
+    if(UI.confirm !== 'menu' && NET.rol && !G.over && (NET.rol === 'gast' || netAnder().length)){ UI.confirm = 'menu'; return; }   // je vriend speelt nog mee
+    if((UI.confirm !== 'menu' || NET.rol === 'gastheer') && !G.over && !autosave(true) && UI.confirm !== 'menu'){ UI.confirm = 'menu'; return; }   // opslaan lukt niet: eerst bevestigen, anders is het spel zonder waarschuwing weg
     UI.confirm = null; UI.menuPage = 'main'; toPick(true); return;   // (al opgeslagen, dus niet via toMenu: dat zou de reservekopie overschrijven)
   }
 }
@@ -439,6 +440,7 @@ function renderMenu(mode){
   } else if(pg === 'how'){
     h += phead('info', 'Uitleg', X) + '<div class="stls">' + STIJL.map(([v, f, t]) => '<button type="button" class="stl plat' + (styleOf() === v ? ' on' : '') + '" data-ezmode="' + v + '">' + figH(f) + '<b>' + t + '</b></button>').join('') + '</div>' + howH()
       + '<div class="foot"><button class="btn" data-m="main">' + ic('deur') + 'Terug</button><button class="btn" data-m="keys">' + ic('toets') + 'Sneltoetsen</button></div>';
+  } else if(pg === 'online'){ h += olMenuH(X, back);
   } else {
     const sv = saveInfo(), dl = dailyOf(), dd = dailyDone(), a = achGet(), got = ACH.filter(z => a[z.id]).length, bests = bestList();
     figInit();
@@ -451,7 +453,7 @@ function renderMenu(mode){
   }
   h += '</div>';
   if(h === menuSig) return;
-  menuSig = h; el.innerHTML = h; el.hidden = false;
+  menuSig = h; el.innerHTML = h; el.hidden = false; if(pg === 'online') olVul(el);
 }
 async function pickDaily(){
   const dl = dailyOf();
@@ -464,7 +466,9 @@ $('menu').addEventListener('click', async e => {
   if(ui){ sfx('tap'); SET.ui = +ui.dataset.ui; saveSettings(); applyUiScale(); menuSig = null; renderAll(); return; }
   if(!b) return;
   sfx('tap');
-  const k = b.dataset.m;
+  const k = b.dataset.m; OL.straks = false;
+  if(k.startsWith('ol') || k === 'online'){ if(await olMenu(k)) return; }
+  if(NET.rol && !G){ netStop(); OL.bezig = ''; }   // nog aan het verbinden: terug = stoppen
   if(k === 'resume'){ menuSave = undefined; loadSaved(); return; }
   if(k === 'file'){ $('importFile').click(); return; }
   if(k === 'daily'){ await pickDaily(); return; }
@@ -520,7 +524,7 @@ function renderPick(mode){
       + '<div class="pst">' + S('prov', CPROV[c].length, 'Provincies') + S('fab', fabs(c), 'Fabrieken') + S('leger', startDivs(c), 'Divisies') + S('fi', startWings(c), 'Eskaders') + (best ? S('medaille', best, 'Je record met dit land: ' + rankOf(best)) : '') + '</div>'
       + (daily ? '<div class="alert own">' + ic('tijd') + '<span><b>Uitdaging van vandaag</b> · ' + DIFF[dl.diff].name + '</span></div>' : '');
   }
-  h += '<div class="stls" role="group" aria-label="Speelstijl">' + STIJL.map(([v, f, t, d]) => '<button type="button" class="stl' + (st === v ? ' on' : '') + '" data-ezmode="' + v + '" aria-pressed="' + (st === v) + '">' + figH(f) + '<b>' + t + '</b><small>' + d + '</small></button>').join('') + '</div>'
+  h += OL.straks && st === 2 ? '<div class="alert own">' + ic('duo') + '<span><b>Samen spelen</b> · je krijgt een code zodra het spel begint</span></div>' : '<div class="stls" role="group" aria-label="Speelstijl">' + STIJL.map(([v, f, t, d]) => '<button type="button" class="stl' + (st === v ? ' on' : '') + '" data-ezmode="' + v + '" aria-pressed="' + (st === v) + '">' + figH(f) + '<b>' + t + '</b><small>' + d + '</small></button>').join('') + '</div>'
     + '<div class="nvs" role="group" aria-label="Niveau">' + DIFF.map((d, i) => '<button type="button" class="nv l' + i + (UI.diff === i ? ' on' : '') + '" data-pd="' + i + '" aria-pressed="' + (UI.diff === i) + '" title="' + esc(d.desc) + '">' + CHV(i + 1) + '<small>' + d.name + '</small></button>').join('') + '</div>'
     + '<p class="nvt">' + (st === 1 ? LV_EZ : LV_CMD)[UI.diff] + '</p>'
     + '<div class="pmap"><span class="gsegs">' + Object.keys(MAPS).map(m => sg(MAPNAME === m, 'data-pm="' + m + '"', MAPS[m].name)).join('') + '</span>' + (MAPNAME === 'europe' && !UI.dailyKey ? '<span class="gsegs">' + [1936, 1939].map(y => sg(UI.year === y, 'data-py="' + y + '"', y, y === 1939 ? 'Na de Anschluss, München en de inname van Albanië (grenzen bij benadering)' : '')).join('') + '</span>' : '')
@@ -552,7 +556,7 @@ function startGame(){
   UI.pick = null; UI.dailyKey = null;
   newGame(c, UI.diff, daily ? null : UI.opt, daily ? 1936 : UI.year); if(daily) G.daily = dl.key;
   veilFlash(cname(c), DIFF[UI.diff].name + ' · ' + MAPS[MAPNAME].name);
-  onGameLoaded(true);
+  onGameLoaded(true); netOpenStraks();
 }
 $('pickcard').addEventListener('click', async e => {
   const b = e.target.closest('button'); if(!b || G) return;
@@ -622,7 +626,7 @@ function renderHud(){
 
 /* ---- sneltoetsen ---- */
 const HKEY = {p:'prod', b:'build', a:'spec', d:'dip', o:'info', l:'log'};
-function setSpeed(v){ if(!G || G.over) return; G.speed = clamp(v, 1, 4); renderBar(); }
+function setSpeed(v){ if(!G || G.over) return; act('tempo', v); renderBar(); }
 function stripClick(act){ const b = $('strip').querySelector('[data-act="' + act + '"]'); if(b && !b.disabled) b.click(); }
 // Tab: naar het volgende gevecht; zijn er geen gevechten, dan langs het front
 function nextFront(dir){
@@ -662,7 +666,7 @@ function hudKey(e){
   if(dg && (e.shiftKey || e.ctrlKey) && !e.altKey && !e.metaKey){ if(UI.sel.size){ e.preventDefault(); groupSave(+dg[1]); } return; }
   if(e.ctrlKey || e.metaKey || e.altKey) return;   // sneltoetsen van de browser met rust laten
   if(e.code === 'Space'){ e.preventDefault(); if(tn === 'BUTTON') tg.blur(); togglePause(); }
-  else if(k >= '1' && k <= '4'){ G.speed = +k; if(!cardBlock() && !UI.intro && !UI.winShown) G.paused = false; renderBar(); }   // achter het eindverslag of de Snelstart loopt het spel niet
+  else if(k >= '1' && k <= '4'){ act('tempo', +k); if(!cardBlock() && !UI.intro && !UI.winShown) act('pauze', false); renderBar(); }   // achter het eindverslag of de Snelstart loopt het spel niet
   else if(k === '+' || k === '='){ setSpeed(G.speed + 1); }
   else if(k === '-' || k === '_'){ setSpeed(G.speed - 1); }
   else if(k === 'Escape'){

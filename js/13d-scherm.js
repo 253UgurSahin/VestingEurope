@@ -33,8 +33,8 @@ const ACT = {
   bij(id){ const a = armyBy(id); if(!a || G.armies.length < 2) return false; const q = a.ids.length ? opAt(armyU(a)) : [0, 0]; let b = null, bd = Infinity; for(const x of G.armies){ if(x === a) continue; const z = x.ids.length ? opAt(armyU(x)) : [1e6, 1e6], d = Math.hypot(z[0] - q[0], z[1] - q[1]); if(d < bd){ bd = d; b = x; } } b.ids.push(...a.ids); for(const it of G.rq || []) if(it.a === a.id) it.a = b.id; G.armies = G.armies.filter(x => x !== a); stratSync(); opIndex(); return b.id; },
   baas(id){ const a = armyBy(id), n = nat(G.player); if(!a || n.cp < 5) return false; n.cp -= 5; a.gen = stratGen(); return true; },
   vrij(ids){ for(const u of actIds(ids)){ u.man = false; u.hold = false; u.g = null; u.gst = false; } return true; },
-  rq(k, id, n){ return rqAdd(k, id, n); }, rqd(i){ rqDel(i); return true; },
-  bld(k, p){ return bldAdd(k, p); }, bldd(i){ bldDel(i); return true; },
+  rq(k, id, n){ return rqAdd(k, id, n); }, rqd(i, k){ if(k && (!G.rq[i] || G.rq[i].k !== k)) i = G.rq.findIndex(x => x.k === k); if(!G.rq[i]) return false; rqDel(i); return true; },   // k en p: de rij kan online net zijn opgeschoven
+  bld(k, p){ return bldAdd(k, p); }, bldd(i, p){ if(p && (!G.bq[i] || G.bq[i].p !== p)) i = G.bq.findIndex(x => x.p === p); if(!G.bq[i]) return false; bldDel(i); return true; },
   eco(k){ if(!ECO[k]) return false; G.eco = k; return true; }, res(k){ return resPick(k); },
   auto(k, v){ if(k === 'prod') G.prodAuto = v; else if(k === 'bld') G.bldAuto = v; else if(k === 'res') G.resAuto = v; else if(k === 'act' || k === 'air') genCfg()[k] = v; return true; },
   red(id){ const o = (G.off || []).find(x => x.id === id); buildIdx(); const a = o && offSend(o); return a ? a.id : false; },
@@ -51,7 +51,7 @@ const ACT = {
 let ACTNET = null;   // online: een gast stuurt zijn bevel naar de gastheer (zie 15b)
 function act(k, ...v){
   if(!G || G.over) return false; if(ACTNET) return ACTNET(k, v);
-  const r = ACT[k](...v); overDirty = true; if(r && (k === 'rq' || k === 'plan')) (G.fs ||= {})[k === 'rq' ? 'rq' : v[1]] = 1;   // voor de eerste stappen
+  const r = ACT[k](...v); overDirty = true; if(NET.rol) netWek(); if(r && (k === 'rq' || k === 'plan')) (G.fs ||= {})[k === 'rq' ? 'rq' : v[1]] = 1;   // voor de eerste stappen
   return r;
 }
 
@@ -95,7 +95,7 @@ function armyCard(a){
   const why = o.why === 'zee' ? 'eerst de zee winnen' : o.why === 'weg' ? 'geen weg naar het doel' : '';
   const st = go ? ringH(o.m, ic('zwaard'), 'war') : prep ? ringH(o.pr, ic('zwaard'), o.pr >= 1 ? 'ok' : '') : ringH(m == null ? 0 : m/2, ic(ORD[o.k][0]), m == null ? 'off' : holdCls(m));
   const tip = a.nm + ' · ' + a.gen.nm + '\n' + i.n + ' divisies, ' + i.hp + '% sterkte\n' + (go ? 'Valt aan: ' + P[o.goal].n : prep ? 'Bereidt voor: ' + P[o.goal].n + ' (' + Math.round(100*o.pr) + '%)' : o.k === 'def' ? 'Verdedigt ' + Object.keys(a.sec || {}).length + ' provincies' : 'Generaal beslist') + (why ? '\n' + why : '');
-  return '<button type="button" class="ac' + (UI.army === a.id ? ' on' : '') + (i.n ? '' : ' leeg') + (i.att ? ' vecht' : '') + '" data-cmd="army:' + a.id + '" style="--ac:' + a.col + '"' + tipA(tip) + '><i class="acn">' + a.id + '</i>' + figH(i.dom) + '<b>' + i.n + '</b>' + st + '<i class="acs"><i style="width:' + i.hp + '%;background:' + hpCol(i.hp) + '"></i></i>' + (why ? '<i class="acw">!</i>' : '') + '</button>';
+  const wie = olWieLeger(a.id); return '<button type="button" class="ac' + (UI.army === a.id ? ' on' : '') + (i.n ? '' : ' leeg') + (i.att ? ' vecht' : '') + (wie || '" style="') + '--ac:' + a.col + '" data-cmd="army:' + a.id + '"' + tipA(tip) + '><i class="acn">' + a.id + '</i>' + figH(i.dom) + '<b>' + i.n + '</b>' + st + '<i class="acs"><i style="width:' + i.hp + '%;background:' + hpCol(i.hp) + '"></i></i>' + (why ? '<i class="acw">!</i>' : '') + '</button>';
 }
 const fleetFig = f => ['bb', 'cr', 'dd', 'sub'].find(q => (f.ships[q] || 0) >= 0.5) || 'dd';
 function fleetCard(f){ const n = Math.round(shipN(f.ships)), Z = navZones(), t = NMODE[f.task || f.mode] || NMODE.auto; return '<button type="button" class="ac nav' + (UI.fleet === f.id ? ' on' : '') + '" data-cmd="fleet:' + f.id + '"' + tipA(f.nm + ' · ' + f.adm.nm + '\n' + n + ' schepen' + (f.zone != null && Z[f.zone] ? '\n' + Z[f.zone].nm : '')) + '>' + figH(fleetFig(f)) + '<b>' + n + '</b>' + ringH(0, ic(t[2]), 'off') + '</button>'; }
@@ -208,6 +208,7 @@ function cmdStripH(){   // null = de gewone strook van het spel
   if(G.over || UI.winShown || UI.intro) return null; const T = UI.target || '', a = armyBy(UI.army);
   if(T.startsWith('b:')){ const k = T.slice(2), b = bldBest(k); return '<div class="ih">' + (BLD[k].o3 ? figH(BLD[k].o3) : '<i class="fig fi0">' + ic(BLD[k].ic) + '</i>') + '<span class="ihn"><b>' + BLD[k].nm + '</b><small>tik op een gele provincie</small></span><span class="chips">' + chipT('info', '', BLD[k].tip) + '</span><button class="xclose" data-cmd="notarget" aria-label="Klaar">×</button></div><div class="ia">' + (b ? '<button type="button" class="btn sm" data-cmd="bld:' + k + ':' + b + '"' + tipA('De beste plek volgens je staf') + '>' + ic('gen') + esc(P[b].n) + '</button>' : '<span class="mut">geen plek vrij</span>') + '<button type="button" class="btn sm pri" data-cmd="notarget">' + ic('check') + 'Klaar</button></div>'; }
   if(T === 'aim:att' && a) return '<div class="ih" style="--ac:' + a.col + '"><i class="acn">' + a.id + '</i><span class="ihn"><b>Kies het doel</b><small>tik op de kaart</small></span><button class="xclose" data-cmd="notarget" aria-label="Annuleer">×</button></div><div class="ia"><span class="cg war">' + (goalTips(a).map(([p, o]) => '<button type="button" class="ach gt" data-cmd="plan:' + a.id + ':att:' + p + '"' + tipA(P[p].n + ': ' + o.n + ' provincies ver\nKans met voorbereiding: ' + oddPct(o.r) + '%') + '><i class="cdot" style="background:' + colorOf(G.ctrl[p]) + '"></i>' + esc(P[p].n) + oddH(o.r) + '</button>').join('') || '<span class="mut">Tik op een land dat je wilt aanvallen</span>') + '</span></div>';
+  if(T.startsWith('wijs:')) return '<div class="ih"><i class="fig fi0">' + ic(NETP[T.slice(5)][0]) + '</i><span class="ihn"><b>' + NETP[T.slice(5)][1] + '</b><small>tik op de kaart</small></span><button class="xclose" data-cmd="notarget" aria-label="Annuleer">×</button></div>';
   if(T === 'aim:def' && a) return '<div class="ih" style="--ac:' + a.col + '"><i class="acn">' + a.id + '</i><span class="ihn"><b>Waar verdedigen?</b><small>tik op je eigen gebied</small></span><button class="xclose" data-cmd="notarget" aria-label="Annuleer">×</button></div>';
   if(T || UI.selAir.size) return null; if(UI.sel.size) return selH(); if(UI.seaz != null && G.navy) return null;
   if(UI.off){ const o = (G.off || []).find(x => x.id === UI.off); if(o && offSeen(o)) return offH(o); UI.off = null; }
@@ -219,7 +220,7 @@ const FSC = [
   ['war', 'hoofdstad', 'Kies een vijand', 'tik op een zwak buurland, dan Oorlogsdoel', 'vrede', () => !!G.just || enemiesOf(G.player).length > 0 || Object.keys(G.wg || {}).some(x => G.wg[x] >= G.day)],
   ['plan', 'tank', 'Stuur een leger', 'kies een leger en tik op hun provincie', 'zwaard', () => !!G.fs.att]
 ];
-const fscAt = () => { if(!G || !stratOn() || G.over || G.fsHide || G.fsRew || G.day > 400) return null; G.fs ||= {}; return FSC.find(f => !f[5]()) || null; };
+const fscAt = () => { if(!G || NET.rol === 'gast' || !stratOn() || G.over || G.fsHide || G.fsRew || G.day > 400) return null; G.fs ||= {}; return FSC.find(f => !f[5]()) || null; };
 function fscH(){
   const f = fscAt(); if(!f || UI.army || UI.fleet || UI.airp || cardBlock()) return '';
   return '<div class="ih fsc">' + figH(f[1]) + '<span class="ihn"><b>' + f[2] + '</b><small>' + f[3] + '</small></span><span class="dots" aria-hidden="true">' + FSC.map(x => '<i class="' + (x === f ? 'on' : x[5]() ? 'ok' : '') + '"></i>').join('') + '</span><button type="button" class="btn pri" data-cmd="fsc:' + f[0] + '">' + ic(f[4]) + 'Toon</button><button class="xclose" data-cmd="fsc:x" aria-label="Verbergen">×</button></div>';
@@ -280,6 +281,7 @@ function planSay(a, k, p){
 function cmdProvince(p){
   const me = G.player, o = G.ctrl[p], T = UI.target || '', a = armyBy(UI.army);
   if(T.startsWith('b:')){ const k = T.slice(2); if(act('bld', k, p)){ sfx('order'); tgtCache.key = ''; } else toast(o !== me ? 'Kies een eigen provincie' : BLD[k].nm + ' past hier niet', 'war', 'bad'); stripSig = null; renderAll(); return true; }
+  if(T.startsWith('wijs:')){ UI.target = null; netWijsAan(T.slice(5), p); renderAll(); return true; }
   if(T.startsWith('aim:')){
     const k = T.slice(4); if(!a){ UI.target = null; renderAll(); return true; }
     if(k === 'att' ? o === me || friendly(me, o) : o !== me){ toast(k === 'att' ? 'Kies een provincie van een ander land' : 'Kies een eigen provincie', 'war', 'bad'); return true; }
@@ -313,28 +315,64 @@ function cmdDo(v){
   else if(k === 'opt'){ const a = armyBy(n); act('opt', n, s[2], !a.plan[s[2]]); }
   else if(k === 'go'){ act('go', n); } else if(k === 'halt'){ act('halt', n); }
   else if(k === 'split'){ const id = act('split', n); if(id) selArmy(id); } else if(k === 'bij'){ const id = act('bij', n); if(id) selArmy(id); }
-  else if(k === 'baas'){ if(act('baas', n)){ const a = armyBy(n); toast(a.nm + ': ' + GEN_RK[a.gen.sk - 1] + ' ' + a.gen.nm + ' (' + GEN_TR[a.gen.tr][0] + ')', 'good', 'army'); } }
+  else if(k === 'baas'){ if(act('baas', n) === true){ const a = armyBy(n); toast(a.nm + ': ' + GEN_RK[a.gen.sk - 1] + ' ' + a.gen.nm + ' (' + GEN_TR[a.gen.tr][0] + ')', 'good', 'army'); } }
   else if(k === 'toon'){ armyShow(armyBy(n)); } else if(k === 'toonp') jumpTo(s[1]);
   else if(k === 'rqto'){ UI.rqA = n; UI.sheet = 'prod'; } else if(k === 'rqa') UI.rqA = n || null; else if(k === 'x5') UI.x5 = !UI.x5;
-  else if(k === 'rq'){ act('rq', s[1], UI.rqA && armyBy(UI.rqA) ? UI.rqA : null, UI.x5 ? 5 : 1); } else if(k === 'rqd') act('rqd', n);
-  else if(k === 'place'){ UI.target = 'b:' + s[1]; UI.info = null; UI.sel = new Set(); if(innerWidth < 900) UI.sheet = null; tgtCache.key = ''; } else if(k === 'bld'){ if(act('bld', s[1], s[2])) sfx('order'); tgtCache.key = ''; } else if(k === 'bldd') act('bldd', n);
+  else if(k === 'rq'){ act('rq', s[1], UI.rqA && armyBy(UI.rqA) ? UI.rqA : null, UI.x5 ? 5 : 1); } else if(k === 'rqd') act('rqd', n, (G.rq[n] || {}).k);
+  else if(k === 'place'){ UI.target = 'b:' + s[1]; UI.info = null; UI.sel = new Set(); if(innerWidth < 900) UI.sheet = null; tgtCache.key = ''; } else if(k === 'bld'){ if(act('bld', s[1], s[2])) sfx('order'); tgtCache.key = ''; } else if(k === 'bldd') act('bldd', n, (G.bq[n] || {}).p);
   else if(k === 'bun'){ act('bld', 'bun', s[1]); toast('Bunker in aanbouw: ' + P[s[1]].n, 'good', 'bun'); }
   else if(k === 'eco') act('eco', s[1]); else if(k === 'res') act('res', s[1]);
   else if(k === 'auto'){ const on = s[1] === 'prod' ? G.prodAuto !== false : s[1] === 'bld' ? G.bldAuto !== false : s[1] === 'res' ? G.resAuto !== false : genCfg()[s[1]]; act('auto', s[1], !on); }
-  else if(k === 'red'){ const id = act('red', n); if(id && armyBy(id)) toast(armyBy(id).nm + ' verdedigt', 'good', 'off' + n); else toast('Geen leger vrij', 'war', 'off' + n); UI.off = null; if(id) selArmy(id); }
+  else if(k === 'red'){ const id = act('red', n); if(id === 'net'){} else if(id && armyBy(id)) toast(armyBy(id).nm + ' verdedigt', 'good', 'off' + n); else toast('Geen leger vrij', 'war', 'off' + n); UI.off = null; if(armyBy(id)) selArmy(id); }
   else if(k === 'spec'){ if(act('spec', s[1], s[2])) sfx('order'); }
   else if(k === 'sp') specTap(s[1]);
   else if(k === 'am') act('lucht', s[1]); else if(k === 'fm') act('vloot', n, 'm', s[2]); else if(k === 'fs'){ const id = act('vloot', n, 's'); if(id) UI.fleet = id; } else if(k === 'fb'){ const id = act('vloot', n, 'b'); if(id) UI.fleet = id; }
   else if(k === 'fz'){ const f = (G.fleets || []).find(x => x.id === n); if(f && act('vloot', n, 'z', +s[2])){ sfx('order'); toast(f.nm + ' → ' + navZones()[+s[2]].nm.replace('Zee bij ', ''), 'good', 'fleet'); } } else if(k === 'nosea') UI.seaz = null;
   else if(k === 'mode'){ setMode(mapMode() === s[1] ? 'pol' : s[1]); } else if(k === 'sheet'){ UI.sheet = UI.sheet === s[1] ? null : s[1]; }
   else if(k === 'info'){ UI.info = s[1]; jumpTo(s[1]); } else if(k === 'off'){ UI.off = n; UI.info = null; UI.sel = new Set(); const o = (G.off || []).find(x => x.id === n); if(o) jumpTo(o.rt && o.rt[0] || o.goal); }
-  else if(k === 'fsc') fscDo(s[1]);
+  else if(k === 'fsc') fscDo(s[1]); else if(k === 'ol') olDo(s[1], s[2]);
   else if(k === 'land'){ UI.sheet = 'dip'; UI.dipC = s[1]; UI.info = null; }
   else return false;
   return true;
 }
-const doSpecialNet = (k, p) => ACTNET ? ACTNET('spec', [k, p]) : doSpecial(G.player, k, p);
-ACT.spec = (k, p) => doSpecial(G.player, k, p);
+/* ---- bevelen buiten de legers om: oorlog, verdragen, losse divisies, beslissingen, tijd. Ook deze lopen via act(), zodat ze online werken ---- */
+const cardKey = cd => (cd.e || cd.x || '') + ':' + cd.day + ':' + (cd.k === 'conf' ? 'surr' : cd.k);
+Object.assign(ACT, {
+  spec:(k, p) => doSpecial(G.player, k, p),
+  oorlog(c){ if(!hasK(CN, c) || c === G.player || atWar(G.player, c)) return false; declare(G.player, c); return true; },
+  breek(c){ const me = G.player; if(!hasK(CN, c) || atWar(me, c)) return false; delete G.truce[wk(me, c)]; for(const x of neighbors(c)) addAE(x, 10); nat(me).ws = clamp(nat(me).ws - 5, 0, 100); declare(me, c); return true; },
+  doel(c){ const n = nat(G.player); if(!hasK(CN, c) || G.just || n.cp < 25) return false; n.cp -= 25; G.just = {c, until:G.day + 30}; toast('Oorlogsdoel tegen ' + cname(c) + ': klaar over 30 dagen', 'good'); return true; },
+  dip(k, c, arg, ids){   // verdragen en hulp (04); de bevestiging is al gegeven
+    const q = UI.confirm, s = UI.sel; UI.confirm = k + ':' + c; if(ids) UI.sel = new Set(ids); try{ dipDo(k, c, arg); }finally{ UI.confirm = q; UI.sel = s; } return true;
+  },
+  deal(e, kind){ return playerDeal(e, kind); },
+  atoom(){ return atomToggle(G.player); },
+  halte(ids){ const au = nat(G.player).auto; for(const u of actIds(ids)){ u.path = []; u.att = null; u.prog = 0; u.man = true; u.g = null; if(au) u.hold = true; } return true; },   // met de generaal aan: halt = positie houden (anders zet hij ze na een dag weer in)
+  weg(ids){ const d = new Set(actIds(ids).map(u => u.id)); if(!d.size) return 0; G.units = G.units.filter(u => !d.has(u.id)); buildIdx(); return d.size; },
+  spring(ids, p){ let n = 0; for(const u of actIds(ids)) if(u.t === 'para' && canDrop(u, p)){ doDrop(u, p); n++; } return n; },
+  vlieg(ids, p){   // eskaders: missiezone binnen bereik, anders een nieuwe basis op eigen gebied
+    let ok = 0, reb = 0, far = 0; for(const id of ids){ const w = airById(id); if(!w || w.c !== G.player) continue; if(distKm(w.base, p) <= AIR[w.t].range){ w.zone = p === w.base ? null : p; w.man = !!w.zone; ok++; } else if(G.ctrl[p] === G.player){ w.base = p; w.zone = null; w.man = true; reb++; } else far++; }
+    return {ok, reb, far};
+  },
+  loop(ids, p){   // losse divisies: ga naar of val aan
+    let ok = 0, fail = 0; const gid = G.nid++, go = [], routes = {}; PATHV++;
+    for(const u of actIds(ids)){   // alleen je eigen divisies (een oude selectie of groep kan weggegeven divisies bevatten)
+      u.man = true; u.hold = false; u.wt = null; if(u.loc === p){ u.path = []; u.att = null; u.prog = 0; u.g = null; ok++; continue; }
+      if(!(u.loc in routes)) routes[u.loc] = findPath(u.c, u.loc, p, true); const path = routes[u.loc] && routes[u.loc].slice(); if(!path){ fail++; continue; }
+      if(u.path[0] !== path[0] || u.att) u.prog = 0; u.path = path; u.att = null; u.g = gid; ok++; go.push(u.id); dipOrder(u);
+    }
+    return {ok, fail, go};
+  },
+  kaart(key, choice, x){   // beslissing bovenaan; x = de gekozen eisen in een vredesconferentie
+    const i = (G.cards || []).findIndex(c => cardKey(c) === key), cd = G.cards && G.cards[i]; if(!cd) return false; if(i) G.cards.unshift(G.cards.splice(i, 1)[0]);   // online kan er bij de ander een andere bovenop liggen
+    if(choice === 'conf' && cd.k !== 'surr' || choice === 'back' && cd.k !== 'conf') return true;
+    if(choice === 'sign'){ if(cd.k !== 'surr' && cd.k !== 'conf' || !x) return false; const c = confInit(cd.e); c.sel = new Set(x.sel.filter(p => c.occ.includes(p))); c.s = {}; for(const k of x.s) if(hasK(SANC, k) && sancOk(c, k)) c.s[k] = true; if(confUsed(c) > c.pts) return false; cd.k = 'conf'; UI.conf = c; }
+    resolveCard(choice); return true;
+  },
+  pauze(v){ G.paused = !!v; return true; },
+  tempo(v){ G.speed = clamp(Math.round(v), 1, 4); return true; }
+});
+const cardPick = choice => { const cd = G.cards[0], c = UI.conf; return act('kaart', cardKey(cd), choice, choice === 'sign' && c ? {sel:[...c.sel], s:sancOn(c.s)} : null); };
 function armyShow(a){ const us = a ? armyU(a) : []; if(!us.length) return; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for(const u of us){ const q = P[u.loc].a; x0 = Math.min(x0, q[0]); y0 = Math.min(y0, q[1]); x1 = Math.max(x1, q[0]); y1 = Math.max(y1, q[1]); } const m = 200/KM; fitBox(x0 - m, y0 - m, x1 + m, y1 + m, 1.4); }
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-cmd]'); if(!b || !G || b.disabled) return; sfx('tap'); sheetPress = false; stripPress = false; if(cmdDo(b.dataset.cmd)){ stripSig = null; sheetSig = ''; AB.psig = AB.sig = ''; alSig = ''; renderAll(); } });
 

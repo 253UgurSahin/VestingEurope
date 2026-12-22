@@ -170,6 +170,8 @@ const cname = c => CN[c].name;
 
 /* ================= spelstand ================= */
 let G = null;
+const NET = {rol:null, door:0, set:null};   // samen online spelen (zie 15b): rol = null, 'gastheer' of 'gast'; door = de gast wiens bevel nu wordt uitgevoerd
+let STIL = false;   // geen geluid, meldingen of effecten: een bevel dat al te zien was wordt nog een keer toegepast
 const UI = { hintN:(()=>{ try{ return +localStorage.getItem('ve_hint_sel') || 0; }catch(e){ return 0; } })(), sel:new Set(), selAir:new Set(), info:null, target:null, sheet:null, pick:null, confirm:null, winShown:false, loading:false, err:null, diff:1 , opt:{help:0, ai:0}, year:1936};
 let IDX = {};
 const wk = ek;

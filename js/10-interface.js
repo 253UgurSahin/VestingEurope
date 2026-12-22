@@ -3,7 +3,7 @@
 // instellingen (ook voor latere opties) in één opslagsleutel
 const SETTINGS_KEY = 've_settings';
 const SET = Object.assign({sound:true, music:true, vol:0.6, cb:false, nato:true}, (() => { try{ return JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'); }catch(e){ return {}; } })());
-function saveSettings(){ try{ localStorage.setItem(SETTINGS_KEY, JSON.stringify(SET)); }catch(e){} }
+function saveSettings(){ try{ localStorage.setItem(SETTINGS_KEY, JSON.stringify(Object.assign({}, SET, NET.set))); }catch(e){} }
 let AC = null, MASTER = null, MUSIC = null, musicTimer = 0;
 const SFX_LAST = {};
 const SFX_MIN = {tap:60, cap:140, capbig:300, lossmin:400, loss:600, build:300, battle:3000, order:120, attack:200, card:500, war:600, win:2000, lose:2000, ach:800};
@@ -35,7 +35,7 @@ function noise(t0, dur, g, cut){
   s.connect(fl); fl.connect(e); e.connect(MASTER); s.start(t0); s.stop(t0 + dur + 0.02);
 }
 function sfx(k){
-  if(!SET.sound || !AC || AC.state !== 'running') return;
+  if(STIL || !SET.sound || !AC || AC.state !== 'running') return;
   const now = performance.now(); if(now - (SFX_LAST[k] || -1e9) < (SFX_MIN[k] || 100)) return; SFX_LAST[k] = now;
   const t = AC.currentTime + 0.01;
   fxjSfx(k, t);   // extra lagen en nieuwe geluiden (blok effecten en spelgevoel)
@@ -81,9 +81,11 @@ const toastKeys = {};
 function shake(){ if(SET.fx === false) return; const s = $('stage'); s.classList.remove('shake'); void s.offsetWidth; s.classList.add('shake'); }
 function flash(col){ if(SET.fx === false) return; const f = $('flash'); f.style.setProperty('--fc', col || 'rgba(255,94,87,.55)'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); }
 function toast(msg, kind, key){
+  if(STIL) return;
   if(SET.easy && G && (msg = ezSay(msg, kind, key)) == null) return;   // eenvoudige stand: meldingen in gewone taal
   if(SET.easy && G && key !== 'ez' && !ezMine(msg)){ logAdd(msg, kind, key); return; }   // nieuws over andere landen staat alleen in het logboek
   if(G && !window.event && !ntfShow(msg, kind, key)){ logAdd(msg, kind, key); return; }   // routine en nieuws over anderen: alleen logboek
+  if(NET.rol === 'gastheer' && key !== 'ol' && key !== 'ping') netZeg(msg, kind, key);
   if(logAdd(msg, kind, key)) return;   // logboek en nieuwsregel; grote gebeurtenissen krijgen een banier in plaats van een melding
   const host = $('toasts');
   if(key && toastKeys[key] && toastKeys[key].isConnected){
@@ -155,7 +157,7 @@ function renderBar(){
   renderHud();
 }
 $('playBtn').addEventListener('click', togglePause);
-$('speedBtn').addEventListener('click', () => { if(!G) return; G.speed = G.speed % 4 + 1; renderBar(); });
+$('speedBtn').addEventListener('click', () => { if(!G) return; act('tempo', G.speed % 4 + 1); renderBar(); });
 $('warBtn').addEventListener('click', () => { if(!G) return; UI.sheet = UI.sheet === 'info' ? null : 'info'; sheetSig = ''; renderAll(); });
 for(const b of document.querySelectorAll('[data-sheet]')){
   b.addEventListener('click', () => {
@@ -392,7 +394,7 @@ $('strip').addEventListener('click', async e => {
   else if(a === 'clear'){ clearSel(); UI.info = null; UI.confirm = null; }
   else if(a === 'airhome'){ for(const id of UI.selAir){ const w = airById(id); if(w){ w.zone = null; w.man = false; } } }
   else if(a === 'drop'){ UI.target = 'drop'; UI.sheet = null; }
-  else if(a === 'halt'){ const au = nat(G.player).auto; for(const id of UI.sel){ const u = unitById(id); if(u && !u.air && u.c === G.player){ u.path = []; u.att = null; u.prog = 0; u.man = true; u.g = null; if(au) u.hold = true; } } }   // met de generaal aan: Halt = positie houden (anders zet hij ze na een dag weer in)
+  else if(a === 'halt') act('halte', [...UI.sel]);
   else if(a === 'front'){
     // verdeel de selectie over de frontprovincies, de leegste eerst
     const us2 = [...UI.sel].map(unitById).filter(u => u && !u.air);
@@ -418,12 +420,12 @@ $('strip').addEventListener('click', async e => {
   else if(a.startsWith('tt:')){ const t = a.slice(3); const rest = [...UI.sel].filter(id => { const u = unitById(id); return u && u.t !== t; }); if(rest.length) UI.sel = new Set(rest); }
   else if(a.startsWith('war:')){
     const c = a.slice(4);
-    if(UI.confirm === a){ declare(G.player, c); UI.confirm = null; }
+    if(UI.confirm === a){ act('oorlog', c); UI.confirm = null; }
     else UI.confirm = a;
   }
-  else if(a.startsWith('decl:')){ declare(G.player, a.slice(5)); }
+  else if(a.startsWith('decl:')){ act('oorlog', a.slice(5)); }
   else if(a.startsWith('afi:') || a.startsWith('acas:')){ const [k, p] = a.split(':'), t = k === 'afi' ? 'fi' : 'cas'; UI.selAir = new Set(G.air.filter(w => w.c === G.player && w.t === t).map(w => w.id)); orderAir(p); UI.selAir = new Set(); overDirty = true; }
-  else if(a.startsWith('apara:')){ const p = a.slice(6); let n = 0; for(const u of (UBY[G.player] || []).filter(u => u.t === 'para')) if(canDrop(u, p)){ doDrop(u, p); n++; } if(n) toast(n + ' divisies parachutisten landen in ' + P[p].n, 'good'); }
+  else if(a.startsWith('apara:')){ const p = a.slice(6), ps = (UBY[G.player] || []).filter(u => u.t === 'para' && canDrop(u, p)).map(u => u.id), n = act('spring', ps, p) && ps.length; if(n) toast(n + ' divisies parachutisten landen in ' + P[p].n, 'good'); }
   else if(a.startsWith('fabq:')){
     const p = a.slice(5), n = nat(G.player);
     if(n.q.length < 10 && G.ctrl[p] === G.player){ n.q.push({k:'fab', p:0, at:p}); qSig = null; toast('Fabriek in de wachtrij · ' + P[p].n, 'good'); }
@@ -436,11 +438,10 @@ $('strip').addEventListener('click', async e => {
   else if(a.startsWith('brk:')){
     const c = a.slice(4);
     if(UI.confirm !== a){ UI.confirm = a; }
-    else { UI.confirm = null; delete G.truce[wk(G.player, c)]; for(const x of neighbors(c)) addAE(x, 10); nat(G.player).ws = clamp(nat(G.player).ws - 5, 0, 100); declare(G.player, c); }
+    else { UI.confirm = null; act('breek', c); }
   }
   else if(a.startsWith('just:')){
-    const c = a.slice(5), n = nat(G.player);
-    if(!G.just && n.cp >= 25){ n.cp -= 25; G.just = {c, until: G.day + 30}; toast('Oorlogsdoel tegen ' + cname(c) + ': klaar over 30 dagen', 'good'); }
+    act('doel', a.slice(5));
   }
   stripSig = null; renderAll();
 });
@@ -726,7 +727,7 @@ $('sheet').addEventListener('click', e => {
   else if(ng){ UI.neg = UI.neg === ng.dataset.neg ? null : ng.dataset.neg; UI.negOpt = null; if(UI.neg) fitDeal(); }
   else if(dl && !dl.disabled){
     const [kind, e2] = dl.dataset.deal.split(':');
-    if(!playerDeal(e2, kind)) toast(cname(e2) + ' weigert', 'war'); else UI.neg = null;
+    if(!act('deal', e2, kind)) toast(cname(e2) + ' weigert', 'war'); else UI.neg = null;
   }
   else if(au){ n.auto = !n.auto; if(n.auto) for(const u of G.units) if(u.c === me){ u.man = false; u.g = null; } }
   else if(e.target.closest('[data-gen]')){
@@ -743,7 +744,7 @@ $('sheet').addEventListener('click', e => {
   sheetSig = ''; sheetPress = false; renderAll();
 });
 
-function renderAll(){ renderBar(); renderStrip(); renderSheet(); renderEnd(); renderCard(); renderArmies(); overC.classList.toggle('targeting', !!UI.target); overDirty = true; }
+function renderAll(){ renderBar(); renderStrip(); renderSheet(); renderEnd(); renderCard(); renderArmies(); renderOl(); overC.classList.toggle('targeting', !!UI.target); overDirty = true; }
 /* ================= vrede, kernwapen en kleine landen: interface ================= */
 SIL.nuke = {p:'M16.9 20.49A9.8 9.8 0 0 1 7.1 20.49L10.3 14.94A3.4 3.4 0 0 0 13.7 14.94ZM2.2 12A9.8 9.8 0 0 1 7.1 3.51L10.3 9.06A3.4 3.4 0 0 0 8.6 12ZM16.9 3.51A9.8 9.8 0 0 1 21.8 12L15.4 12A3.4 3.4 0 0 0 13.7 9.06ZM10.1 12a1.9 1.9 0 1 0 3.8 0 1.9 1.9 0 1 0-3.8 0z'};
 SHORT.nuke = 'Vernietigt een provincie; de wereld schrikt'; SICON.nuke = 'nuke';
@@ -904,7 +905,7 @@ $('sheet').addEventListener('click', e => {
   if(!G || G.over) return;
   const nk = e.target.closest('[data-nk]'), no = e.target.closest('[data-nopt]');
   if(nk && !nk.disabled){
-    const me = G.player, had = !!nat(me).atom, on = atomToggle(me);
+    const me = G.player, had = !!nat(me).atom, on = act('atoom');
     toast(on ? (had ? 'Atoomproject hervat' : 'Atoomproject gestart: ' + Math.round(100 * ATOM.drain) + '% van je productie gaat erheen. Tik nogmaals om te pauzeren') : 'Atoomproject gepauzeerd: je productie is weer helemaal beschikbaar', on ? 'good' : '', 'atom');
   }
   else if(no && !no.classList.contains('off') && !e.target.closest('button') && !e.target.closest('summary') && negOpt(UI.neg) !== no.dataset.nopt){ UI.negOpt = no.dataset.nopt; fitDeal(); }
@@ -1077,7 +1078,7 @@ function renderCard(){
   if(e && (!alive(e) || !atWar(me, e))){ G.cards.shift(); UI.conf = null; cardSig = ''; renderCard(); return; }
   if(cd.dip && !dipCardOk(cd)){ G.cards.shift(); cardSig = ''; renderCard(); return; }
   if(cd.k === 'mysurr' && !enemiesOf(me).length){ G.cards.shift(); cardSig = ''; renderCard(); return; }   // verouderde capitulatiekaart (de oorlog is al voorbij)
-  if(!ntfUrg(cd) && G.day - (cd.day || 0) > NTF_TTL){ logAdd('Niet beantwoord, vervallen: ' + (cd.dip ? 'voorstel van ' + cname(cd.x) : cd.k === 'arm' ? 'wapenstilstand met ' + cname(e) : 'aanbod van ' + cname(e)), '', 'ntfx'); resolveCard('no'); cardSig = ''; renderCard(); return; }
+  if(NET.rol !== 'gast' && !ntfUrg(cd) && G.day - (cd.day || 0) > NTF_TTL){ logAdd('Niet beantwoord, vervallen: ' + (cd.dip ? 'voorstel van ' + cname(cd.x) : cd.k === 'arm' ? 'wapenstilstand met ' + cname(e) : 'aanbod van ' + cname(e)), '', 'ntfx'); resolveCard('no'); cardSig = ''; renderCard(); return; }
   const mini = !ntfUrg(cd) && !cd.open;
   if(G.cardPause && !cardBlock()){ G.cardPause = false; if(!(G.won && UI.winShown)) G.paused = false; }
   if(cd.k === 'conf' && !UI.conf) UI.conf = confInit(e);
@@ -1149,7 +1150,7 @@ $('card').addEventListener('click', e => {
   sfx('tap');
   if(b.dataset.cmin){ const cd = G.cards[0]; cd.open = !cd.open; cardSig = ''; renderCard(); return; }
   const c = UI.conf;
-  if(b.dataset.c) resolveCard(b.dataset.c);
+  if(b.dataset.c) cardPick(b.dataset.c);
   else if(c && b.dataset.cp) confPreset(c, b.dataset.cp);
   else if(c && b.dataset.cpp){
     const p = b.dataset.cpp;
@@ -1183,8 +1184,8 @@ function renderEnd(){
     + '<div>' + ic('dood') + '<span>Divisies verloren</span><b>' + G.stats.lost + '</b></div>'
     + ((G.newAch || []).length ? '<div>' + ic('ster') + '<span>Onderscheiding: ' + G.newAch.map(id => (ACH.find(z => z.id === id) || {}).t).filter(Boolean).join(', ') + '</span></div>' : '')
     + '</div><div class="ebtns">'
-    + (win ? '<button class="btn" data-e="cont">' + (G.total ? 'Bekijk je rijk' : 'Doorspelen') + '</button>' : '<button class="btn" data-e="again">' + ic('leger') + 'Opnieuw met ' + esc(cname(G.player)) + '</button>')
-    + '<button class="btn pri" data-e="new">' + ic('vlag') + 'Nieuw spel</button></div>'
+    + (win ? '<button class="btn" data-e="cont">' + (G.total ? 'Bekijk je rijk' : 'Doorspelen') + '</button>' : NET.rol === 'gast' ? '' : '<button class="btn" data-e="again">' + ic('leger') + 'Opnieuw met ' + esc(cname(G.player)) + '</button>')
+    + (NET.rol === 'gast' ? '<button class="btn pri" data-e="menu">' + ic('deur') + 'Hoofdmenu</button></div>' : '<button class="btn pri" data-e="new">' + ic('vlag') + 'Nieuw spel</button></div>')
     + '<div class="ebtns2"><button class="btn sm ghost" data-e="share" title="Deel je score">' + ic('steun') + 'Deel je score</button><button class="btn sm ghost" data-e="menu">' + ic('deur') + 'Hoofdmenu</button></div>';
   if(h === endSig) return;
   endSig = h; el.className = 'glass ' + (win ? 'win' : 'lose'); el.innerHTML = h; el.hidden = false;
@@ -1203,6 +1204,6 @@ $('endcard').addEventListener('click', e => {
     return;
   }
   else if(b.dataset.e === 'again'){ const c = G.player, d = G.diff, o = G.opt, y = G.year; clearToasts(); newGame(c, d, o, y); onGameLoaded(true); }
-  else { UI.winShown = false; if(cardBlock()) G.cardPause = true; else G.paused = false; }   // doorspelen: met een open beslissing pas na die beslissing
+  else { UI.winShown = false; if(cardBlock()) G.cardPause = true; else act('pauze', false); }   // doorspelen: met een open beslissing pas na die beslissing
   renderAll();
 });

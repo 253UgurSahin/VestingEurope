@@ -14,7 +14,7 @@ async function switchMap(name, force){
 }
 let saveFailed = false, lastSave = -1e9, lastBak = -1e9;
 function autosave(manual){   // geeft terug of het gelukt is
-  if(!G || G.over) return false;
+  if(!G || G.over || NET.rol === 'gast') return false;   // als gast: het spel is van de gastheer
   menuSave = undefined;
   try{
     const now = performance.now(); lastSave = now;
@@ -103,13 +103,14 @@ async function loadSaved(s0){
       if(!ok){ u.path = []; u.prog = 0; }
       if(u.att && !(ADJ[u.loc] || []).includes(u.att) && !u.air) u.att = null;
     }
-    try{ onGameLoaded(true); }
+    try{ onGameLoaded(true); if(!s0) netHervat(); }
     catch(err){ G = prevG; onError(err, 'laden'); if(G) onGameLoaded(false); else { allFills(); fitAll(); renderAll(); } }
   }catch(err){ UI.loading = false; toast('Opgeslagen spel kon niet worden geladen', 'war'); renderAll(); }
 }
 function clearToasts(){ $('toasts').innerHTML = ''; hideBanner(); }
 function toMenu(){ if(G && !G.over) autosave(); UI.menuPage = 'main'; toPick(true); }   // terug naar het hoofdmenu (het spel is opgeslagen: Doorgaan)
 function toPick(menu){
+  netStop();   // wie teruggaat naar het menu verlaat ook de kamer
   clearToasts();
   if(menu !== true) UI.menuPage = 'pick';
   G = null; UI.pick = null; UI.sheet = null; UI.target = null; UI.info = null; UI.confirm = null; UI.winShown = false; clearSel();

@@ -165,6 +165,7 @@ function onCounter(key, e){
   const g = GROUPS[key];
   if(!g) return;
   if(SET.easy){ onProvince(g.loc, e); return; }   // eenvoudige stand: geen troepen selecteren
+  if(NET.rol && e.altKey){ netWijsAan('kijk', g.loc); return; }
   if(stratOn() && cmdCounter(g, e)) return;   // Commandant: het hele leger kiezen
   if(g.c !== G.player || UI.target || UI.selAir.size){ onProvince(g.loc, e); return; }
   if(e.shiftKey){ g.ids.forEach(id => UI.sel.add(id)); }
@@ -188,17 +189,17 @@ function onProvince(p, e){
   if(G) UI.seaz = null;
   if(!G){ UI.pick = ownerNow(p); renderAll(); return; }
   if(G.over) return;
+  if(NET.rol && e && e.altKey){ netWijsAan('kijk', p); return; }   // samen spelen: Alt+klik = kijk hier
   if(SET.easy){ ezProvince(p); return; }   // eenvoudige stand: het kaartje van dit land
   if(stratOn() && cmdProvince(p)) return;   // Commandant: doel van een leger, bouwplek of het provinciekaartje (13d)
   if(UI.target){
     if(UI.target === 'drop'){
-      let n = 0;
-      for(const id of UI.sel){ const u = unitById(id); if(u && canDrop(u, p)){ doDrop(u, p); n++; } }
+      const ps = [...UI.sel].filter(id => { const u = unitById(id); return u && u.t === 'para' && canDrop(u, p); }), n = act('spring', ps, p) && ps.length;
       if(n){ toast(n + (n === 1 ? ' divisie parachutisten' : ' divisies parachutisten') + ' landen in ' + P[p].n, 'good'); UI.target = null; renderAll(); }
       else toast(G.navy && atWar(G.player, G.ctrl[p]) && !paraAir(G.player, p) ? 'Geen luchtoverwicht boven ' + P[p].n + ': je jagers moeten daar sterker zijn dan die van de vijand' : 'Kies een gemarkeerde vijandelijke provincie binnen ' + PARA_KM + ' km', 'war', 'bad');
       return;
     }
-    if(validTarget(G.player, UI.target, p)){ doSpecial(G.player, UI.target, p); UI.target = null; renderAll(); }
+    if(validTarget(G.player, UI.target, p)){ act('spec', UI.target, p); UI.target = null; renderAll(); }
     else toast(UI.target === 'bunker' ? 'Kies een eigen provincie' : 'Geen geldig doel binnen bereik', 'war', 'bad');
     return;
   }
@@ -210,22 +211,7 @@ function onProvince(p, e){
 }
 function orderMove(p){
   if(UI.hintN < 4){ UI.hintN++; try{ localStorage.setItem('ve_hint_sel', UI.hintN); }catch(e){} }
-  let ok = 0, fail = 0, atk = 0;
-  const gid = G.nid++, goers = [], routes = {};
-  PATHV++;
-  for(const id of UI.sel){
-    const u = unitById(id); if(!u || u.c !== G.player) continue;   // alleen je eigen divisies (een oude selectie of groep kan weggegeven divisies bevatten)
-    if(u.air) continue;
-    u.man = true; u.hold = false; u.wt = null;
-    if(u.loc === p){ u.path = []; u.att = null; u.prog = 0; u.g = null; ok++; continue; }
-    if(!(u.loc in routes)) routes[u.loc] = findPath(u.c, u.loc, p, true);
-    const path = routes[u.loc] && routes[u.loc].slice();
-    if(!path){ fail++; continue; }
-    if(u.path[0] !== path[0] || u.att) u.prog = 0;
-    u.path = path; u.att = null; u.g = gid; ok++; goers.push(u);
-    dipOrder(u);
-    atk += atkPlain(u) * (G.ctrl[path[0]] !== u.c ? seaMul(u, u.loc, path[0]) : 1);
-  }
+  const {ok, fail, go} = act('loop', [...UI.sel], p) || {ok:0, fail:0, go:[]}, goers = go.map(unitById).filter(Boolean);
   if(ok) sfx(G.ctrl[p] !== G.player && atWar(G.player, G.ctrl[p]) ? 'attack' : 'order');
   // verwachting tonen bij een aanval op een verdedigde provincie
   const tc = G.ctrl[p];
@@ -242,7 +228,7 @@ function orderMove(p){
   renderAll();
 }
 function clearSel(){ UI.sel = new Set(); UI.selAir = new Set(); }
-function togglePause(){ if(!G || G.over) return; if(cardBlock()){ toast('Neem eerst een beslissing', '', 'beslis'); return; } G.paused = !G.paused; if(!G.paused) UI.winShown = false; renderBar(); }
+function togglePause(){ if(!G || G.over) return; if(cardBlock()){ toast('Neem eerst een beslissing', '', 'beslis'); return; } act('pauze', !G.paused); if(!G.paused) UI.winShown = false; renderBar(); }
 
 /* ================= tooltip ================= */
 let tipT = 0, HOVER = null;

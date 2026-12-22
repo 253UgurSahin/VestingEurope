@@ -800,6 +800,7 @@ function fitCountry(c){
 }
 // vredesconferentie: zet het verslagen land in het vrije deel van het scherm, naast of boven de kaart met eisen
 function fitConf(e){
+  if(STIL || NET.door) return;   // het beeld schuift alleen voor wie zelf koos
   const ps = baseOf(e); if(!ps.length) return;
   let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
   for(const p of ps){ const [x, y] = P[p].a; x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
