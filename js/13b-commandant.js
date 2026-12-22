@@ -359,6 +359,7 @@ function attRun(a, us, all){
   const me = G.player, o = a.plan, own = G.ctrl[o.goal];
   if(own === me){ opWon(a); return; }
   if(friendly(me, own)){ planSet(a, {k:'def', at:null}); toast(a.nm + ': het doel is van een vriend, het leger verdedigt', '', 'plan' + a.id); return; }
+  if(atWar(me, own)) o.w = 1; else if(o.w){ planSet(a, {k:'def', at:null}); return; }   // de oorlog om dit doel is voorbij: niet eindeloos blijven voorbereiden (een plan van vóór een oorlog blijft wel staan)
   let fit = opFit(us); if(!fit.length) return;
   if(all && fit.length >= 6) fit = homeGuard(a, fit);   // geen ander leger om het front te houden: een kwart blijft thuis
   if(o.st === 'go'){
@@ -479,9 +480,11 @@ function offHold(o){
   const D0 = opDef(o.c, t); return a > 0 ? D0.d/a : null;
 }
 // een vijandelijk offensief: het dichtstbijzijnde leger dat niet aanvalt gaat erheen
+const offAt = o => o.rt && G.ctrl[o.rt[0]] === G.player ? o.rt[0] : o.goal;   // daar klapt hun aanval op je linie
+const offArm = o => { const t = offAt(o); return G.armies.filter(a => a.ids.length && a.plan.k === 'def' && a.plan.at === t); };   // legers die daar al voor gestuurd zijn
 function offSend(o){
-  const t = o.rt && G.ctrl[o.rt[0]] === G.player ? o.rt[0] : o.goal; let best = null, bd = Infinity;
-  for(const a of G.armies){ if(!a.ids.length || a.plan.k === 'att' && a.plan.st === 'go') continue; const q = opAt(armyU(a)); const d = Math.hypot(q[0] - P[t].a[0], q[1] - P[t].a[1])*KM * (a.plan.k === 'att' ? 1.6 : 1) - a.ids.length*12; if(d < bd){ bd = d; best = a; } }
+  const t = offAt(o), al = offArm(o); let best = null, bd = Infinity;
+  for(const a of G.armies){ if(!a.ids.length || al.includes(a) || a.plan.k === 'att' && a.plan.st === 'go') continue; const q = opAt(armyU(a)); const d = Math.hypot(q[0] - P[t].a[0], q[1] - P[t].a[1])*KM * (a.plan.k === 'att' ? 1.6 : 1) - a.ids.length*12; if(d < bd){ bd = d; best = a; } }
   if(!best) return null; planSet(best, {k:'def', at:t}); defGo(best); return best;
 }
 

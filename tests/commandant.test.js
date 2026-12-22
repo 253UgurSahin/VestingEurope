@@ -53,6 +53,16 @@ test('een aanval wordt voorbereid, begint vanzelf en verovert terrein; verdedige
   assert.equal(await ev('G.armies[1].plan.k'), 'def'); assert.deepEqual(errors, []);
 });
 
+test('een plan van vóór de oorlog blijft staan, na de vrede stopt het; doelen komen in beeld bij het kiezen', async t => {
+  const { errors, ev } = await open(t); await ev(begin('de', 1));
+  await ev(`(()=>{ act('plan', G.armies[0].id, 'att', CN.pl.cap); })()`); await play(ev, 3); assert.equal(await ev('G.armies[0].plan.k'), 'att', 'voorbereiden mag al in vredestijd');
+  await ev(`(()=>{ declare('de', 'pl'); })()`); await play(ev, 1); assert.equal(await ev('G.armies[0].plan.k'), 'att');
+  await ev(`(()=>{ makePeace('de', 'pl', true); (G.truce ||= {})[wk('de', 'pl')] = G.day + 300; })()`); await play(ev, 1); assert.equal(await ev('G.armies[0].plan.k'), 'def', 'na de vrede bereidt het leger niet eindeloos voor');
+  // de camera staat ver weg: na 'Aanval' staat minstens het beste doel in het vrije deel van het scherm
+  const zicht = await ev(`(()=>{ delete G.truce[wk('de', 'pl')]; declare('de', 'pl'); V.cx = 0; V.cy = 0; V.k = 0.3; UI.target = null; cmdDo('army:' + G.armies[0].id); V.cx = 0; V.cy = 0; V.k = 0.3; TW = null; cmdDo('aim:att'); if(TW){ Object.assign(V, TW.to); TW = null; } const v = vrijVak(); return goalTips(G.armies[0]).filter(x => inVak(x[0], v)).length; })()`);
+  assert.ok(zicht > 0, 'geen doel in beeld'); assert.deepEqual(errors, []);
+});
+
 test('troepen bestellen: de rij levert op volgorde en vult het gekozen leger aan', async t => {
   const { errors, ev } = await open(t);
   await ev(begin('fr', 1)); const id = await ev('G.armies[1].id'), n = await ev('G.armies[1].ids.length');

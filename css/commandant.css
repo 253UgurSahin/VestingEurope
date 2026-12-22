@@ -61,7 +61,7 @@ body:not(.strat) #bar .so,body:not(.strat) .cm,body.strat .kl{display:none!impor
 .cpg2{min-width:3rem} .cpg2 .ic{width:1.2rem;height:1.2rem} .cpx .xclose{width:2.1rem;height:2.1rem}
 
 /* ---- kaartjes boven de legers: provincie, selectie, doel kiezen, offensief ---- */
-.ih{display:flex;align-items:center;gap:.55rem;flex:1 1 100%;min-width:0} .ih .chips{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:.25rem} .ih .fig{width:2.4rem;height:2.4rem}
+.ih{display:flex;align-items:center;gap:.55rem;flex:1 1 100%;min-width:0} .ih .chips{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:.25rem} .ih .fig{width:2.4rem;height:2.4rem} .ih > .xclose:last-child{margin-left:auto}
 #strip .ihn{display:grid;line-height:1.15;min-width:0} #strip .ihn b{font:600 1.08rem var(--f-ui);letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .ihn small{font:500 .74rem var(--f-ui);color:var(--dim);white-space:nowrap}
 .ia{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem .8rem;flex:1 1 100%} .cg{display:inline-flex;flex-wrap:wrap;align-items:center;gap:.25rem} .cg > .ic{width:1.25rem;height:1.25rem;color:#A9CBE0} .cg.war > .ic{color:#F0806A}
 .bbt{position:relative;width:2.9rem;height:2.5rem;padding:0;border:1px solid var(--a3);border-radius:var(--r-m);background:var(--a1);cursor:pointer;color:var(--ink)} .bbt .fig{width:2.3rem;height:2.3rem;margin:0 auto} .bbt em{position:absolute;right:.15rem;bottom:.05rem;font:600 .72rem var(--f-ui);font-style:normal;text-shadow:0 1px 2px #000} .bbt:hover:not(:disabled){background:var(--a3)} .bbt:disabled{opacity:.4;cursor:default} .bbt.on{border-color:var(--accent);background:rgba(201,164,74,.2)}

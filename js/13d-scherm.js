@@ -199,9 +199,9 @@ function selH(){
     + '<button type="button" class="cb' + (ok ? ' war' : '') + '" data-act="disband"' + tipA('Ontbinden: maakt ruimte in de legerlimiet') + '>' + ic('prul') + (ok ? '<b>Zeker?</b>' : '') + '</button></span></div>';
 }
 function offH(o){
-  const h = offHold(o), t = o.rt && o.rt[0], us = o.ids.map(unitById).filter(Boolean), n = nat(G.player), go = o.st === 'go';
+  const h = offHold(o), t = o.rt && o.rt[0], us = o.ids.map(unitById).filter(Boolean), n = nat(G.player), go = o.st === 'go', al = offArm(o), vrij = G.armies.some(a => a.ids.length && !al.includes(a) && !(a.plan.k === 'att' && a.plan.st === 'go'));
   return '<div class="ih offc"><i class="cdot big" style="background:' + colorOf(o.c) + '"></i><span class="ihn"><b>' + esc(plek(o.goal)) + '</b><small>offensief van ' + esc(cname(o.c)) + '</small></span><span class="chips">' + chipT(go ? 'zwaard' : 'tijd', go ? 'bezig' : offLeft(o) + ' d', go ? 'Het offensief is bezig' : 'Zoveel dagen tot de aanval', 'hot') + chipT('leger', us.length, 'Divisies in dit offensief') + (h == null ? '' : '<span class="chip2" data-tip="Jouw verdediging bij ' + esc(plek(t)) + ' tegen hun aanval">' + ic('schild') + '<b class="odd ' + holdCls(h) + '">' + NF.format(Math.round(10*h)/10) + '×</b></span>') + '</span><button class="xclose" data-cmd="nooff" aria-label="Sluiten">×</button></div>'
-    + '<div class="ia"><button type="button" class="btn pri" data-cmd="red:' + o.id + '"' + tipA('Het dichtstbijzijnde vrije leger verdedigt hier') + '>' + ic('schild') + 'Stuur leger</button>' + (t && G.ctrl[t] === G.player ? '<button type="button" class="btn" data-cmd="spec:bunker:' + t + '"' + (ready(G.player, 'bunker') && validTarget(G.player, 'bunker', t) ? '' : ' disabled') + tipA('Bunker, meteen klaar (20 bevelpunten)') + '>' + ic('bunker') + 'Bunker</button>' : '')
+    + '<div class="ia">' + (al.length ? '<span class="cg">' + ic('schild') + al.map(a => '<button type="button" class="ach on" data-cmd="army:' + a.id + '" style="--ac:' + a.col + '"' + tipA(a.nm + ' verdedigt hier (' + a.ids.length + ' divisies)') + '><i>' + a.id + '</i><b>' + a.ids.length + '</b></button>').join('') + '</span>' : '') + '<button type="button" class="btn' + (al.length ? '' : ' pri') + '" data-cmd="red:' + o.id + '"' + (vrij ? '' : ' disabled') + tipA(vrij ? 'Het dichtstbijzijnde vrije leger verdedigt hier' : 'Geen leger vrij: de andere vallen aan') + '>' + ic(al.length ? 'plus' : 'schild') + (al.length ? 'Nog een' : 'Stuur leger') + '</button>' + (t && G.ctrl[t] === G.player ? '<button type="button" class="btn" data-cmd="spec:bunker:' + t + '"' + (ready(G.player, 'bunker') && validTarget(G.player, 'bunker', t) ? '' : ' disabled') + tipA('Bunker, meteen klaar (20 bevelpunten)') + '>' + ic('bunker') + 'Bunker</button>' : '')
     + (n.ro > 0 && o.A && o.A[0] ? '<button type="button" class="btn" data-cmd="spec:rocket:' + o.A[0] + '"' + (ready(G.player, 'rocket') && validTarget(G.player, 'rocket', o.A[0]) ? '' : ' disabled') + tipA('Raket op hun verzamelplaats: breekt de voorbereiding') + '>' + ic('rocket') + 'Raket</button>' : '') + cbtn('toonp:' + (t || o.goal), 'oog', 'Toon op de kaart') + '</div>';
 }
 function cmdStripH(){   // null = de gewone strook van het spel
@@ -231,7 +231,7 @@ function fscDo(k){
   else if(k === 'tijd') act('pauze', false);
   else if(k === 'prod') UI.sheet = 'prod';
   else if(k === 'war'){ const me = G.player, nb = neighbors(me).filter(x => !atWar(me, x) && !friendly(me, x) && !dipBound(x)).sort((x, y) => armyPow(x) - armyPow(y))[0], p = nb && (owned(nb).find(q => ADJ[q].some(n => G.ctrl[n] === me)) || CN[nb].cap); if(p){ UI.info = p; UI.confirm = null; UI.sheet = null; fitCountry(nb); } }
-  else { const a = G.armies.filter(x => x.ids.length).sort((x, y) => y.ids.length - x.ids.length)[0]; if(a){ selArmy(a.id); UI.target = 'aim:att'; armyShow(a); } }
+  else { const a = G.armies.filter(x => x.ids.length).sort((x, y) => y.ids.length - x.ids.length)[0]; if(a){ selArmy(a.id); UI.target = 'aim:att'; aimShow(a); } }
 }
 function fscTick(){   // lichtring op de juiste plek, en één keer een beloning als alles gelukt is
   const f = fscAt(), b = document.body.classList; for(const x of FSC) b.toggle('fsc-' + x[0], x === f);
@@ -303,7 +303,7 @@ function cmdHover(p){   // muis boven een provincie met een leger gekozen: wat g
 /* ---- één luisteraar voor alle knoppen ---- */
 function cmdDo(v){
   const s = v.split(':'), k = s[0], n = +s[1], me = G.player;
-  if(k === 'door'){ selArmy(n); UI.target = 'aim:att'; const a = armyBy(n); if(a) armyShow(a); }
+  if(k === 'door'){ selArmy(n); UI.target = 'aim:att'; const a = armyBy(n); if(a) aimShow(a); }
   else if(k === 'army'){ if(UI.army === n && !UI.info && !UI.sel.size && !UI.off){ UI.army = null; } else { selArmy(n); const a = armyBy(n), us = a && armyU(a); if(us && us.length){ const [x, y] = opAt(us), [sx, sy] = toScreen(x, y); if(sx < 40 || sy < 60 || sx > CW - 40 || sy > CH - 120) armyShow(a); } } }
   else if(k === 'fleet'){ const was = UI.fleet === n; selArmy(null); UI.fleet = was ? null : n; }
   else if(k === 'air'){ const was = UI.airp; selArmy(null); UI.airp = !was; }
@@ -312,7 +312,7 @@ function cmdDo(v){
   else if(k === 'neusel' || k === 'naar'){ const ids = [...UI.sel], id = k === 'naar' ? n : null; if(id){ act('naar', id, ids); toast(ids.length + ' divisies → ' + armyBy(id).nm, 'good', 'army'); selArmy(id); } else { const x = act('neu', ids); selArmy(x || null); } }
   else if(k === 'vrijsel'){ act('vrij', [...UI.sel]); UI.sel = new Set(); }
   else if(k === 'plan'){ const a = armyBy(n), p = s[3]; UI.target = null; if(act('plan', n, s[2], p) !== false){ if(s[2] === 'att') planSay(a, 'att', p); else { sfx('order'); if(p) toast(a.nm + ' verdedigt ' + plek(p), 'good', 'plan' + n); } } if(p) selArmy(n); }
-  else if(k === 'aim'){ UI.target = UI.target === v ? null : v; UI.info = null; if(innerWidth < 900) UI.sheet = null; }
+  else if(k === 'aim'){ UI.target = UI.target === v ? null : v; UI.info = null; if(innerWidth < 900) UI.sheet = null; const a = UI.target && armyBy(UI.army); if(a && goalTips(a).length) aimShow(a); }
   else if(k === 'notarget') UI.target = null; else if(k === 'noinfo') UI.info = null; else if(k === 'nooff') UI.off = null;
   else if(k === 'opt'){ const a = armyBy(n); act('opt', n, s[2], !a.plan[s[2]]); }
   else if(k === 'go'){ act('go', n); } else if(k === 'halt'){ act('halt', n); }
@@ -342,7 +342,7 @@ const cardKey = cd => (cd.e || cd.x || '') + ':' + cd.day + ':' + (cd.k === 'con
 Object.assign(ACT, {
   spec:(k, p) => doSpecial(G.player, k, p),
   oorlog(c){ if(!hasK(CN, c) || c === G.player || atWar(G.player, c)) return false; declare(G.player, c); return true; },
-  breek(c){ const me = G.player; if(!hasK(CN, c) || atWar(me, c)) return false; delete G.truce[wk(me, c)]; for(const x of neighbors(c)) addAE(x, 10); nat(me).ws = clamp(nat(me).ws - 5, 0, 100); declare(me, c); return true; },
+  breek(c){ const me = G.player; if(!hasK(CN, c) || atWar(me, c)) return false; if(G.truce) delete G.truce[wk(me, c)]; for(const x of neighbors(c)) addAE(x, 10); nat(me).ws = clamp(nat(me).ws - 5, 0, 100); declare(me, c); return true; },
   doel(c){ const n = nat(G.player); if(!hasK(CN, c) || G.just || n.cp < 25) return false; n.cp -= 25; G.just = {c, until:G.day + 30}; toast('Oorlogsdoel tegen ' + cname(c) + ': klaar over 30 dagen', 'good'); return true; },
   dip(k, c, arg, ids){   // verdragen en hulp (04); de bevestiging is al gegeven
     const q = UI.confirm, s = UI.sel; UI.confirm = k + ':' + c; if(ids) UI.sel = new Set(ids); try{ dipDo(k, c, arg); }finally{ UI.confirm = q; UI.sel = s; } return true;
@@ -375,7 +375,21 @@ Object.assign(ACT, {
   tempo(v){ G.speed = clamp(Math.round(v), 1, 4); return true; }
 });
 const cardPick = choice => { const cd = G.cards[0], c = UI.conf; return act('kaart', cardKey(cd), choice, choice === 'sign' && c ? {sel:[...c.sel], s:sancOn(c.s)} : null); };
-function armyShow(a){ const us = a ? armyU(a) : []; if(!us.length) return; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for(const u of us){ const q = P[u.loc].a; x0 = Math.min(x0, q[0]); y0 = Math.min(y0, q[1]); x1 = Math.max(x1, q[0]); y1 = Math.max(y1, q[1]); } const m = 200/KM; fitBox(x0 - m, y0 - m, x1 + m, y1 + m, 1.4); }
+// het deel van het scherm dat niet onder een balk ligt
+function vrijVak(){
+  const r = id => { const e = $(id); return e && !e.hidden && e.offsetHeight ? e.getBoundingClientRect() : null; }, hud = r('hud'), nav = cw() >= 900 ? r('bar') : null, T = hud ? hud.bottom : 0;
+  return {l:nav ? nav.right : 0, t:T, r:cw(), b:Math.max(T + 120, Math.min(chh(), ...['strip', 'armypanel', 'armybar'].map(r).filter(Boolean).map(q => q.top)))};
+}
+const inVak = (p, v) => { const [x, y] = toScreen(P[p].a[0], P[p].a[1]); return x > v.l + 24 && x < v.r - 24 && y > v.t + 24 && y < v.b - 24; };
+// leger in beeld. Met doelen (ps) erbij: het deel van het leger dat daar het dichtst bij staat, met die doelen. Verre losse divisies tellen niet mee
+function armyShow(a, ps){
+  const us = a ? armyU(a) : []; if(!us.length) return; ps = ps || []; const [rx, ry] = ps.length ? P[ps[0]].a : opAt(us), far = q => Math.hypot(q[0] - rx, q[1] - ry);
+  const L = us.map(u => P[u.loc].a).sort((p, q) => far(p) - far(q)).slice(0, Math.max(1, Math.ceil(us.length*(ps.length ? 0.5 : 0.85)))).concat(ps.map(p => P[p].a)), m = 200/KM;
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for(const q of L){ x0 = Math.min(x0, q[0] - m); y0 = Math.min(y0, q[1] - m); x1 = Math.max(x1, q[0] + m); y1 = Math.max(y1, q[1] + m); }
+  const v = vrijVak(), w = v.r - v.l, h = v.b - v.t, k = Math.max((x1 - x0)/w, (y1 - y0)/h)*1.1; tweenView((x0 + x1)/2 - (v.l + w/2 - cw()/2)*k, (y0 + y1)/2 - (v.t + h/2 - chh()/2)*k, k);
+}
+// een doel kiezen: staat geen van de tips in beeld, dan schuift de kaart naar het front
+function aimShow(a){ const ps = goalTips(a).map(x => x[0]), v = vrijVak(); if(!ps.length) armyShow(a); else if(!ps.some(p => inVak(p, v))) armyShow(a, ps); }
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-cmd]'); if(!b || !G || b.disabled) return; sfx('tap'); sheetPress = false; stripPress = false; if(cmdDo(b.dataset.cmd)){ stripSig = null; sheetSig = ''; AB.psig = AB.sig = ''; alSig = ''; renderAll(); } });
 
 /* ---- waarschuwingen: ronde knoppen die je met één tik oplost ---- */
