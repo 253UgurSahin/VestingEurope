@@ -13,7 +13,7 @@ const veeg = (van, naar, soort) => `(()=>{ const o = (x, y) => ({pointerId:7, po
 test('legerkaarten en bevelpaneel lopen mee met de tijd, ook zonder te klikken', async t => {
   const { page, errors, ev } = await open(t); await ev(begin('de', 1));
   await ev(`(()=>{ const a = G.armies[0]; declare('de', 'pl'); act('plan', a.id, 'att', CN.pl.cap); a.plan.wait = 1; selArmy(a.id); renderAll(); })()`);
-  const voor = await ev(`$('armypanel').innerHTML`); await ev('(G.speed = 3, act("pauze", false))'); await waitFor(page, 'G.day >= 4'); await ev('act("pauze", true)');
+  const voor = await ev(`$('armypanel').innerHTML`); await ev('(G.speed = 4, act("pauze", false))'); await waitFor(page, 'G.day >= 4 && G.armies[0].plan.pr >= .02', 40000); await ev('act("pauze", true)');   // eerst lopen ze naar de grens; daarna loopt de voorbereiding op
   await waitFor(page, `$('armypanel').querySelector('.rg > i') && AB.psig !== ${JSON.stringify(voor)} && $('armypanel').textContent.includes(Math.round(100*G.armies[0].plan.pr) + '')`); assert.notEqual(await ev(`$('armypanel').innerHTML`), voor); assert.deepEqual(errors, []);
 });
 

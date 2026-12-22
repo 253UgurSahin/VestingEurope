@@ -32,9 +32,21 @@ test('één lid van de coalitie aanvallen betekent oorlog met alle buren erin; e
   const klaar = async () => { await ev(begin('de', 1)); await ev(groei('de', ['pl', 'cz', 'at'])); await ev(`(()=>{ G.day = 200; G.bond = [{t:'de', l:['fr', 'be', 'hu'], go:null, rust:999}]; for(const x of G.bond[0].l) G.relB[x] = 60; DIPV++; nat('de').cp = 100; })()`); };
   await klaar(); assert.deepEqual(await ev(`(()=>{ ${altijd}; const voor = ezFoe('be')[2]; declare('de', 'be'); return [voor.sort(), enemiesOf('de').sort()]; })()`), [['fr', 'hu'], ['be', 'fr', 'hu']], 'de anderen tellen vooraf al mee in de sterkte, en helpen dan ook echt');
   await klaar(); await ev(`dipDo('pact', 'be')`); assert.deepEqual(await ev(`[bondTegen('de').l, hasPact('be')]`), [['fr', 'hu'], true]);
+  // de adviseur noemt zo'n verdrag, ook als je al met iemand anders in oorlog bent
+  await klaar(); assert.match(await ev(`(()=>{ SET.easy = true; ${altijd}; declare('de', 'dk'); G.bond[0].go = 225; EZ.advK = null; const a = ezAdvice(); SET.easy = false; return a.t + ' ' + a.a; })()`), /coalitie valt over 25 dagen aan.* fr:/);
+  await klaar(); await ev(`dipDo('pact', 'be')`);
   // met twee verdragen is er geen coalitie meer over
   await ev(`dipDo('pact', 'hu'); if(!hasPact('hu')){ nat('de').cp = 100; dipDo('pact', 'hu'); } G.day += 5; bondTick();`); assert.deepEqual(await ev(`[!!bondTegen('de'), dreiging().l]`), [false, []]);
   assert.match(await ev(`$('toasts').textContent + ${meldingen}`), /uit elkaar gevallen/); assert.deepEqual(errors, []);
+});
+
+test('geen verrassingen: wie bij een coalitie gaat laat zijn eigen aanvalsplan vallen, en een coalitie zonder buren kondigt niets aan', async t => {
+  const { errors, ev } = await open(t); await ev(begin('de', 1)); await ev(groei('de', GROOT));
+  const r = await ev(`(()=>{ ${altijd}; G.day = 200; nat('fr').plan = {x:'de', go:215}; G.aiJust.fr = 215; bondWerf('de'); return {l:bondTegen('de').l, plan:!!nat('fr').plan, just:'fr' in G.aiJust, D:dreiging()}; })()`);
+  assert.ok(r.l.includes('fr') && !r.plan && !r.just && r.D.go === null && !r.D.los.length, JSON.stringify(r));
+  // drie woedende landen die niet aan jou grenzen (zij sturen hooguit productie), en daarna drie buren: die geven twintig dagen
+  const q = await ev(`(()=>{ clearToasts(); G.bond = []; G.aiJust = {}; bondBoos(['pt', 'gr', 'ie']); const ver = [bondTegen('de').go, $('toasts').textContent]; G.bond = []; bondBoos(['fr', 'lu', 'it']); return [ver, bondTegen('de').go - G.day, G.log.length]; })()`);
+  assert.deepEqual(q[0], [null, '']); assert.equal(q[1], 20); assert.deepEqual(errors, []);
 });
 
 test('computerlanden bewaken het evenwicht ook onderling', async t => {

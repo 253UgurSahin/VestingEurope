@@ -262,6 +262,9 @@ function ezAdvice(){
   const wait = t => G.paused ? {t:t + ' Druk op Start.', b:'Start', a:'play'} : G.speed < 2 ? {t, b:'Sneller', a:'go'} : {t};
   const busy = !!(n.q[0] && (ITEMS[n.q[0].k] || {}).kind === 'unit' && n.q[0].ez);
   const soldiers = t => busy ? wait(t + ' Er zijn divisies in aanbouw.') : ezCanBuild('inf') ? wait(t + ' Je divisies houden stand.') : {t:t + ' Bouw extra infanterie.', b:'Bouw infanterie', a:'build:inf'};
+  // een coalitie tegen jou: welk land haal je er het makkelijkst uit?
+  const D = dreiging(), zw = D.l.length ? vbZwak(D.l) : null, wie = esc(bondKort(D.l));
+  const los = zw && (zw[1].k !== 'imp' || D.go != null) ? {t:(D.go != null ? 'Een coalitie valt over ' + ezDays(D.go) + ' aan: ' + wie + '.' : wie + (D.l.length > 1 ? ' vormen' : ' zit in') + ' een coalitie tegen jou.') + (zw[1].k === 'imp' ? ' Verbeter de relatie met ' + ezNm(zw[0]) + ', dan stapt dat land er eerder uit.' : ' Met een verdrag haal je ' + ezNm(zw[0]) + ' eruit.'), b:zw[1].k === 'imp' ? 'Verbeter relatie' : zw[1].k === 'ally' ? 'Sluit bondgenootschap' : 'Sluit verdrag', a:'fr:' + zw[0]} : null;
   if(ens.length){
     const mM = meterOf(me); let ep = 0; for(const e of ens) ep += armyPow(e);
     const byPow = ens.slice().sort((a, b) => armyPow(b) - armyPow(a)), top = ens.slice().sort((a, b) => meterOf(b) - meterOf(a))[0], mE = meterOf(top);
@@ -276,6 +279,7 @@ function ezAdvice(){
       if(h) return {t:'Je verliest deze oorlog. Vraag ' + ezNm(h[0]) + ' om steun.', b:'Vraag steun', a:'help'};
       return soldiers('De oorlog verloopt slecht.');
     }
+    if(los && D.go != null) return los;   // er komt een tweede front bij: dat gaat voor
     if(mE >= 0.75) return wait(ezNm(top) + ' is bijna verslagen.');
     for(const e of ens){   // een oorlog die al lang stilligt
       const k = wk(me, e), dur = G.day - (G.wars[k] ?? G.day), quiet = G.day - Math.max(G.wars[k] ?? G.day, (G.wlast || {})[k] || 0);
@@ -292,12 +296,7 @@ function ezAdvice(){
     return wait('Je divisies vechten tegen ' + ezNm(byPow[0]) + '.');
   }
   if(z.atk && CN[z.atk]) return wait('De aanval wordt voorbereid. Over ' + ezDays(ezAtkLeft(z.atk)) + ' begint de aanval op ' + ezNm(z.atk) + '.');
-  const D = dreiging();
-  if(D.l.length){   // een coalitie: haal er een land uit, en bouw door zolang ze een aanval voorbereiden
-    const zw = vbZwak(D.l), wie = esc(bondKort(D.l));
-    if(zw && (zw[1].k !== 'imp' || D.go != null)) return {t:(D.go != null ? 'Een coalitie valt over ' + ezDays(D.go) + ' aan: ' + wie + '.' : wie + ' vormen een coalitie tegen jou.') + (zw[1].k === 'imp' ? ' Verbeter de relatie met ' + ezNm(zw[0]) + ', dan stapt dat land er eerder uit.' : ' Met een verdrag haal je ' + ezNm(zw[0]) + ' eruit.'), b:zw[1].k === 'imp' ? 'Verbeter relatie' : zw[1].k === 'ally' ? 'Sluit bondgenootschap' : 'Sluit verdrag', a:'fr:' + zw[0]};
-    if(D.go != null) return soldiers('Een coalitie valt over ' + ezDays(D.go) + ' aan: ' + wie + '.');
-  }
+  if(los) return los; if(D.go != null) return soldiers('Een coalitie valt over ' + ezDays(D.go) + ' aan: ' + wie + '.');   // anders: doorbouwen
   let thr = null; for(const [x] of D.los) if(!thr || armyPow(x) > armyPow(thr)) thr = x;
   if(thr) return busy || ezCanBuild('inf') ? wait(ezNm(thr) + ' bereidt een aanval op je voor. Je divisies staan aan de grens.') : {t:ezNm(thr) + ' bereidt een aanval op je voor. Versterk je leger.', b:'Bouw infanterie', a:'build:inf'};
   if(n.ws < 30) return wait('De oorlogssteun is laag. Wacht met een nieuwe aanval.');

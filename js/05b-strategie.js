@@ -45,6 +45,7 @@ function bondMacht(b){
   if(t === G.player) for(const y in G.ally) if(alive(y) && !b.l.includes(y)) d += .5*aiKr(y);
   for(const e of enemiesOf(t)) s += aiKr(e); return s/d;
 }
+// een lid heeft geen eigen aanvalsplan tegen het doel (meer): ze gaan samen, met aftelling, of niet
 const bondStop = (x, b) => { if(b.t === G.player) delete G.aiJust[x]; const n = nat(x); if(n.plan && n.plan.x === b.t) delete n.plan; };
 function bondUit(x){ const b = bondVan(x); if(b){ b.l = b.l.filter(y => y !== x); bondStop(x, b); } }
 function bondGaat(b, dagen){ const nb = neighbors(b.t), l = b.l.filter(x => !atWar(x, b.t) && nb.includes(x)); b.go = G.day + dagen; for(const x of l) if(b.t === G.player) G.aiJust[x] = b.go; else nat(x).plan = {x:b.t, go:b.go}; return l; }
@@ -75,8 +76,8 @@ function bondWerf(t){
   const nb = neighbors(t), vol = b && b.l.length >= VB_MAX[lv];   // vol: alleen een grootmacht mag er nog bij
   const kan = [...new Set([...nb, ...[...MAJORS].filter(x => alive(x) && x !== t && vbDichtbij(x, t))])].filter(x => x !== me && (!vol || MAJORS.has(x)) && !atWar(x, t) && !(G.truce && truceLeft(x, t) > 0) && !bondVan(x) && !(ik && dipBound(x)) && G.prot[x] !== t && G.prot[t] !== x && !(b && b.l.some(y => atWar(x, y))) && aiKr(x) >= .07*aiKr(t) && vbBang(x, t)).sort((x, y) => nb.includes(y) - nb.includes(x) || aiKr(y) - aiKr(x));
   if(!kan.length || Math.random() >= VB_KANS[lv]) return; const luid = ik || MAPNAME === 'europe' || MAJORS.has(t), tegen = ik ? 'jou' : cname(t);
-  if(b){ b.l.push(kan[0]); if(luid) toast(cname(kan[0]) + ' sluit zich aan bij de coalitie tegen ' + tegen, ik ? 'war' : '', 'vb' + kan[0]); }
-  else { if(!nb.includes(kan[0])) return; const l = [kan[0]]; for(const y of kan.slice(1)) if(l.length < 3 && !l.some(x => atWar(x, y))) l.push(y); if(l.length < 2) return; G.bond.push({t, l, go:null, rust:G.day + 30}); if(luid) toast(bondNm(l) + ' vormen een coalitie tegen ' + tegen, ik ? 'war' : '', 'vb' + t); if(ik) sfx('war'); }
+  if(b){ b.l.push(kan[0]); bondStop(kan[0], b); if(luid) toast(cname(kan[0]) + ' sluit zich aan bij de coalitie tegen ' + tegen, ik ? 'war' : '', 'vb' + kan[0]); }
+  else { if(!nb.includes(kan[0])) return; const l = [kan[0]]; for(const y of kan.slice(1)) if(l.length < 3 && !l.some(x => atWar(x, y))) l.push(y); if(l.length < 2) return; const nw = {t, l, go:null, rust:G.day + 30}; G.bond.push(nw); for(const x of l) bondStop(x, nw); if(luid) toast(bondNm(l) + ' vormen een coalitie tegen ' + tegen, ik ? 'war' : '', 'vb' + t); if(ik) sfx('war'); }
   RELC.day = -1; sheetSig = ''; stripSig = null;
 }
 // leden die zelf niet vechten sturen productie naar een lid dat het doel bestrijdt, of naar een ander land dat het zwaar heeft tegen dat doel
@@ -89,7 +90,9 @@ function bondHulp(a, b){ const v = bondVan(b); if(v && v.t === a){ const nb = ne
 // drie woedende landen (agressie boven de grens): een coalitie die over twintig dagen aanvalt, hoe de kansen ook liggen
 function bondBoos(hot){
   const me = G.player; let b = bondTegen(me); if(b && b.go) return; if(!b) G.bond.push(b = {t:me, l:[], go:null, rust:0}); if(G.day < b.rust && b.l.length > 1 && hot.every(x => b.l.includes(x))) return;
-  for(const x of hot) if(!b.l.includes(x)){ bondUit(x); b.l.push(x); } b.boos = 1; const l = bondGaat(b, 20); toast('Coalitie tegen jou: ' + bondNm(l) + ' vallen over 20 dagen samen aan', 'war', 'vbgo'); sfx('war');
+  for(const x of hot) if(!b.l.includes(x)){ bondUit(x); b.l.push(x); } for(const x of b.l) bondStop(x, b);
+  const l = bondGaat(b, 20); if(!l.length){ b.go = null; b.rust = G.day + 30; return; }   // niemand grenst aan jou: dan sturen ze alleen productie naar je vijanden
+  b.boos = 1; toast('Coalitie tegen jou: ' + bondNm(l) + (l.length > 1 ? ' vallen over 20 dagen samen aan' : ' valt over 20 dagen aan'), 'war', 'vbgo'); sfx('war');
 }
 // twee landen in oorlog die allebei hetzelfde derde land vrezen, leggen hun ruzie bij
 function aiSamen(a, b){ const g = VB_VAN[G.diff]; return bondDoelen().find(t => t !== a && t !== b && aiVrees(a, t) >= g && aiVrees(b, t) >= g) || null; }
