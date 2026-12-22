@@ -51,5 +51,8 @@ test('kaart: raket, bommen, luchtlanding, bunker en atoombom lopen af zonder fou
   await ev(`(() => { SJE = []; const q = CPROV.pl; ['raket', 'bomb', 'para', 'bunker', 'nuke'].forEach((k, i) => fx(q[i], k)); fxjFall('pl', 'de'); fxjWar('de', 'fr'); fxjPeace('de', 'fr'); })()`);
   assert.ok(await ev('SJE.length') >= 8, 'de effecten staan klaar'); await new Promise(r => setTimeout(r, 1500));
   assert.ok(await ev('tel.vuur') > 0, 'je ziet ze'); await ev('G.paused = true; bwKlok += 12000; for(const q of SJE) q.t0 -= 12000'); await waitFor(page, '(overDirty = true, SJE.length === 0)', 4000);
+  // een neergeschoten vliegtuig slaat ook echt in: het zet zelf de klap klaar
+  await ev(`(() => { const a = P[CPROV.pl[0]].a; SJE.push({k:'val', t:'fi', x:a[0], y:a[1], a:.4, h:24, z:1, col:'#777777', t0:bwKlok - 1450}); overDirty = true; })()`);
+  await waitFor(page, "(overDirty = true, SJE.some(q => q.k === 'knal'))", 4000);
   assert.deepEqual(errors, []);
 });

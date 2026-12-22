@@ -110,6 +110,7 @@ const BWG = {
   inf:[['man', [-7.5, 1, 7], [0, -3.8], [3, -9, 'man', 5]], ['man', [.5, -3, 6], [2.5, 3.8], [-1, 0, 'man', 4]], ['man', [8, 2, 7], [12, -3], [2, 9.5, 'man', 5]]]};
 BWG.para = BWG.mar = BWG.inf;
 const BWLEN = {tank:42, mot:36, art:62, aa:60, inf:25, para:25, mar:25}, BWPLEK = [[0, 0], [-27, -11], [25, -14]];
+const bwStaart = (D, t) => D - BWLEN[t] + ({art:29, aa:28}[t] || (t in BWLAAG ? 17 : 0));   // hoe ver de laatste van een colonne achter de voorste rijdt
 // hooguit max vakken; de belangrijkste soort eerst, elke soort minstens één keer
 function bwVakken(g, max){
   const m = Math.min(max, g.n === 1 ? 1 : g.n <= 3 ? 2 : g.n <= 7 ? 3 : 4), T = g.T.slice(0, m), q = T.map(() => 1);
@@ -129,7 +130,7 @@ function bwGroep(ctx, g, sz){
     const W = bwVakken(g, k < .2 ? 4 : k < .42 ? 3 : k < .6 ? 2 : 1), m = W.length, nr = Math.min(3, k < .17 ? g.n > 8 ? 3 : g.n > 3 ? 2 : 1 : k < .25 && g.n > 5 ? 2 : 1), br = W.some(t => t === 'tank' || t === 'mot') ? 33 : 27; let D = 0; const lang = [];
     if(w.c > .3 && W[0] !== 'inf' && W[0] !== 'para' && W[0] !== 'mar') bwStof(ctx, s, ox - hx, oy - hy, e, 10*e);
     W.forEach((t, j) => {
-      const L = BWG[t], z0 = (j - (m - 1)/2)*br + (fxjRnd(zaad, j) - .5)*4, v0 = (fxjRnd(zaad, j + 9) - .5)*8 - Math.abs(j - (m - 1)/2)*3, pl = BWPLEK[Math.min(j, 2)], mee = j < nr, r0 = L.find(q => q[1])[1], l0 = L.find(q => q[3])[3], D0 = mee ? D : 0; if(mee) D += BWLEN[t];
+      const L = BWG[t], z0 = (j - (m - 1)/2)*br + (fxjRnd(zaad, j) - .5)*4, v0 = (fxjRnd(zaad, j + 9) - .5)*8 - Math.abs(j - (m - 1)/2)*3, pl = BWPLEK[Math.min(j, 2)], mee = j < nr, r0 = L.find(q => q[1])[1], l0 = L.find(q => q[3])[3], D0 = mee ? D : 0; if(mee){ D += BWLEN[t]; s.st = bwStaart(D, t); }
       for(const q of L){
         const nrF = i++, al = ((mee && q[1] ? w.r : 0) + (mee && q[2] ? w.c : 0) + (q[3] ? w.l : 0)); if(al < .02){ s.fa[nrF] = null; continue; }
         let x = 0, y = 0, ri = a, best = 0; const R = mee ? q[1] || r0 : [0, 0], Q = q[2] || [0, 0], E = q[3] || l0, bij = (ww, X, Y, r) => { x += X*ww/land; y += Y*ww/land; if(ww > best){ best = ww; ri = r; } };

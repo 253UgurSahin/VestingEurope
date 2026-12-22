@@ -6,7 +6,7 @@
    15a-strijd.js. Zelfde licht, verf en kijkhoek als de plaatjes van 09c-beweging.js.
    Kan het apparaat dit niet (geen WebGL 2, alleen software, of te traag), dan tekent het spel vanzelf de plaatjes. SET.gl: 1 = altijd, 0 = nooit.
    Plekken: x en y zijn schermpixels op de grond, h = hoogte in pixels. In de ruimte is dat X = x, Y = h, Z = y/BWSP; de camera kijkt schuin omlaag. */
-const FG = {c:$('gl'), top:$('top'), g:null, stand:0, kw:0, q:1, t:0, vuil:false, lijst:[], lucht:[], vloot:[], M:{}, licht:[], actief:false, t0:0, som:0, tel:0, traag:0};   // stand: 0 = nog niet geprobeerd, 1 = laadt, 2 = klaar, -1 = kan niet. kw = 0 mooi, 1 minder fijn, 2 zuinig
+const FG = {c:$('gl'), top:$('top'), g:null, stand:0, kw:0, q:1, t:0, vuil:false, lijst:[], lucht:[], vloot:[], M:{}, licht:[], actief:false, cam:null, duur:2, t0:0, som:0, tel:0, traag:0};   // stand: 0 = nog niet geprobeerd, 1 = laadt, 2 = klaar, -1 = kan niet. kw = 0 mooi, 1 minder fijn, 2 zuinig
 const tctx = FG.top.getContext('2d');
 const fgAan = () => FG.stand === 2 && SET.gl !== 0 && SET.o3 !== false;
 const FGST = 24, fgLijst = () => ({d:new Float32Array(FGST*256), n:0, k:[]}), FGG = fgLijst(), FGL = fgLijst();   // alles wat plat is: op de grond, en in de lucht
@@ -65,7 +65,7 @@ const vec3 L = vec3(-.41322, .85399, .31680), H = vec3(-.24010, .85247, .64312),
 float w2(vec3 p){ return texture(uN, p/8.).r; } float w3(vec3 p){ return texture(uN, p/8.).g; }
 float zacht(float a, float b, float x){ float t = clamp((x - a)/(b - a), 0., 1.); return t*t*(3. - 2.*t); }
 void main(){
-  if(vE.a < .995){ vec2 q = floor(mod(gl_FragCoord.xy, 4.)); float b = mod(q.x*2. + q.y*3. + floor(q.y/2.)*5. + q.x*q.y, 16.)/16.; if(vE.a <= b + .02) discard; }
+  if(vE.a < .995){ vec2 q = floor(gl_FragCoord.xy) + 5.588238*mod(floor(uT*.06), 64.); if(vE.a <= fract(52.9829189*fract(dot(q, vec2(.06711056, .00583715)))) + .01) discard; }   // vervagen: fijne korrel die elk beeld verspringt, dat oogt als echt doorzichtig
   float t = vB.w; if(uGl == 1){   // propeller: een waas met de bladen erin, en stil op het vliegveld gewoon drie bladen
     float r = length(vC.zw), h = atan(vC.w, vC.z), a; if(r > 1.) discard; float bl = pow(abs(cos(1.5*(h - uT*vC.y*.021))), vC.y > .5 ? 5. : 90.); a = vC.y > .5 ? .13 + .3*bl : bl*.9; a *= smoothstep(1., .93, r)*smoothstep(.02, .1, r); o = vec4(vec3(.2, .2, .21)*a, a)*vE.a; return; }
   vec3 N = normalize(vN); float nv = N.y*SP + N.z*CP; if(nv < 0.){ N = -N; nv = -nv; }
@@ -190,7 +190,7 @@ function fgZet(k, x, y, h, u, q, kl, al, p0 = 0, p1 = 0, p2 = 0, p3 = 0, duik = 
 /* ---- de pen: dezelfde opdrachten als PEN2 in 15a-strijd.js ---- */
 const GLP = {gl:true,
   bord(k, f, x, y, h, m, a = 1, kl = '', ri = 0){
-    if(a < .015 || !FG.tA && !VUA.ok) return; const v = VUUR[k], u = bwU()*m/v[7], w = v[0]*u, g = v[1]*u, Y = y - h*BWCP; if(x + w < 0 || x - w > CW || Y + g < 0 || Y - g > CH) return;
+    if(a < .015 || !FG.tA) return; const v = VUUR[k], u = bwU()*m/v[7], w = v[0]*u, g = v[1]*u, Y = y - h*BWCP; if(x + w < 0 || x - w > CW || Y + g < 0 || Y - g > CH) return;
     const n = v[2], i = clamp(Math.floor(f), 0, n - 1), lus = k === 'vlam', j = i + 1 < n ? i + 1 : lus ? 0 : i, q = VUA.v[k][i], r = VUA.v[k][j], S = 1/2048, mx = j === i ? 0 : clamp(f - i, 0, 1), voor = k === 'mond' ? .1*bwU() : lus ? .12*bwU() : kl ? .1*g : .16*g;
     fgPlat(FGL, x, y, h, ri, -v[3]*w, -v[4]*g, (1 - v[3])*w, (1 - v[4])*g, [q[0]*S, q[1]*S, (q[0] + v[0])*S, (q[1] + v[1])*S], (r[0] - q[0])*S, (r[1] - q[1])*S, mx, 0, kl ? FGDON[kl] : FGWIT, Math.min(1, a), k === 'mond' ? .75 : 0, voor, 0, 0);
   },
@@ -265,7 +265,7 @@ function fgGroep(g){
     const W = bwVakken(g, V.k < .2 ? 4 : V.k < .42 ? 3 : V.k < .6 ? 2 : 1), n = W.length, nr = Math.min(3, V.k < .17 ? g.n > 8 ? 3 : g.n > 3 ? 2 : 1 : V.k < .25 && g.n > 5 ? 2 : 1), br = W.some(t => t === 'tank' || t === 'mot') ? 36 : 40, sp = Math.cos(s.a) < 0 ? -1 : 1, nu = w.c > .5 ? 'c' : w.l > .5 ? 'l' : 'r', yw = fgYaw(s.a), c = Math.cos(yw), q0 = -Math.sin(yw); let D = 0, i = 0;
     if(w.c > .3 && !(W[0] in BWLAAG)) fgStof(s, ox - hx, oy - hy, e, 10*e, vis, W[0] === 'tank');
     W.forEach((t, j) => {
-      const T = FGV[t], z0 = (j - (n - 1)/2)*br + (fxjRnd(zaad, j) - .5)*4, v0 = (fxjRnd(zaad, j + 9) - .5)*8 - Math.abs(j - (n - 1)/2)*3, pl = BWPLEK[Math.min(j, 2)], mee = j < nr, D0 = D; if(mee) D += t in BWLAAG ? 27 : BWLEN[t]; let wagen = null;
+      const T = FGV[t], z0 = (j - (n - 1)/2)*br + (fxjRnd(zaad, j) - .5)*4, v0 = (fxjRnd(zaad, j + 9) - .5)*8 - Math.abs(j - (n - 1)/2)*3, pl = BWPLEK[Math.min(j, 2)], mee = j < nr, D0 = D; if(mee){ D += t in BWLAAG ? 27 : BWLEN[t]; s.st = bwStaart(D, t); }
       for(const f of T){
         const nrF = j + '.' + i++, man = f[0] === 'man', plek = nu === 'c' ? mee && f[2] : nu === 'l' ? f[3] : mee && f[1], zd = zaad + fxjRnd(i*3 + j*17, 2)*7; let q = L[nrF]; if(!plek && (!q || q.al < .02)){ if(q) delete L[nrF]; continue; }
         if(!q) q = L[nrF] = {x:0, y:0, a:s.a, v:0, al:0, z:zd, nieuw:true}; let tx = q.tx || 0, ty = q.ty || 0, ta = q.ta ?? s.a, vuur = '', turn = 0;
@@ -333,13 +333,15 @@ function fgBeeld(t, vers){ try{ fgStap(t, vers); }catch(e){ console.error('[Vest
 function fgStap(t, vers){   // t = tijd van dit beeld, vers = de bovenlaag is net opnieuw getekend (dan staan alle groepen al goed)
   if(!fgAan()){ if(FG.topvol){ FG.topvol = false; tctx.setTransform(1, 0, 0, 1, 0, 0); tctx.clearRect(0, 0, FG.top.width, FG.top.height); fgMaat(); } return; }
   if(!G || !o3on()){ FG.som = FG.tel = 0; if(!FG.leeg){ FG.leeg = true; FG.lijst = []; FG.lucht = []; FG.vloot = []; fgWis(); fgSchoon(); } return; }
-  fgTempo(t); const cam = V.cx + ',' + V.cy + ',' + V.k, beweegt = cam !== FG.cam, ms = beweegt || FG.vuil ? 0 : G.paused ? vers ? 0 : 1e9 : FG.actief ? 0 : 70; if(t - FG.t < ms) return; FG.t = t; FG.cam = cam; FG.vuil = false; FG.leeg = false; FG.actief = false;
+  fgTempo(t); const C = FG.cam, beweegt = !C || C.cx !== V.cx || C.cy !== V.cy || C.k !== V.k, ms = FG.vuil ? 0 : beweegt || FG.actief && !G.paused ? clamp(FG.duur*3 - 4, 0, 40) : G.paused ? vers ? 0 : 1e9 : 70;   // op een traag apparaat nooit meer dan een derde van de tijd
+  if(t - FG.t < ms){ if(beweegt && C){ camTransform(FG.c, C); FG.scheef = true; } return; } if(FG.scheef){ FG.scheef = false; FG.c.style.transform = ''; }   // tussendoor schuift het vorige beeld gewoon met de kaart mee
+  const T0 = performance.now(); FG.t = t; FG.cam = {cx:V.cx, cy:V.cy, k:V.k}; FG.vuil = false; FG.leeg = false; FG.actief = false;
   const now = performance.now(); if(!vers){ const BT = {}; for(const b of G.battles) BT[b.t] = b; bwBegin(now); for(const g of FG.lijst){ if(!g.st) continue; bwStap(g, BT); const p = toScreen(g.px, g.py); g.sx = p[0]; g.sy = p[1] + g.dv; g.oy = g.doy; bwSchuif(g); } }
   for(const S of SJ.values()){ S.A = []; S.D = []; } fgWis(); const VL = bwVluchten(); strijdVliegerKwijt(VL); strijdGrond(GLP);
   for(const w of FG.lucht){ const [x, y] = toScreen(w.x, w.y); GLP.figuur(w.k, {x, y, h:0, a:w.a, col:w.col, u:bwU()*.78, spin:0}); }
   for(const r of FG.vloot){ const P2 = r.S.map(q => fgSchip({...q, mik:r.vij ? FG.vp && FG.vp[r.z] : null})); if(r.vij){ const v = fgSchip({...r.vij, mik:P2[0]}); (FG.vp ||= {})[r.z] = v; strijdZee(GLP, r.z, P2, [v], r.r); } }
   for(const g of FG.lijst) if(g.st && g.st.vis > .02 && g.sx > -90 && g.sx < CW + 90 && g.sy > -90 && g.sy < CH + 110){ fgGroep(g); if(g.fig) strijdMeld(g); } else if(g.st) g.st.gx = null;
-  strijdTeken(GLP, now, VL); fgVliegers(); if(SJ.size || SJE.length || SJW.length) FG.actief = true; if(bwStil) FG.actief = false; fgSchoon();
+  strijdTeken(GLP, now, VL); fgVliegers(); if(SJ.size || SJE.length || SJW.length) FG.actief = true; if(bwStil) FG.actief = false; fgSchoon(); FG.duur = FG.duur*.9 + Math.min(40, performance.now() - T0)*.1;
 }
 function fgWis(){ FGG.n = FGL.n = FG.nb = 0; FGG.k.length = FGL.k.length = 0; FG.licht = []; FG.zw = []; for(const k in FG.M){ FG.M[k].n = 0; FG.M[k].u = 0; } }
 const fgSchoon = () => fgTeken(FG.g);

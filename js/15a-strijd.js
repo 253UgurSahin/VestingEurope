@@ -162,7 +162,7 @@ function strijdTeken(pen, now, VL){
   }
   for(const q of SJW){ if(q.k === 'man') continue; const t = bwKlok - q.t0, [x, y] = toScreen(q.x, q.y); if(t > 0 && !strijdUit(x, y, 80)) vuZuil(pen, x, y, q.z, .8, Math.min(1, t/400)*clamp((SJWT*.8 - t)/3000, 0, 1), t < SJWT*.55, .3*bwU()); }
   if(VL) for(const f of VL.values()) strijdBommen(pen, f, e);
-  SJE = SJE.filter(q => { const t = (q.echt ? now : bwKlok) - q.t0; if(q.echt) overDirty = true; if(t < 0) return true; return strijdEvent(pen, q, t, e); });
+  const L = SJE; SJE = []; for(const q of L){ const t = (q.echt ? now : bwKlok) - q.t0; if(q.echt) overDirty = true; if(t < 0 || strijdEvent(pen, q, t, e)) SJE.push(q); }   // een nieuwe lijst, want een effect kan zelf een volgend effect klaarzetten
 }
 function strijdLos(pen, S, x, y, e){ for(let i = 0; i < (S.mijn ? 3 : 2); i++){ const T = 1500 + 260*i, p = (bwKlok - S.t0)/T + i*.31, c = Math.floor(p), r = j => fxjRnd(S.z + c, i*7 + j); vuOp(pen, r(1) < .45 ? 'knal' : 'aarde', (p - c)*T, x + (r(2) - .5)*62*e, y + (r(3) - .35)*40*e, .7 + .4*r(4), r(5)*9); } }
 // bommen vallen als het vliegtuig over het doel komt: uitgerekend uit zijn plek op de baan
@@ -189,7 +189,8 @@ function strijdEvent(pen, q, t, e){   // geeft false als het voorbij is
   }
   if(q.k === 'para'){   // drie transportvliegtuigen met parachutes erachteraan, elk op een eigen moment en plek
     const R = [[0, 0], [-42, -21], [-46, 19]], v = .17; for(const [a, b] of R){ const vx = -210 + t*v + a; if(vx < 420) pen.figuur('bo', {x:x + vx*e, y:y + b*.3*e, h:(118 - b*.8)*e, a:0, col:q.col, u:U*.7}); }
-    for(let i = 0; i < 13; i++){ const [a, b] = R[i % 3], r = j => fxjRnd(q.z*9 + i, j), van = -80 + i*12 + (r(1) - .5)*18, s = t - (van + 210 - a)/v, n = s/(2300 + 800*r(2)); if(s < 0 || n >= 1) continue;
+    for(let i = 0; i < 13; i++){ const [a, b] = R[i % 3], r = j => fxjRnd(q.z*9 + i, j), van = -80 + i*12 + (r(1) - .5)*18, s = t - (van + 210 - a)/v, dl = 2300 + 800*r(2), n = s/dl; if(s < 0) continue;
+      if(n >= 1){ const w = s - dl; if(pen.gl && w < 1500) pen.figuur('man', {x:x + (van*.7 + 16)*e + Math.min(w, 700)*.012*e, y:y + (b*.6 + (r(3) - .5)*16)*e, a:.1 - .3*r(1), col:q.col, u:U*FGM, st:w < 160 ? 'kniel' : 'ren', t:w < 160 ? 600 : w/520 + r(2), al:Math.min(1, (1500 - w)/350)}); continue; }   // geland: opstaan en rennen
       pen.figuur('scherm', {i:i & 1, x:x + (van*(1 - .3*n) + 16*n + Math.sin(s/360 + i*1.7)*2.2)*e, y:y + (b*.6 + (r(3) - .5)*16)*e, h:(116 - b*.8)*(1 - n)*e, a:0, col:q.col, u:U*.5*Math.min(1, .3 + s/450), al:Math.min(1, (1 - n)/.08), zw:Math.sin(s/360 + i*1.7)*.16}); }
     return t < 6200;
   }
