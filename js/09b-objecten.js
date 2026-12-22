@@ -60,6 +60,12 @@ function o3top(p, k){
   return o3bld(k)*clamp(pw/90, 0.62, 1)*(ct === 'hoofdstad' ? 0.5 : ct === 'stad' ? 0.5 : 0.62);
 }
 const o3city = p => CAPS.has(p) && CN[P[p].c].cap === p ? 'hoofdstad' : STAR[p] >= 3 ? 'grootstad' : STAR[p] >= 2 ? 'stad' : '';
+// de vakken op het scherm waar stadsgebouwen staan (bij een hoofdstad met ruimte voor de naam erboven): landnamen wijken daarvoor uit
+function objVakken(cam, bw, bh){
+  const k = cam.k, uit = []; if(!o3on() || k > O3BK) return uit;
+  for(const p of STARP){ const a = P[p].a, X = (a[0] - cam.cx)/k + bw/2, Y = (a[1] - cam.cy)/k + bh/2; if(X < -400 || X > bw + 400 || Y < -120 || Y > bh + 120) continue; const h = o3top(p, k), ct = h && o3city(p); if(h){ const b = h/(ct === 'grootstad' ? 0.62 : 0.5); uit.push([X - b*0.4, Y - h - (ct === 'hoofdstad' ? 14*REM/16 : 0), X + b*0.4, Y + b*0.2]); } }
+  return uit;
+}
 let O3HV = null, O3HVD = null;
 function o3haven(p){   // één haven per provincie: het beginpunt van een echte zeeroute, liefst bij de stad
   if(O3HVD !== DATA){ O3HVD = DATA; O3HV = {}; for(const g of routeGeo()){ if(g.land || g.len*KM < 24) continue; for(const [q, x, y] of [[g.a, g.x1, g.y1], [g.b, g.x2, g.y2]]){ const a = P[q].a, d = Math.hypot(a[0] - x, a[1] - y), h = O3HV[q]; if(!h || d < h[2]) O3HV[q] = [x, y, d]; } } }

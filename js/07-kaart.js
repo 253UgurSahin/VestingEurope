@@ -683,7 +683,7 @@ function drawRoutes(ctx, x0, y0, x1, y1, px, full){
 }
 /* ---- steden en namen (in schermruimte): hoofdstad = ster, grote stad = stip; namen verschijnen als je inzoomt ---- */
 const CAPNM = {};
-'afg:Kaboel,ago:Luanda,alb:Tirana,are:Abu Dhabi,arg:Buenos Aires,arm:Jerevan,aus:Canberra,aut:Wenen,aze:Bakoe,bdi:Gitega,bel:Brussel,ben:Porto-Novo,bfa:Ouagadougou,bgd:Dhaka,bgr:Sofia,bhs:Nassau,bih:Sarajevo,blr:Minsk,blz:Belmopan,bol:Sucre,bra:Brasilia,brn:Bandar Seri Begawan,btn:Thimphu,bwa:Gaborone,caf:Bangui,can:Ottawa,che:Bern,chl:Santiago,chn:Peking,civ:Abidjan,cmr:Yaoundé,cod:Kinshasa,cog:Brazzaville,col:Bogota,com:Moroni,cpv:Praia,cri:San José,cub:Havana,cyn:Noord-Nicosia,cyp:Nicosia,cze:Praag,deu:Berlijn,dji:Djibouti,dnk:Kopenhagen,dom:Santo Domingo,dza:Algiers,ecu:Quito,egy:Caïro,eri:Asmara,esp:Madrid,est:Tallinn,eth:Addis Abeba,fin:Helsinki,fji:Suva,fra:Parijs,gab:Libreville,gbr:Londen,geo:Tbilisi,gha:Accra,gin:Conakry,gmb:Banjul,gnb:Bissau,gnq:Malabo,grc:Athene,grl:Nuuk,gtm:Guatemala-Stad,guy:Georgetown,hnd:Tegucigalpa,hrv:Zagreb,hti:Port-au-Prince,hun:Boedapest,idn:Jakarta,ind:New Delhi,irl:Dublin,irn:Teheran,irq:Bagdad,isl:Reykjavik,isr:Jeruzalem,ita:Rome,jam:Kingston,jor:Amman,jpn:Tokio,kaz:Astana,ken:Nairobi,kgz:Bisjkek,khm:Phnom Penh,kor:Seoel,kos:Pristina,kwt:Koeweit,lao:Vientiane,lbn:Beiroet,lbr:Monrovia,lby:Tripoli,lka:Colombo,lso:Maseru,ltu:Vilnius,lux:Luxemburg,lva:Riga,mar:Rabat,mda:Chisinau,mdg:Antananarivo,mex:Mexico-Stad,mkd:Skopje,mli:Bamako,mmr:Naypyidaw,mne:Podgorica,mng:Ulaanbaatar,moz:Maputo,mrt:Nouakchott,mus:Port Louis,mwi:Lilongwe,mys:Kuala Lumpur,nam:Windhoek,ner:Niamey,nga:Abuja,nic:Managua,nld:Amsterdam,nor:Oslo,npl:Kathmandu,nzl:Wellington,omn:Muscat,pak:Islamabad,pan:Panama-Stad,per:Lima,phl:Manilla,png:Port Moresby,pol:Warschau,prk:Pyongyang,prt:Lissabon,pry:Asunción,qat:Doha,rou:Boekarest,rus:Moskou,rwa:Kigali,sah:El Aaiún,sau:Riyad,sdn:Khartoem,sds:Juba,sen:Dakar,slb:Honiara,sle:Freetown,slv:San Salvador,sol:Hargeisa,som:Mogadishu,srb:Belgrado,sur:Paramaribo,svk:Bratislava,svn:Ljubljana,swe:Stockholm,swz:Mbabane,syr:Damascus,tcd:N\'Djamena,tgo:Lomé,tha:Bangkok,tjk:Doesjanbe,tkm:Asjchabad,tls:Dili,tto:Port of Spain,tun:Tunis,tur:Ankara,twn:Taipei,tza:Dar es Salaam,uga:Kampala,ukr:Kiev,ury:Montevideo,usa:Washington,uzb:Tasjkent,ven:Caracas,vnm:Hanoi,vut:Port Vila,wsm:Apia,yem:Sanaa,zaf:Bloemfontein,zmb:Lusaka,zwe:Harare'
+'afg:Kaboel,ago:Luanda,alb:Tirana,are:Abu Dhabi,arg:Buenos Aires,arm:Jerevan,aus:Canberra,aut:Wenen,aze:Bakoe,bdi:Gitega,bel:Brussel,ben:Porto-Novo,bfa:Ouagadougou,bgd:Dhaka,bgr:Sofia,bhs:Nassau,bih:Sarajevo,blr:Minsk,blz:Belmopan,bol:Sucre,bra:Brasilia,brn:Bandar Seri Begawan,btn:Thimphu,bwa:Gaborone,caf:Bangui,can:Ottawa,che:Bern,chl:Santiago,chn:Peking,civ:Abidjan,cmr:Yaoundé,cod:Kinshasa,cog:Brazzaville,col:Bogota,com:Moroni,cpv:Praia,cri:San José,cub:Havana,cyn:Noord-Nicosia,cyp:Nicosia,cze:Praag,deu:Berlijn,dji:Djibouti,dnk:Kopenhagen,dom:Santo Domingo,dza:Algiers,ecu:Quito,egy:Caïro,eri:Asmara,esp:Madrid,est:Tallinn,eth:Addis Abeba,fin:Helsinki,fji:Suva,fra:Parijs,gab:Libreville,gbr:Londen,geo:Tbilisi,gha:Accra,gin:Conakry,gmb:Banjul,gnb:Bissau,gnq:Malabo,grc:Athene,grl:Kopenhagen,gtm:Guatemala-Stad,guy:Georgetown,hnd:Tegucigalpa,hrv:Zagreb,hti:Port-au-Prince,hun:Boedapest,idn:Jakarta,ind:New Delhi,irl:Dublin,irn:Teheran,irq:Bagdad,isl:Reykjavik,isr:Jeruzalem,ita:Rome,jam:Kingston,jor:Amman,jpn:Tokio,kaz:Astana,ken:Nairobi,kgz:Bisjkek,khm:Phnom Penh,kor:Seoel,kos:Pristina,kwt:Koeweit,lao:Vientiane,lbn:Beiroet,lbr:Monrovia,lby:Tripoli,lka:Colombo,lso:Maseru,ltu:Vilnius,lux:Luxemburg,lva:Riga,mar:Rabat,mda:Chisinau,mdg:Antananarivo,mex:Mexico-Stad,mkd:Skopje,mli:Bamako,mmr:Naypyidaw,mne:Podgorica,mng:Ulaanbaatar,moz:Maputo,mrt:Nouakchott,mus:Port Louis,mwi:Lilongwe,mys:Kuala Lumpur,nam:Windhoek,ner:Niamey,nga:Abuja,nic:Managua,nld:Amsterdam,nor:Oslo,npl:Kathmandu,nzl:Wellington,omn:Muscat,pak:Islamabad,pan:Panama-Stad,per:Lima,phl:Manilla,png:Port Moresby,pol:Warschau,prk:Pyongyang,prt:Lissabon,pry:Asunción,qat:Doha,rou:Boekarest,rus:Moskou,rwa:Kigali,sah:El Aaiún,sau:Riyad,sdn:Khartoem,sds:Juba,sen:Dakar,slb:Honiara,sle:Freetown,slv:San Salvador,sol:Hargeisa,som:Mogadishu,srb:Belgrado,sur:Paramaribo,svk:Bratislava,svn:Ljubljana,swe:Stockholm,swz:Mbabane,syr:Damascus,tcd:N\'Djamena,tgo:Lomé,tha:Bangkok,tjk:Doesjanbe,tkm:Asjchabad,tls:Dili,tto:Port of Spain,tun:Tunis,tur:Ankara,twn:Taipei,tza:Dar es Salaam,uga:Kampala,ukr:Kiev,ury:Montevideo,usa:Washington,uzb:Tasjkent,ven:Caracas,vnm:Hanoi,vut:Port Vila,wsm:Apia,yem:Sanaa,zaf:Bloemfontein,zmb:Lusaka,zwe:Harare'
   .split(',').forEach(s => { const i = s.indexOf(':'); CAPNM[s.slice(0, i)] = s.slice(i + 1); });
 COL_HOME.split(',').forEach(s => { const [a, b] = s.split(':'); if(CAPNM[b]) CAPNM[a] = CAPNM[b]; });
 const cityName = p => (CAPS.has(p) && CN[P[p].c].cap === p && CAPNM[P[p].c]) || CITY[p] || P[p].n.replace(/ e\.o\.$/, '');
@@ -738,23 +738,38 @@ function drawCities(ctx, cam, bw, bh, x0, y0, x1, y1, taken, part){
   }
 }
 // landnamen: groot, gespatieerd, met een donkere rand zodat ze op elke kleur leesbaar zijn; geeft de bezette vakken terug
-function drawLabels(ctx, cam, bw, bh, rx0, ry0, rx1, ry1){
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
-  const sp = 'letterSpacing' in ctx, taken = [];
+// Staat er een 3D-gebouw of een andere landnaam op de plek van de naam, dan schuift hij net genoeg omhoog of omlaag.
+let LPOS = {L:null, id:'', l:[]};
+const labelFont = (ctx, fs) => { ctx.font = '700 ' + fs.toFixed(1) + 'px ' + FONT_UI; if('letterSpacing' in ctx) ctx.letterSpacing = (fs*0.09).toFixed(1) + 'px'; };
+function labelPos(ctx, cam, bw, bh, weer){   // weer = bij het bijwerken van één provincie: dezelfde plekken als toen de hele kaart getekend werd
+  const id = [cam.cx, cam.cy, cam.k, bw, bh].join(); if(weer && LPOS.L === LABELS && LPOS.id === id) return LPOS.l;
+  const uit = [], vak = typeof objVakken === 'function' ? objVakken(cam, bw, bh) : [];
   for(const l of LABELS){
-    const fs = Math.min(64, l.fs / cam.k);
-    if(fs < 7.5) continue;
-    const sx = (l.x - cam.cx)/cam.k + bw/2, sy = (l.y - cam.cy)/cam.k + bh/2;
-    if(sx < -300 || sx > bw + 300 || sy < -60 || sy > bh + 60) continue;
+    const fs = Math.min(64, l.fs / cam.k), x = (l.x - cam.cx)/cam.k + bw/2, y0 = (l.y - cam.cy)/cam.k + bh/2; let y = y0, w = 0;
+    if(fs < 7.5 || x < -300 || x > bw + 300 || y < -60 || y > bh + 60) continue;
     const deep = fs > 34;   // ver ingezoomd: de landnaam mag de steden en fiches niet overschreeuwen
-    ctx.font = '700 ' + fs.toFixed(1) + 'px ' + FONT_UI;
-    if(sp) ctx.letterSpacing = (fs*0.09).toFixed(1) + 'px';
-    if(!deep){ const w = ctx.measureText(l.t).width; taken.push([sx - w/2, sy - fs*0.42, sx + w/2, sy + fs*0.42]); }
-    if(rx0 !== undefined){ const hw = fs*l.t.length*0.36*cam.k, hh = fs*0.7*cam.k; if(l.x + hw < rx0 || l.x - hw > rx1 || l.y + hh < ry0 || l.y - hh > ry1) continue; }
-    ctx.lineWidth = Math.max(2.2, fs*0.2); ctx.strokeStyle = deep ? 'rgba(13,19,36,.4)' : 'rgba(13,19,36,.78)'; ctx.strokeText(l.t, sx, sy);
-    ctx.fillStyle = deep ? 'rgba(255,255,255,.5)' : 'rgba(255,255,255,.88)'; ctx.fillText(l.t, sx, sy);
+    if(!deep){
+      labelFont(ctx, fs); w = ctx.measureText(l.t).width; const h = fs*0.84, M = clamp(fs*1.3, 22, 40), na = vak.filter(v => v[0] < x + w/2 && v[2] > x - w/2 && v[1] < y0 + h/2 + M && v[3] > y0 - h/2 - M);
+      const vol = q => { let n = 0; for(const v of na){ const ox = Math.min(x + w/2, v[2]) - Math.max(x - w/2, v[0]), oy = Math.min(q + h/2, v[3]) - Math.max(q - h/2, v[1]); if(oy > 0) n += ox*oy; } return n/(w*h); };   // welk deel van de naam bedekt is
+      let best = na.length ? vol(y0) : 0; if(best > 0.02) for(let d = 4; d <= M; d += 4) for(const e of [d, -d]){ const c = vol(y0 + e) + d*0.0035; if(c < best){ best = c; y = y0 + e; } }
+      vak.push([x - w/2, y - h/2, x + w/2, y + h/2]);
+    }
+    uit.push({t:l.t, fs, x, y, w, deep});
   }
-  if(sp) ctx.letterSpacing = '0px';
+  if('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+  LPOS = {L:LABELS, id, l:uit}; return uit;
+}
+function drawLabels(ctx, cam, bw, bh, rx0, ry0, rx1, ry1){
+  const deel = rx0 !== undefined, taken = [], L = labelPos(ctx, cam, bw, bh, deel), k = cam.k;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+  for(const {t, fs, x, y, w, deep} of L){
+    if(!deep) taken.push([x - w/2, y - fs*0.42, x + w/2, y + fs*0.42]);
+    if(deel){ const hw = fs*t.length*0.36*k, hh = fs*0.7*k, lx = (x - bw/2)*k + cam.cx, ly = (y - bh/2)*k + cam.cy; if(lx + hw < rx0 || lx - hw > rx1 || ly + hh < ry0 || ly - hh > ry1) continue; }
+    labelFont(ctx, fs);
+    ctx.lineWidth = Math.max(2.2, fs*0.2); ctx.strokeStyle = deep ? 'rgba(13,19,36,.4)' : 'rgba(13,19,36,.78)'; ctx.strokeText(t, x, y);
+    ctx.fillStyle = deep ? 'rgba(255,255,255,.5)' : 'rgba(255,255,255,.88)'; ctx.fillText(t, x, y);
+  }
+  if('letterSpacing' in ctx) ctx.letterSpacing = '0px';
   return taken;
 }
 

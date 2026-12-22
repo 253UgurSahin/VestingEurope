@@ -79,6 +79,21 @@ test('Rusland, Turkije en Cyprus staan op de Europakaart, met buren en een overs
   assert.deepEqual(errors, []);
 });
 
+test('landnamen staan niet onder gebouwen, en Denemarken heet op de wereldkaart ook zo', async t => {
+  const { page, ev, errors } = await open(t, { viewport: { width: 900, height: 640 } });
+  await waitFor(page, 'O3A.ok && CV');
+  // welk deel van alle landnamen ligt onder een stadsgebouw, met en zonder uitwijken? En komen bij het bijwerken van één provincie dezelfde plekken terug?
+  const meet = steden => ev(`(() => { const x = document.createElement('canvas').getContext('2d'); let met = 0, zonder = 0, n = 0, zelfde = true;
+    for(const [c, k] of ${JSON.stringify(steden)}){ const a = P[CN[c].cap].a, cam = {cx:a[0], cy:a[1], k}, L = labelPos(x, cam, BW, BH), vak = objVakken(cam, BW, BH); zelfde = zelfde && labelPos(x, cam, BW, BH, true) === L;
+      const vol = (l, y) => { let s = 0; const h = l.fs*.84; for(const v of vak){ const ox = Math.min(l.x + l.w/2, v[2]) - Math.max(l.x - l.w/2, v[0]), oy = Math.min(y + h/2, v[3]) - Math.max(y - h/2, v[1]); if(ox > 0 && oy > 0) s += ox*oy; } return Math.min(1, s/(l.w*h)); };
+      for(const l of L) if(!l.deep){ const q = LABELS.find(z => z.t === l.t); n++; met += vol(l, l.y); zonder += vol(l, (q.y - cam.cy)/k + BH/2); } }
+    return {n, met:met/n, zonder:zonder/n, zelfde}; })()`);
+  const eu = await meet([['nl', .42], ['rs', .4], ['cz', .6], ['de', .5]]);
+  assert.ok(eu.n > 40 && eu.zonder > 0.1, JSON.stringify(eu)); assert.ok(eu.met < eu.zonder*0.35, 'de namen wijken uit: ' + JSON.stringify(eu)); assert.equal(eu.zelfde, true);
+  await ev(`loadMap('world')`); assert.deepEqual(await ev(`[cname('grl'), cityName(CN.grl.cap)]`), ['Denemarken', 'Kopenhagen']);
+  assert.deepEqual(errors, []);
+});
+
 test('telefoon: het spel start en de balk onderaan past', async t => {
   const { page, errors, ev } = await open(t, { viewport: { width: 390, height: 844 }, mobile: true });
   await ev(`(()=>{ newGame('es', 1); onGameLoaded(); })()`);
