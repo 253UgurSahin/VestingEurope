@@ -60,12 +60,12 @@ function simplified(rings, step){
 // landsgrenzen in korte stukjes, elk met een eigen kader: bij het bijwerken van één provincie
 // tekenen we alleen de stukjes in de buurt, niet de hele wereldgrens (Canada alleen is al 65.000 punten)
 let OCH = [], HDCH = {};
-function chunksOf(rings, step, sc){
+function chunksOf(rings, step, sc, open){   // open = losse lijnen: niet sluiten, en het laatste punt blijft altijd staan
   const out = [], f = sc || 1;
   for(const r of rings){
-    let lx = r[0], ly = r[1]; const pts = [lx*f, ly*f];
-    for(let i = 2; i < r.length; i += 2){ const x = r[i], y = r[i+1]; if(step && Math.abs(x - lx) + Math.abs(y - ly) < step) continue; pts.push(x*f, y*f); lx = x; ly = y; }
-    pts.push(pts[0], pts[1]);
+    let lx = r[0], ly = r[1]; const pts = [lx*f, ly*f], eind = open ? r.length - 2 : -1;
+    for(let i = 2; i < r.length; i += 2){ const x = r[i], y = r[i+1]; if(step && i !== eind && Math.abs(x - lx) + Math.abs(y - ly) < step) continue; pts.push(x*f, y*f); lx = x; ly = y; }
+    if(!open) pts.push(pts[0], pts[1]);
     for(let s0 = 0; s0 < pts.length - 2; s0 += 96){
       const e = Math.min(pts.length, s0 + 98), p = new Path2D(); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
       for(let i = s0; i < e; i += 2){ const x = pts[i], y = pts[i+1]; if(i === s0) p.moveTo(x, y); else p.lineTo(x, y); if(x < x0) x0 = x; if(x > x1) x1 = x; if(y < y0) y0 = y; if(y > y1) y1 = y; }
@@ -83,6 +83,51 @@ function outlineNear(ctx, x0, y0, x1, y1, hd, lvl){
     }
   } else { const l = Math.max(0, lvl ?? CVL); strokeChunks(ctx, OCH[l] ||= chunksOf(OUTLR, l ? LOD_STEP[l] : 0), x0, y0, x1, y1); }
 }
+/* ---- dunne lijnen: de grenzen tussen provincies van één land ----
+   Lijnen zijn het duurste van de kaart. Wie van elke provincie de hele omtrek trekt, tekent elke grens dubbel, en de kust en de landsgrens
+   voor niets: daar komt de dikke lijn overheen. Hier staat elke grens één keer, in stukjes met een eigen kader. DUN[l] per zoomniveau, DUNHD scherp. */
+let DUN = [], DUNA = [], DUNB = null, DUNHD = null;
+function* dunneLijnen(ringen, uit){   // ringen(p) = de omtrek van p; uit = reeksen x,y. Na elke provincie een pauze, dan kan het laden in kleine porties
+  const land = {}, K = 1 << 21; for(const p of PIDS) (land[P[p].c] ||= []).push(p);
+  for(const c in land){
+    if(land[c].length < 2) continue;
+    const nr = new Map(), tel = new Map(), L = [];   // nr = volgnummer van een hoekpunt; tel = hoe vaak een lijnstuk voorkomt: twee keer is een binnengrens
+    const stuk = (v, i) => { const a = v[i], b = v[i + 1 < v.length ? i + 1 : 0]; return a < b ? a*K + b : b*K + a; };
+    for(const p of land[c]){
+      for(const r of ringen(p)){
+        const n = r.length >> 1, v = new Int32Array(n);
+        for(let i = 0; i < n; i++){ const k = Math.round(r[2*i]*10)*1e6 + Math.round(r[2*i + 1]*10); let x = nr.get(k); if(x === undefined) nr.set(k, x = nr.size); v[i] = x; }
+        for(let i = 0; i < n; i++){ const k = stuk(v, i); tel.set(k, (tel.get(k) || 0) + 1); }
+        L.push([r, v]);
+      }
+      yield;
+    }
+    for(const [r, v] of L){
+      const n = v.length, in2 = i => tel.get(stuk(v, i)) > 1; let st = 0, cur = null; while(st < n && !(in2(st) && !in2((st || n) - 1))) st++;
+      for(let j = 0; j < n; j++){
+        const i = (st + j) % n, k = stuk(v, i), q = (i + 1) % n;
+        if(tel.get(k) > 1){ (cur ||= [r[2*i], r[2*i + 1]]).push(r[2*q], r[2*q + 1]); tel.set(k, 0); } else if(cur){ uit.push(cur); cur = null; }
+      }
+      if(cur) uit.push(cur);
+      yield;
+    }
+  }
+}
+// een klus in porties van zo'n 6 ms, tussen de beelden door; stopt als er intussen een andere kaart is
+function inPorties(g, nog, klaar){ const st = () => { if(!nog()) return; const t = performance.now(); let r; do r = g.next(); while(!r.done && performance.now() - t < 6); if(r.done) klaar(); else setTimeout(st, 30); }; setTimeout(st, 30); }
+function dunBouw(hd){   // hd = de scherpe kaart (anders de gewone, waar de andere zoomniveaus van worden afgeleid)
+  const uit = [], st = [], d = DATA, h = HD;
+  const werk = function*(){ yield* dunneLijnen(hd ? p => parseRings(h.p[p] || '') : p => RINGS[p], uit); if(hd) for(let i = 0; i < uit.length; i += 50){ st.push(...chunksOf(uit.slice(i, i + 50), 0, h.g, true)); yield; } };
+  inPorties(werk(), () => DATA === d && (!hd || HD === h), () => { if(hd) DUNHD = st; else DUNB = uit; });
+}
+function dunNear(ctx, x0, y0, x1, y1, hd, lv, px, alles){   // geeft false als de lijnen nog niet klaar zijn: dan de omtrekken, zoals vroeger
+  const raw = hd ? DUNHD : DUNB; if(!raw) return false;
+  ctx.strokeStyle = 'rgba(20,18,8,' + (px < 0.8 ? .54 : .32) + ')'; ctx.lineWidth = (hd ? 0.9 : 0.6)*px;
+  if(hd){ strokeChunks(ctx, DUNHD, x0, y0, x1, y1); return true; }
+  const l = Math.max(0, lv), L = DUN[l] ||= chunksOf(DUNB, l ? LOD_STEP[l] : 0, 1, true);
+  if(!alles) strokeChunks(ctx, L, x0, y0, x1, y1); else { if(!DUNA[l]){ DUNA[l] = new Path2D(); for(const c of L) DUNA[l].addPath(c.p); } ctx.stroke(DUNA[l]); }
+  return true;
+}
 function lodLevel(k){ let l = 0; for(let i = 1; i < LOD_STEP.length; i++) if(LOD_STEP[i] <= 0.8*k) l = i; return l; }
 function lodPaths(l){
   if(LODP[l]) return LODP[l];
@@ -99,13 +144,13 @@ function lodAll(l){
   return LODALL[l] = all;
 }
 function buildMap(){
-  PATH = {}; BBOX = {}; FILL = {}; RINGS = {}; LODP = []; LODB = []; LODO = []; LODALL = []; OCH = []; RIVG = null; RGEO = null; LBORD = null;
+  PATH = {}; BBOX = {}; FILL = {}; RINGS = {}; LODP = []; LODB = []; LODO = []; LODALL = []; OCH = []; RIVG = null; RGEO = null; LBORD = null; DUN = []; DUNA = []; DUNB = DUNHD = null;
   for(const p of PIDS){ PATH[p] = new Path2D(P[p].d); BBOX[p] = P[p].b || bboxOf(P[p].d); RINGS[p] = parseRings(P[p].d); }
   BACK = new Path2D(DATA.backdrop); OUTL = new Path2D(DATA.outline);
   BACKR = parseRings(DATA.backdrop); OUTLR = parseRings(DATA.outline);
   LODB[0] = BACK; LODO[0] = OUTL;
   for(let l = 1; l < LOD_STEP.length; l++){ lodPaths(l); lodAll(l); }
-  mapDirty = true; baseDirty = true; overDirty = true;
+  dunBouw(false); mapDirty = true; baseDirty = true; overDirty = true;
 }
 // ligt een provincie in het stuk kaart dat nu in de buffer staat?
 function inBuf(p){
@@ -222,13 +267,27 @@ function sizeCanvases(){
 }
 function placeBase(){ for(const c of [baseC, baseB]){ c.style.left = Math.round((CW - BW)/2) + 'px'; c.style.top = Math.round((CH - BH)/2) + 'px'; } }
 
+/* ---- wat verandert er op de kaart zonder dat een provincie van eigenaar wisselt? ----
+   De arcering (met wie ben jij in oorlog) en de gebouwen. Verdragen en oorlogen tussen anderen zie je er niet op: daar tekenen we dus niets voor. */
+let VSIG = {w:-1, g:null, s:''}, GEB = null, GEBT = 0;
+const vijandSig = () => { if(VSIG.w !== WARV || VSIG.g !== G) VSIG = {w:WARV, g:G, s:G ? enemiesOf(G.player).slice().sort().join() : ''}; return VSIG.s; };
+const gebCode = p => (G.fac[p] >= 2.5 ? 1 : 0) + (G.forts && G.forts[p] || 0)*32 + (G.bld && G.bld[p] ? (G.bld[p].rad ? 2 : 0) + (G.bld[p].veld ? 4 : 0) : 0);   // welke gebouwen staan er? (zie objDrawBase)
+const gebAlles = () => { GEB = G ? PIDS.map(gebCode) : null; };
+function gebKijk(t){   // staat er een bunker, fabriek of vliegveld bij, of is er een weg? Dan alleen dat stukje kaart, met de buren als het gebouw over de grens steekt
+  if(!GEB || !G || SET.easy || CV.k >= 0.5 || t - GEBT < 1000 || !o3on()) return; GEBT = t; const R = o3bld(CV.k)*1.2*CV.k;
+  PIDS.forEach((p, i) => {
+    const g = gebCode(p); if(g === GEB[i]) return; GEB[i] = g; if(!inBuf(p)) return; DIRTYP.add(p);
+    const [x, y] = P[p].a, b = BBOX[p]; if(b[0] > x - R || b[2] < x + R || b[1] > y - R || b[3] < y + R) for(const q of ADJ[p]){ const c = BBOX[q]; if(c[2] > x - R && c[0] < x + R && c[3] > y - R && c[1] < y + R) DIRTYP.add(q); }
+  });
+}
+
 /* ---- de kaartbuffer: een tekenklus (J) met een eigen camera ----
    J.step() doet telkens één stuk: eerst de kustgloed, dan het land in tegels, als laatste de namen, zeeroutes en gebouwen. */
 let JOB = null, TILEPX = 8e5;   // TILEPX: beeldpunten per tegel; past zich aan de snelheid van het apparaat aan
 function baseJob(cam, ctx, tiles){
   if(mapDirty || POLSTALE) computePolitical();
   const cv = ctx.canvas, bw = cv.width / Q, bh = cv.height / Q, k = cam.k, s = Q / k;
-  const J = {cam:{cx:cam.cx, cy:cam.cy, k}, ctx, cv, bw, bh, s, tx:bw/2*Q - cam.cx*s, ty:bh/2*Q - cam.cy*s, i:0, dirty:new Set(), g:G,
+  const J = {cam:{cx:cam.cx, cy:cam.cy, k}, ctx, cv, bw, bh, s, tx:bw/2*Q - cam.cx*s, ty:bh/2*Q - cam.cy*s, i:0, dirty:new Set(), g:G, vij:vijandSig(),
     vx0:cam.cx - bw/2*k, vx1:cam.cx + bw/2*k, vy0:cam.cy - bh/2*k, vy1:cam.cy + bh/2*k, tiles:[]};
   // ingezoomd (en niet te veel kaart in beeld): scherpe data; anders vereenvoudigde versie per zoomniveau
   J.hd = !!HD && k < 0.8 && (J.vx1 - J.vx0)*(J.vy1 - J.vy0) < 1.4e6;
@@ -252,7 +311,7 @@ function jobStep(J){
   ctx.setTransform(J.s, 0, 0, J.s, J.tx, J.ty);
   drawRoutes(ctx, J.vx0, J.vy0, J.vx1, J.vy1, k, true);
   ctx.setTransform(Q, 0, 0, Q, 0, 0);
-  drawObjects(ctx, J.cam, J.bw, J.bh, J.vx0, J.vy0, J.vx1, J.vy1);
+  gebAlles(); drawObjects(ctx, J.cam, J.bw, J.bh, J.vx0, J.vy0, J.vx1, J.vy1);
   if(mode === 'sup' || mode === 'ind') drawModeNums(ctx, J.cam, J.bw, J.bh, J.vx0, J.vy0, J.vx1, J.vy1); else drawCities(ctx, J.cam, J.bw, J.bh, J.vx0, J.vy0, J.vx1, J.vy1, taken);
   return true;
 }
@@ -291,9 +350,10 @@ function drawLand(J, t, clip){
     const me = G.player;
     for(let i = 0; i < vis.length; i++){ const c = G.ctrl[vis[i]]; if(c !== me && atWar(me, c)) ctx.fill(vp[i], 'evenodd'); }
   }
-  ctx.strokeStyle = 'rgba(20,18,8,.32)'; ctx.lineWidth = (hd ? 0.9 : 0.6)*px;
-  if(vis.length > 250 && !hd) ctx.stroke(lodAll(lv));
-  else for(const path of vp) ctx.stroke(path);
+  if(!dunNear(ctx, x0, y0, x1, y1, hd, lv, px, vis.length > 250)){
+    ctx.strokeStyle = 'rgba(20,18,8,.32)'; ctx.lineWidth = (hd ? 0.9 : 0.6)*px;
+    if(vis.length > 250 && !hd) ctx.stroke(lodAll(lv)); else for(const path of vp) ctx.stroke(path);
+  }
   drawBorders(ctx, x0, y0, x1, y1, hd, lv, px);
   drawRivers(ctx, x0, y0, x1, y1, px, hd);
   ctx.restore();
@@ -301,8 +361,8 @@ function drawLand(J, t, clip){
 // klaar: deze buffer is voortaan de zichtbare
 function jobDone(J){
   if(J.ctx !== bctx){ [baseC, baseB] = [baseB, baseC]; [bctx, bctxB] = [bctxB, bctx]; baseC.style.visibility = 'visible'; baseB.style.visibility = 'hidden'; }
-  CV = J.cam; CVL = J.hd ? -1 : J.lv; DIRTYP.clear(); for(const p of J.dirty) DIRTYP.add(p);   // wat tijdens de klus van eigenaar wisselde, wordt zo bijgewerkt
-  UND.need = true; baseTransform();
+  CV = J.cam; CV.vij = J.vij; CVL = J.hd ? -1 : J.lv; DIRTYP.clear(); for(const p of J.dirty) DIRTYP.add(p);   // wat tijdens de klus van eigenaar wisselde, wordt zo bijgewerkt
+  baseTransform();
 }
 function renderBase(){   // in één keer (eerste beeld, tests)
   if(!DATA || !CW) return;
@@ -313,16 +373,16 @@ function startJob(cam){
   JOB = baseJob(cam || V, bctxB, Math.ceil(baseC.width*baseC.height / TILEPX));
 }
 /* ---- overzicht: de hele kaart op lage resolutie, als achtergrond tijdens slepen en zoomen ---- */
-const UND = {sc:0, map:null, need:true, dirty:new Set(), t:0, on:false};
+const UND = {sc:0, map:null, dirty:new Set(), t:0, on:false}, undModus = () => { const m = mapMode(); return m === 'pol' ? m : m + WARV; };   // de andere kaartmodi kleuren naar de oorlogen
 function undDraw(){
-  const sc = Math.sqrt((isTouch ? 1.6e6 : 3.2e6) / (W*H)), full = UND.map !== DATA || UND.sc !== sc || UND.dirty.size > 40 || UND.wv !== WARV || UND.g !== G || UND.m !== mapMode();
+  const sc = Math.sqrt((isTouch ? 1.6e6 : 3.2e6) / (W*H)), full = UND.map !== DATA || UND.sc !== sc || UND.dirty.size > 150 || UND.g !== G || UND.m !== undModus();
   if(UND.map !== DATA || UND.sc !== sc){ undC.width = Math.ceil(W*sc); undC.height = Math.ceil(H*sc); undC.style.width = W + 'px'; undC.style.height = H + 'px'; }
   const x = uctx, px = 1/sc; let lv = 0; for(let i = 1; i < LOD_STEP.length; i++) if(LOD_STEP[i] <= 0.8*px) lv = i;
   const LP = lodPaths(lv); x.setTransform(sc, 0, 0, sc, 0, 0); x.lineJoin = 'bevel';
   if(full){ x.fillStyle = SEA_COL; x.fillRect(0, 0, W, H); x.strokeStyle = 'rgba(127,166,162,.35)'; x.lineWidth = 7*px; outlineNear(x, 0, 0, W, H, false, Math.max(lv, 2)); x.fillStyle = LAND_BG; x.fill(LODB[lv], 'evenodd'); }
   for(const p of full ? PIDS : UND.dirty){ x.fillStyle = FILL[p]; x.fill(LP[p], 'evenodd'); x.strokeStyle = 'rgba(20,18,8,.32)'; x.lineWidth = 0.6*px; x.stroke(LP[p]); }
   if(full){ x.strokeStyle = '#18170F'; x.lineWidth = 1.6*px; outlineNear(x, 0, 0, W, H, false, Math.max(lv, 1)); }
-  UND.map = DATA; UND.sc = sc; UND.wv = WARV; UND.g = G; UND.m = mapMode(); UND.dirty.clear(); UND.need = false; UND.t = performance.now();
+  UND.map = DATA; UND.sc = sc; UND.g = G; UND.m = undModus(); UND.dirty.clear(); UND.t = performance.now();
 }
 // alleen aan als de kaartbuffer het scherm niet helemaal bedekt
 function undPlace(on){
@@ -347,9 +407,8 @@ function paintProvinces(){
       if(SET.cb && c === me){ OWNPAT ||= ownPattern(); if(OWNPAT.setTransform) OWNPAT.setTransform(new DOMMatrix().scale(Q/s)); ctx.fillStyle = OWNPAT; ctx.fill(pathOf(q), 'evenodd'); }
       if(mode === 'pol' && c !== me && atWar(me, c)){ if(!HATCH || HATCHCB !== SET.cb) HATCH = hatchPattern(); ctx.fillStyle = HATCH; ctx.fill(pathOf(q), 'evenodd'); }
     }
-    ctx.strokeStyle = 'rgba(20,18,8,.32)'; ctx.lineWidth = (hd ? 0.9 : 0.6)*px;
-    for(const q of group) ctx.stroke(pathOf(q));
     const x0 = b[0]-pad, y0 = b[1]-pad, x1 = b[2]+pad, y1 = b[3]+pad;
+    if(!dunNear(ctx, x0, y0, x1, y1, hd, CVL, px)){ ctx.strokeStyle = 'rgba(20,18,8,.32)'; ctx.lineWidth = (hd ? 0.9 : 0.6)*px; for(const q of group) ctx.stroke(pathOf(q)); }
     drawBorders(ctx, x0, y0, x1, y1, hd, undefined, px);
     drawRivers(ctx, x0, y0, x1, y1, px, hd);
     ctx.setTransform(Q, 0, 0, Q, 0, 0);
@@ -402,10 +461,11 @@ function mapFrame(t, tweening){
     return;
   }
   if(moving) return;
-  if(baseDirty || (mapDirty && t - lastBase > BASE_MS)) startJob();
+  gebKijk(t);
+  if(baseDirty || CV.vij !== vijandSig() || (mapDirty && t - lastBase > BASE_MS)) startJob();
   else if(DIRTYP.size && G && t - lastPaint > (CV.k > 1.2 ? 500 : 220)){ if(DIRTYP.size > 60) startJob(); else paintProvinces(); lastPaint = t; }
   else if(labelsDirty && t - lastBase > ((G && !G.paused) ? 60000 : 1500)) startJob();
-  else if(UND.map !== DATA || (UND.dirty.size && t - UND.t > 4000) || ((UND.wv !== WARV || UND.g !== G || UND.m !== mapMode()) && t - UND.t > 2500)) undDraw();
+  else if(UND.map !== DATA || (UND.dirty.size && t - UND.t > 4000) || ((UND.g !== G || UND.m !== undModus()) && t - UND.t > 2500)) undDraw();
 }
 
 /* ================= kaartlagen: zee, kust, grenzen, rivieren, zeeroutes, steden ================= */

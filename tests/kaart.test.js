@@ -56,3 +56,40 @@ test('kaart: raket, bommen, luchtlanding, bunker en atoombom lopen af zonder fou
   await waitFor(page, "(overDirty = true, SJE.some(q => q.k === 'knal'))", 4000);
   assert.deepEqual(errors, []);
 });
+
+test('kaart: opnieuw tekenen gebeurt alleen als er iets te zien is', async t => {
+  const { page, ev, errors } = await open(t);
+  await waitFor(page, 'O3A.ok && !!DUNB');
+  await ev(`(() => { ${zaad(3)}; SET.easy = false; SET.strat = true; SET.sound = SET.music = false; newGame('de', 1); onGameLoaded(true); G.fsHide = 1; G.paused = true; TW = null; [V.cx, V.cy] = P[CN.de.cap].a; V.k = .4; clampView(); applyView();
+    window.tel = {vol:0, deel:0}; const s = startJob, d = paintProvinces; startJob = (...a) => { tel.vol++; return s(...a); }; paintProvinces = () => { tel.deel += DIRTYP.size; d(); }; })()`);
+  // stil = de kaart is af: geen klus, geen losse stukken, de goede camera, een paar beelden achter elkaar
+  const stil = async () => { let n = 0; for (let i = 0; i < 200 && n < 4; i++) { n = await ev('!!CV && !JOB && !baseDirty && !labelsDirty && !DIRTYP.size && CV.k === V.k && CV.cx === V.cx') ? n + 1 : 0; await new Promise(r => setTimeout(r, 100)); } assert.equal(n, 4, 'de kaart komt tot rust'); };
+  await stil(); await ev('tel.vol = tel.deel = 0');
+  // een verdrag en een oorlog tussen twee anderen: daar zie je op de kaart niets van
+  await ev(`(() => { G.pact.it = G.day + 90; dipChanged(); G.wars[wk('se', 'no')] = {a:'se', d:G.day}; warsChanged(); })()`); await new Promise(r => setTimeout(r, 1800));
+  assert.deepEqual(await ev('tel'), { vol: 0, deel: 0 }, 'andermans zaken');
+  // een nieuwe bunker: alleen dat stukje kaart, en je ziet hem ook echt
+  const q = await ev(`CPROV.de.find(p => STAR[p] < 2 && !G.forts[p] && inBuf(p))`), stuk = `(() => { const [x, y] = P['${q}'].a, X = ((x - CV.cx)/CV.k + baseC.width/Q/2)*Q, Y = ((y - CV.cy)/CV.k + baseC.height/Q/2)*Q; return [...bctx.getImageData(X - 40, Y - 30, 60, 60).data]; })()`;
+  const voor = await ev(stuk); await ev(`G.forts['${q}'] = 1`); await waitFor(page, 'tel.deel > 0'); await stil(); const na = await ev(stuk);
+  assert.ok(voor.filter((v, i) => Math.abs(v - na[i]) > 12).length > 200, 'de bunker staat op de kaart'); const r = await ev('tel'); assert.equal(r.vol, 0, 'zonder de hele kaart te tekenen'); assert.ok(r.deel <= 12, 'hooguit de provincie en haar buren: ' + r.deel);
+  // iemand verklaart jou de oorlog: zijn land wordt gearceerd
+  await ev(`declare('pl', 'de'); G.paused = true`); await waitFor(page, 'tel.vol > 0'); await stil();
+  assert.deepEqual(errors, []);
+});
+
+test('kaart: elke grens tussen twee provincies wordt precies één keer getekend, en de rest ligt onder de landsgrens', async t => {
+  const { page, ev, errors } = await open(t);
+  await waitFor(page, '!!DUNB && !!HD', 30000);
+  // van elk lijnstuk van elke provincie: staat het bij de dunne lijnen, of op de omtrek van een land? (gewone kaart en scherpe kaart)
+  const tel = await ev(`(() => { const sl = (a, b, x, y) => { const p = Math.round(a*10)*1e6 + Math.round(b*10), q = Math.round(x*10)*1e6 + Math.round(y*10); return p < q ? p + '|' + q : q + '|' + p; }, uit = [];
+    for(const hd of [false, true]){
+      const ringen = hd ? p => parseRings(HD.p[p] || '') : p => RINGS[p], om = new Set(), dun = new Map(), L = []; for(const _ of dunneLijnen(ringen, L));
+      for(const r of hd ? Object.values(HD.o).flatMap(o => parseRings(o[0])) : OUTLR) for(let i = 0; i < r.length; i += 2){ const j = (i + 2) % r.length; om.add(sl(r[i], r[i + 1], r[j], r[j + 1])); }
+      for(const l of L) for(let i = 2; i < l.length; i += 2){ const k = sl(l[i - 2], l[i - 1], l[i], l[i + 1]); dun.set(k, (dun.get(k) || 0) + 1); }
+      const alle = new Set(); for(const p of PIDS) for(const r of ringen(p)) for(let i = 0; i < r.length; i += 2){ const j = (i + 2) % r.length; if(r[i] !== r[j] || r[i + 1] !== r[j + 1]) alle.add(sl(r[i], r[i + 1], r[j], r[j + 1])); }
+      const u = {dun:dun.size, dubbel:0, vergeten:0, voorNiets:0}; for(const k of alle) if(!dun.has(k) && !om.has(k)) u.vergeten++; for(const [k, n] of dun){ if(n > 1) u.dubbel++; if(om.has(k)) u.voorNiets++; } uit.push(u);
+    } return uit; })()`);
+  for (const [i, u] of tel.entries()) { assert.ok(u.dun > 20000, 'er zijn lijnen'); assert.deepEqual([u.dubbel, u.vergeten, u.voorNiets], [0, 0, 0], (i ? 'scherpe' : 'gewone') + ' kaart: ' + JSON.stringify(u)); }
+  await waitFor(page, '!!DUNHD', 30000);
+  assert.deepEqual(errors, []);
+});

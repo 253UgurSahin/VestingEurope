@@ -237,7 +237,7 @@ function fxjFrame(t){
   const vw = V.cx + ':' + V.cy + ':' + V.k;
   if(!busy && vw === fxjVw && ++fxjTog % (isTouch ? 3 : 2)) return;   // alleen de levende kaart: op halve snelheid tekenen
   // de effecten hoeven niet elk beeld opnieuw: ertussenin schuift de laag gewoon met de kaart mee
-  if(fxjCam && t - fxjT < (FT > 34 ? 66 : isTouch ? 45 : 24)){ if(fxjDirty) camTransform(fxjC, fxjCam); return; }
+  if(fxjCam && t - fxjT < (FT > 70 ? 130 : FT > 34 ? 66 : isTouch ? 45 : 24)){ if(fxjDirty) camTransform(fxjC, fxjCam); return; }
   fxjT = t; fxjCam = {cx:V.cx, cy:V.cy, k:V.k}; if(fxjC.style.transform) fxjC.style.transform = '';
   fxjVw = vw;
   clear(); fxjDirty = true;

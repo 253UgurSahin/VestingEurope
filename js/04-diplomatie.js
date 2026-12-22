@@ -169,7 +169,7 @@ function dipInit(){
   DIPV++; RELC.day = -1; dipRelAll();
 }
 function dipRelAll(){ const me = G.player; for(const c of CIDS) if(c !== me && G.nations[c].alive) G.rel[c] = relOf(c).v; }
-function dipChanged(){ DIPV++; RELC.day = -1; computeSupply(true); dipRelAll(); baseDirty = true; overDirty = true; sheetSig = ''; stripSig = null; }
+function dipChanged(){ DIPV++; RELC.day = -1; computeSupply(true); dipRelAll(); overDirty = true; sheetSig = ''; stripSig = null; }
 function relAdd(c, k, v, cap){
   if(c === G.player || !G.nations[c]) return;
   const m = (G.relM[c] ||= {}), lim = cap || 60;
@@ -637,7 +637,7 @@ function dipBlocs(){
     if(fearMe) toast(cname(x) + ' zoekt uit angst voor jou bescherming bij ' + cname(g) + ': val je ' + cname(x) + ' aan, dan doet ' + cname(g) + ' mee', 'war', 'prot' + x);
     else if(MAPNAME === 'europe' && neighbors(me).includes(x)) toast(cname(x) + ' zoekt bescherming bij ' + cname(g) + ' (bang voor ' + cname(pred) + ')', '', 'prot' + x);
   }
-  if(ch){ RELC.day = -1; sheetSig = ''; stripSig = null; baseDirty = true; }
+  if(ch){ RELC.day = -1; sheetSig = ''; stripSig = null; }
 }
 
 /* ---- jouw acties ---- */

@@ -217,7 +217,7 @@ function dmzTick(c, t){
   const strip = dmzStrip(c, t.by), res = {n:strip.length, forts:0, moved:0};
   if(!strip.length) return res;
   const set = new Set(strip), ens = enemiesOf(c), dest = {};
-  for(const p of strip) if(G.forts[p]){ res.forts += G.forts[p]; delete G.forts[p]; baseDirty = true; }
+  for(const p of strip) if(G.forts[p]){ res.forts += G.forts[p]; delete G.forts[p]; }
   // per strookprovincie de dichtstbijzijnde eigen provincie erbuiten
   const find = p => { if(p in dest) return dest[p]; const seen = new Set([p]), q = [p]; for(let i = 0; i < q.length && i < 300; i++){ const x = q[i]; if(!set.has(x)) return dest[p] = x; for(const n of ADJ[x]) if(!seen.has(n) && G.ctrl[n] === c){ seen.add(n); q.push(n); } }
     let best = null, bd = 1e9; for(const x of owned(c)) if(!set.has(x)){ const d = distKm(p, x); if(d < bd){ bd = d; best = x; } }   // geen landverbinding met de rest: de dichtstbijzijnde eigen provincie buiten de strook
@@ -349,7 +349,7 @@ function nukeStrike(c, p){
   if(wd){ G.air = G.air.filter(w => !w.dead); AIRBY = null; }
   const f0 = facN(p);
   G.fac[p] *= 0.25; G.dmg[p] = Math.max(G.dmg[p] || 0, G.day + ATOM.dmg); (G.rad ||= {})[p] = G.day + ATOM.rad;
-  if(G.forts[p]){ delete G.forts[p]; baseDirty = true; }
+  delete G.forts[p];
   vn.ws = clamp(vn.ws - pl.ws, 0, 100); vn.nkS = Math.min(0.5, (vn.nkS || 0) + pl.shock);
   n.ws = clamp(n.ws - pl.wsMe, 0, 100);
   G.stats.nukes = (G.stats.nukes || 0) + 1;

@@ -559,9 +559,9 @@ function mapTick(t){
     }
   }
   if(UI.miniOff) return;
-  const stale = MM.full || MM.g !== G || MM.map !== MAPNAME || MM.wv !== WARV || !MM.land;
+  const stale = MM.full || MM.g !== G || MM.map !== MAPNAME || MM.wv !== vijandSig() || !MM.land;
   if((stale || MM.dirty.size) && t - MM.t > (stale ? 200 : 700)){
-    MM.t = t; miniLand(stale || MM.dirty.size > 150); MM.full = false; MM.g = G; MM.map = MAPNAME; MM.wv = WARV; MM.vk = 0;
+    MM.t = t; miniLand(stale || MM.dirty.size > 150); MM.full = false; MM.g = G; MM.map = MAPNAME; MM.wv = vijandSig(); MM.vk = 0;
   }
   if(MM.land && (MM.vx !== V.cx || MM.vy !== V.cy || MM.vk !== V.k || MM.vw !== CW)){ MM.vx = V.cx; MM.vy = V.cy; MM.vk = V.k; MM.vw = CW; drawMini(); }
 }

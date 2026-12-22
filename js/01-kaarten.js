@@ -61,7 +61,7 @@ function loadHD(name){
 }
 function useHD(name){
   if(MAPNAME !== name) return;
-  HD = HDCACHE[name]; HDP = {}; HDO = {}; HDCH = {}; HDM = new DOMMatrix([HD.g, 0, 0, HD.g, 0, 0]);
+  HD = HDCACHE[name]; HDP = {}; HDO = {}; HDCH = {}; DUNHD = null; HDM = new DOMMatrix([HD.g, 0, 0, HD.g, 0, 0]);
   if(V.k < 0.8) baseDirty = true;
   // paden alvast in kleine porties opbouwen, zodat inzoomen later niet hapert
   const hd = HD, todo = PIDS.slice(), todoC = Object.keys(HD.o);
@@ -71,7 +71,7 @@ function useHD(name){
     while(todo.length && performance.now() - t < 6) hdPath(todo.pop());
     // daarna de landsgrenzen in stukjes (voor snel bijwerken na een verovering)
     while(!todo.length && todoC.length && performance.now() - t < 6){ const c = todoC.pop(); HDCH[c] ||= chunksOf(parseRings(HD.o[c][0]), 0, HD.g); }
-    if(todo.length || todoC.length) setTimeout(step, 30);
+    if(todo.length || todoC.length) setTimeout(step, 30); else dunBouw(true);
   };
   setTimeout(step, 300);
 }
