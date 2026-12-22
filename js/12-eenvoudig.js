@@ -74,12 +74,13 @@ function ezNbrs(){
 const ezLandNb = c => { const me = G.player, hs = dipHosts(me); return owned(c).some(p => ADJ[p].some(q => (G.ctrl[q] === me || hs.includes(G.ctrl[q])) && !SEA.has(ek(p, q)))); };
 // kun je bij land c komen? buren, en landen aan de overkant van een zeeroute
 const ezReach = c => ezNbrs().includes(c);
-// hoe sterk is land c tegenover jou als je het aanvalt? [verhouding, beschermer die dan meedoet]
+// hoe sterk is land c tegenover jou als je het aanvalt? [verhouding, beschermer die dan meedoet, coalitieleden die dan meedoen]
 function ezFoe(c){
   if(EZ.foeD !== G.day || EZ.foeG !== G || EZ.foeW !== WARV + ':' + CTRLV + ':' + DIPV){ EZ.foeD = G.day; EZ.foeG = G; EZ.foeW = WARV + ':' + CTRLV + ':' + DIPV; EZ.foe = {}; }
   if(EZ.foe[c]) return EZ.foe[c];
   const me = G.player, g = G.prot && G.prot[c], gp = g && g !== me && CN[g] && alive(g) && !atWar(me, g) && !isAlly(g) ? g : null;
-  return EZ.foe[c] = [(armyPow(c) + (gp ? armyPow(gp) : 0)) / ezPow(me) * (ezLandNb(c) ? 1 : 1.4), gp];
+  const v = bondVan(c), nb = v && v.t === me ? neighbors(me) : null, vl = nb ? v.l.filter(x => x !== c && x !== gp && alive(x) && nb.includes(x) && !atWar(me, x)) : [];
+  return EZ.foe[c] = [(armyPow(c) + (gp ? armyPow(gp) : 0) + vl.reduce((s, x) => s + VB_TROUW[G.diff]*armyPow(x), 0)) / ezPow(me) * (ezLandNb(c) ? 1 : 1.4), gp, vl];
 }
 const ezLight = r => r < 0.7 ? ['g', 'zwakker dan jij'] : r < 1.15 ? ['y', 'even sterk als jij'] : ['r', 'sterker dan jij'];
 // mag je land c aanvallen? '' = ja, anders de reden in gewone taal
@@ -291,7 +292,13 @@ function ezAdvice(){
     return wait('Je divisies vechten tegen ' + ezNm(byPow[0]) + '.');
   }
   if(z.atk && CN[z.atk]) return wait('De aanval wordt voorbereid. Over ' + ezDays(ezAtkLeft(z.atk)) + ' begint de aanval op ' + ezNm(z.atk) + '.');
-  let thr = null; for(const x in G.aiJust || {}) if(CN[x] && alive(x) && !atWar(x, me) && (!thr || armyPow(x) > armyPow(thr))) thr = x;
+  const D = dreiging();
+  if(D.l.length){   // een coalitie: haal er een land uit, en bouw door zolang ze een aanval voorbereiden
+    const zw = vbZwak(D.l), wie = esc(bondKort(D.l));
+    if(zw && (zw[1].k !== 'imp' || D.go != null)) return {t:(D.go != null ? 'Een coalitie valt over ' + ezDays(D.go) + ' aan: ' + wie + '.' : wie + ' vormen een coalitie tegen jou.') + (zw[1].k === 'imp' ? ' Verbeter de relatie met ' + ezNm(zw[0]) + ', dan stapt dat land er eerder uit.' : ' Met een verdrag haal je ' + ezNm(zw[0]) + ' eruit.'), b:zw[1].k === 'imp' ? 'Verbeter relatie' : zw[1].k === 'ally' ? 'Sluit bondgenootschap' : 'Sluit verdrag', a:'fr:' + zw[0]};
+    if(D.go != null) return soldiers('Een coalitie valt over ' + ezDays(D.go) + ' aan: ' + wie + '.');
+  }
+  let thr = null; for(const [x] of D.los) if(!thr || armyPow(x) > armyPow(thr)) thr = x;
   if(thr) return busy || ezCanBuild('inf') ? wait(ezNm(thr) + ' bereidt een aanval op je voor. Je divisies staan aan de grens.') : {t:ezNm(thr) + ' bereidt een aanval op je voor. Versterk je leger.', b:'Bouw infanterie', a:'build:inf'};
   if(n.ws < 30) return wait('De oorlogssteun is laag. Wacht met een nieuwe aanval.');
   if(hotCount(COAL_THR() * 0.7) >= 2 || maxAE().m >= COAL_THR() * 0.9) return wait('De spanning met andere landen is hoog. Een nieuwe aanval kan een coalitie tegen je uitlokken.');
@@ -426,8 +433,10 @@ function ezTopR(){
   if(!ens.length && z.atk && CN[z.atk]) w.push('<button type="button" class="ez-pill gold" data-eza="land:' + z.atk + '">' + ezIc('zwaard') + ezFlag(z.atk) + '<span>' + ezAtkLeft(z.atk) + ' d</span></button>');
   if(ens.length && meterOf(me) >= 0.5) w.push('<span class="ez-pill war">' + ezIc('agr') + '<span>Verliezend</span></span>');
   if(n.ws < 25) w.push('<span class="ez-pill war">' + ezIc('agr') + '<span>Steun ' + Math.round(n.ws) + '%</span></span>');
-  for(const x of Object.keys(G.aiJust || {}).slice(0, 2)) if(CN[x] && alive(x) && !atWar(x, me)) w.push('<button type="button" class="ez-pill war" data-eza="land:' + x + '">' + ezIc('agr') + ezFlag(x) + '<span>dreigt</span></button>');
-  if(hotCount(COAL_THR() * 0.7) >= 2) w.push('<span class="ez-pill war">' + ezIc('agr') + '<span>Coalitie dreigt</span></span>');
+  const D = dreiging();   // de coalitie tegen jou (met aftelling zodra ze een dag gekozen hebben) en landen die alleen een aanval voorbereiden
+  if(D.l.length) w.push('<button type="button" class="ez-pill war" data-eza="land:' + (vbZwak(D.l) || D.l)[0] + '" title="' + esc(vbTip(D)) + '" aria-label="' + esc(vbTip(D)) + '">' + ezIc('verbond') + D.l.slice(0, 5).map(x => ezFlag(x)).join('') + (D.l.length > 5 ? '<span>+' + (D.l.length - 5) + '</span>' : '') + (D.go != null ? '<span>' + D.go + ' d</span>' : '') + '</button>');
+  for(const [x, d] of D.los.slice(0, 2)){ const t = cname(x) + ' bereidt een aanval op je voor' + (d ? ': nog ' + ezDays(d) : ''); w.push('<button type="button" class="ez-pill war" data-eza="land:' + x + '" title="' + esc(t) + '" aria-label="' + esc(t) + '">' + ezIc('agr') + ezFlag(x) + '<span>' + (d ? d + ' d' : 'dreigt') + '</span></button>'); }
+  if(!D.l.length && hotCount(COAL_THR() * 0.7) >= 2) w.push('<span class="ez-pill war">' + ezIc('verbond') + '<span>Coalitie dreigt</span></span>');
   ezPut(ch[6], 'warn', w.join('')); ch[6].hidden = !w.length;
   document.body.classList.toggle('ez-warned', w.length > 0);   // meldingen schuiven dan onder de rij met waarschuwingen
 }
@@ -448,8 +457,8 @@ function ezAdvR(){
 /* ---- de bladen: Aanvallen, Vrienden, Bouwen, Hulp en het kaartje van één land ---- */
 /* ---- iconen in plaats van zinnen: sterktemeter, statustekens en een rij iconknoppen per land (alles wat de volledige stand ook kan) ---- */
 function ezxStr(c){   // vijf streepjes: hoe sterk land c is tegenover jou
-  const [r, g] = ezFoe(c), L = ezLight(r), n = r < 0.4 ? 1 : r < 0.7 ? 2 : r < 1.15 ? 3 : r < 1.7 ? 4 : 5;
-  const t = 'Sterkte: ' + NF.format(r) + '× jouw leger (' + L[1] + ')' + (g ? ', met de garantie van ' + cname(g) + ' meegerekend' : '');
+  const [r, g, vl] = ezFoe(c), L = ezLight(r), n = r < 0.4 ? 1 : r < 0.7 ? 2 : r < 1.15 ? 3 : r < 1.7 ? 4 : 5;
+  const t = 'Sterkte: ' + NF.format(r) + '× jouw leger (' + L[1] + ')' + (g ? ', met de garantie van ' + cname(g) + ' meegerekend' : '') + (vl.length ? ', met de coalitie (' + bondNm(vl) + ') meegerekend' : '');
   return '<span class="ezx-str ' + L[0] + '" title="' + esc(t) + '" aria-label="' + esc(t) + '">' + [1, 2, 3, 4, 5].map(i => '<i' + (i <= n ? ' class="on"' : '') + '></i>').join('') + '</span>';
 }
 function ezxRel(c){   // vijf puntjes: de relatie
@@ -463,7 +472,8 @@ function ezxTags(c){   // kleine tekens: oorlog, bondgenoot, verdrag, doorgang, 
   else if(hasPact(c)) tag('vrede', 'ok', 'Niet-aanvalsverdrag, nog ' + (G.pact[c] - G.day) + ' d');
   if(hasAccess(c)) tag('prov', 'ok', 'Doorgangsrecht');
   const g = G.prot && G.prot[c]; if(g && CN[g] && alive(g) && g !== me) tag('schild', 'warn', 'Gegarandeerd door ' + cname(g) + ': een aanval betekent ook oorlog met ' + cname(g));
-  if(G.aiJust && G.aiJust[c] != null && !atWar(me, c)) tag('agr', 'war', cname(c) + ' bereidt een aanval op jou voor');
+  const vb = bondVan(c); if(vb && vb.t === me && !atWar(me, c)) tag('verbond', 'war', bondTeken(c)[2]);
+  else if(G.aiJust && G.aiJust[c] != null && !atWar(me, c)) tag('agr', 'war', cname(c) + ' bereidt een aanval op jou voor' + (G.aiJust[c] > G.day ? ' (nog ' + ezDays(Math.ceil(G.aiJust[c] - G.day)) + ')' : ''));
   if(ezG().atk === c) tag('tijd', 'warn', 'Aanval in voorbereiding: begint over ' + ezAtkLeft(c) + ' d');
   else if(genCfg().prep === c && !atWar(me, c)) tag('gen', 'warn', 'Je leger staat klaar aan deze grens');
   return T.join('');
@@ -513,9 +523,9 @@ function ezAtkRow(c){
   let sub, btn = '', cls = '';
   if(atWar(me, c)){ sub = '<span class="ez-light r"><i></i>Oorlog: ' + ezWarTxt(c) + '</span>'; btn = '<button type="button" class="kbtn ghost" data-eza="land:' + c + '" title="Vrede, steun en de stand van de oorlog">' + ezIc('vrede') + 'Vrede</button>'; }
   else {
-    const why = ezCanAtk(c), [r, g] = ezFoe(c), L = ezLight(r);
+    const why = ezCanAtk(c), [r, g, vl] = ezFoe(c), L = ezLight(r);
     cls = ' ' + L[0];
-    sub = '<span class="ez-light ' + L[0] + '"><i></i>' + L[1] + '</span>' + (g ? '<small>Let op: ' + ezNm(g) + ' garandeert dit land.</small>' : '');
+    sub = '<span class="ez-light ' + L[0] + '"><i></i>' + L[1] + '</span>' + (g ? '<small>Let op: ' + ezNm(g) + ' garandeert dit land.</small>' : '') + (vl.length ? '<small>Let op: ' + esc(bondNm(vl)) + (vl.length > 1 ? ' helpen' : ' helpt') + ' mee.</small>' : '');
     if(z.atk === c) btn = '<button type="button" class="kbtn ghost" data-eza="stop:' + c + '" title="Breek de voorbereide aanval af">' + ezIc('tijd') + ezAtkLeft(c) + ' d</button>';
     else if(why){ btn = '<button type="button" class="kbtn ghost" aria-disabled="true" data-eza="land:' + c + '" title="' + esc(why) + '">' + ezIc('stop') + '<span class="ezx-hide">' + esc(why) + '</span></button>'; cls = ''; }
     else btn = '<button type="button" class="kbtn war" data-eza="atk:' + c + '" title="Oorlogsdoel maken, leger naar de grens en daarna de oorlog verklaren">' + ezIc('zwaard') + 'Val aan</button>';
@@ -772,7 +782,9 @@ const EZ_SAY = [
   [/^Je bent in oorlog met (.+)$/, 'De oorlog met $1 is begonnen.', 'Oorlog'],
   [/^(.+) verklaart jou de oorlog$/, '$1 verklaart je de oorlog.', 'Oorlog'],
   [/^(.+) sluit zich aan tegen jou$/, '$1 sluit zich aan bij je vijanden.', 'Oorlog'],
-  [/^Coalitie tegen jou: (.+?) \(agressie.*$/, 'Coalitie tegen jou: $1.', 'Oorlog'],
+  [/^Coalitie tegen jou: (.+)$/, 'Coalitie: $1.', 'Coalitie'],
+  [/^De coalitie valt aan: (.+)$/, 'De coalitie valt aan: $1.', 'Oorlog'],
+  [/^(.+) vormen een coalitie tegen jou$/, '$1 vormen een coalitie tegen jou.', 'Coalitie'],
   [/^(\d+) provincies ingenomen$/, '$1 provincies veroverd.'],
   [/^(.+) ingenomen$/, '$1 veroverd.'],
   [/^(.+) verloren aan (.+)$/, '$1 verloren aan $2.'],

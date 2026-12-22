@@ -34,7 +34,7 @@ const LOG_CAT = {dip:['Oorlog en vrede', 'oorlog'], front:['Front', 'zwaard'], p
 // grote gebeurtenissen: een banier midden in beeld in plaats van een gewone melding
 const BIG = [
   [/verklaart jou de oorlog|sluit zich aan tegen jou|^Je bent in oorlog met/, 'Oorlog', 'war'],
-  [/^Coalitie tegen jou/, 'Coalitie', 'war'],
+  [/^(Coalitie tegen jou|De coalitie valt aan)|vormen een coalitie tegen jou$/, 'Coalitie', 'war'],
   [/capituleert: beslis/, 'Overgave', 'good'],
   [/^(Vrede getekend|Vrede met|Witte vrede|Wapenstilstand met)/, 'Vrede', 'good'],
   [/is volledig veroverd door jou/, 'Veroverd', 'good'],
@@ -118,7 +118,8 @@ function trendH(i, v, eps){ const s = TREND[0]; if(!s || !G || G.day - s[0] < 10
 /* ---- waarschuwingen (rechtsboven onder de wachtrij) en legergroepen ---- */
 function alertsOf(){
   const me = G.player, n = nat(me), out = olKnop();
-  for(const x of Object.keys(G.aiJust || {})) if(CN[x] && alive(x) && !atWar(x, me)) out.push({ic:'oorlog', cls:'war', dot:colorOf(x), c:x, t:cname(x) + ' bereidt een oorlog tegen je voor' + (G.aiJust[x] > G.day ? ' (nog ' + Math.ceil(G.aiJust[x] - G.day) + ' dagen)' : '') + '\nKlik: toon het land'});
+  const D = dreiging(); if(D.l.length) out.push({ic:'verbond', cls:'war', n:D.go != null ? D.go : null, dots:D.l.map(colorOf), c:D.l[0], t:vbTip(D) + '\nKlik: toon het eerste land'});
+  for(const [x, d] of D.los) out.push({ic:'oorlog', cls:'war', n:d || null, dot:colorOf(x), c:x, t:cname(x) + ' bereidt een oorlog tegen je voor' + (d ? ' (nog ' + d + ' dagen)' : '') + '\nKlik: toon het land'});
   for(const x in G.wg || {}) if(G.wg[x] >= G.day && CN[x] && alive(x) && !atWar(me, x)) out.push({ic:'vrede', cls:'ok', dot:colorOf(x), c:x, t:'Oorlogsdoel tegen ' + cname(x) + ' is klaar: nog ' + Math.ceil(G.wg[x] - G.day) + ' dagen geldig\nKlik: toon het land'});
   const mM = meterOf(me); if(mM >= 0.5) out.push({ic:'vlag', cls:'war', go:'info', t:'Je overgavemeter staat op ' + pct(mM) + '%: bij 100% moet je capituleren of doorvechten'});
   const oos = (UBY[me] || []).filter(u => SUP[u.loc] === 0);
@@ -135,7 +136,7 @@ function renderAlerts(){
   const host = $('alerts');
   if(!G || G.over){ if(alSig !== ''){ alSig = ''; host.innerHTML = ''; } return; }
   const al = alertsOf(), gr = G.groups || {};
-  let h = al.map((a, i) => '<button class="al ' + a.cls + '" data-al="' + i + '" data-tip="' + esc(a.t) + '" aria-label="' + esc(a.t.split('\n')[0]) + '">' + ic(a.ic) + (a.n ? '<b>' + a.n + '</b>' : '') + (a.dot ? '<span class="cdot" style="background:' + a.dot + '"></span>' : '') + '</button>').join('');
+  let h = al.map((a, i) => '<button class="al ' + a.cls + '" data-al="' + i + '" data-tip="' + esc(a.t) + '" aria-label="' + esc(a.t.split('\n')[0]) + '">' + ic(a.ic) + (a.n ? '<b>' + a.n + '</b>' : '') + (a.dots ? '<span class="aldots">' + a.dots.slice(0, 4).map(k => '<span class="cdot" style="background:' + k + '"></span>').join('') + '</span>' : a.dot ? '<span class="cdot" style="background:' + a.dot + '"></span>' : '') + '</button>').join('');
   for(let k = 1; k <= 9; k++){
     if(!gr[k]) continue;
     const ids = gr[k].filter(id => unitById(id));
@@ -292,7 +293,8 @@ function settingsH(){
     + chk('data-set2', 'fxmore', SET.fxmore === true, 'Extra effecten', 'Ook bij andere landen: golven, rook en sporen. Kost meer rekenkracht.')
     + chk('data-set2', 'banner', SET.banner === true, 'Grote meldingen', 'Midden in beeld bij oorlog en verovering')
     + chk('data-set2', 'tips', SET.tips !== false, 'Uitleg', 'Tekstballon bij aanwijzen of vasthouden')
-    + '</div><div class="gord"><span class="gl">Interface</span><span class="gsegs">' + [[0.9, 'Klein'], [1, 'Normaal'], [1.12, 'Groot']].map(([v, l]) => '<button class="gseg' + (sc === v ? ' on' : '') + '" data-ui="' + v + '">' + l + '</button>').join('') + '</span></div>' + ezSetH();   // + speelstijl Eenvoudig / Volledig
+    + '</div><div class="gord"><span class="gl">Interface</span><span class="gsegs">' + [[0.9, 'Klein'], [1, 'Normaal'], [1.12, 'Groot']].map(([v, l]) => '<button class="gseg' + (sc === v ? ' on' : '') + '" data-ui="' + v + '">' + l + '</button>').join('') + '</span></div>' + ezSetH()   // + speelstijl Eenvoudig / Volledig
+    + '<p class="help bron">Kaart: <a href="https://www.naturalearthdata.com" target="_blank" rel="noopener">Natural Earth</a> · steden: <a href="https://www.geonames.org" target="_blank" rel="noopener">GeoNames</a> (CC BY 4.0)</p>';   // de licentie van GeoNames vraagt om de naam
 }
 // wijzigingen in de instellingen; all = ook de bestaande sleutels (in het paneel doet de eigen luisteraar van het vel die al)
 function setChange(i, all){
@@ -412,13 +414,13 @@ const HOW = [
   ['leger', '<b>Leger</b>: klik een stapel en klik, rechtsklik of sleep naar een doel. Of zet de <b>auto-generaal</b> aan (Overzicht): hij regelt front en aanval, jouw bevelen gaan voor.'],
   ['vrede', '<b>Oorlog</b>: klik een buitenlandse provincie. Rechtvaardig eerst (30 dagen) voor halve agressie, of val bij verrassing aan.'],
   ['ster', '<b>Sterren</b>: neem steden in tot de overgavemeter van de vijand vol is. Dan kies je: vredesconferentie of doorvechten.'],
-  ['agr', '<b>Agressie</b>: veroveren maakt de buren bang. Drie bange landen tegelijk vormen een coalitie tegen jou.'],
+  ['verbond', '<b>Coalitie</b>: groei je hard of val je vaak aan, dan sluiten bange buren zich tegen jou aaneen. Val je er één aan, dan helpen de anderen. Een verdrag met een lid haalt dat land eruit.'],
   ['bevel', '<b>Acties</b> (A): bevelpunten voor raketten, sabotage, blitz, mobilisatie en bunkers.'],
   ['boek', '<b>Logboek</b> (L): alles wat er gebeurt, per dag. Klik een regel om er op de kaart heen te gaan.']
 ];
 const EZ_HOW = [['prov', '<b>Tik op een land</b> op de kaart: aanvallen, een verdrag of een bondgenoot.'], ['gen', '<b>Je generaal</b> stuurt het leger en laat steeds de beste zet zien. Eén tik en hij voert hem uit.'],
   ['speel', '<b>Start</b> laat de tijd lopen, Pauze zet hem stil.'], ['fab', '<b>Productie</b> loopt vanzelf. Je kunt altijd iets extra bestellen.'], ['ster', '<b>Win</b>: breid uit tot de balk bovenaan vol is.']];
-const HOW_ALL = [['vrede', '<b>Oorlog</b>: rechtvaardig hem eerst (30 dagen), dan zijn je buren half zo boos.'], ['agr', '<b>Agressie</b>: wie veel verovert maakt buren bang. Drie bange buren vormen samen een coalitie.']];
+const HOW_ALL = [['vrede', '<b>Oorlog</b>: rechtvaardig hem eerst (30 dagen), dan zijn je buren half zo boos.'], ['verbond', '<b>Coalitie</b>: wie hard groeit maakt buren bang. Samen vormen ze een coalitie: val je er één aan, dan helpen de anderen. Een verdrag met een lid haalt dat land eruit.']];
 const howH = () => '<div class="rules">' + (SET.easy ? EZ_HOW.concat(HOW_ALL) : SET.strat ? CMD_HOW.concat(HOW_ALL) : HOW).map(([i, t]) => '<p>' + ic(i) + '<span>' + t + '</span></p>').join('') + '</div>';
 function renderMenu(mode){
   const el = $('menu');

@@ -90,7 +90,7 @@ function dailyTick(){
   economy(false);
   wsTick();
   if(G.just && G.day >= G.just.until){ G.wg[G.just.c] = G.day + 180; toast('Oorlogsdoel tegen ' + cname(G.just.c) + ' klaar: 180 dagen geldig', 'good'); G.just = null; }
-  if(G.day % 5 === 0){ coalitionCheck(); objCheck(); fsTick(); achCheck(); }
+  if(G.day % 5 === 0){ coalitionCheck(); bondTick(); objCheck(); fsTick(); achCheck(); }
   if(G.day % 10 === 0){ const me = G.player, war = enemiesOf(me).length > 0; for(const x in G.ae) G.ae[x] = Math.max(0, G.ae[x] - (war ? 1.5 : 3)); }
   buildIdx();
   airTick();
@@ -119,7 +119,7 @@ function dailyTick(){
     if((G.day + i) % 2 === 0){ if(!n.total && ((G.day + i) % 4 === 0 || enemiesOf(c).length)) aiProduce(c); if(MAPNAME !== 'world' || (G.day + i) % 8 === 0 || enemiesOf(c).length) offRest(c); if((G.day + i) % 6 === 0) decongest(c); }
     if((G.day + i) % 2 === 0) aiAir(c);
     if((G.day + i) % 3 === 0) aiSpecials(c);
-    if((G.day + i*5) % 20 === 0) aiDeclare(c);
+    if((G.day + i*5) % 20 === 0 || n.plan && G.day >= n.plan.go) aiDeclare(c);
   });
   if(G.day % 10 === 0) aiEnds();
   dipTick();
@@ -374,7 +374,7 @@ function battles(){
         const opts = ADJ[t].filter(n => G.ctrl[n] === d.c && !by[n]);
         const fall = opts.length ? opts : ADJ[t].filter(n => G.ctrl[n] === d.c);
         if(!fall.length) for(const n of ADJ[t]) if(G.ctrl[n] !== d.c && friendly(d.c, G.ctrl[n]) && !LONG.has(ek(t, n))) fall.push(n);   // geen eigen land meer: uitwijken naar bevriend gebied
-        if(fall.length){ d.loc = fall[0]; d.path = []; d.prog = 0; d.att = null; }
+        if(fall.length){ const w = wijk(d, fall); d.loc = w[0]; d.path = w.slice(1); d.prog = 0; d.att = null; }
         else { d.dead = true; kill(main, d.c); if(d.c === G.player){ G.stats.lost++; toast('Divisie omsingeld in ' + plek(t), 'war', 'kia'); } }
         continue;
       }
@@ -405,6 +405,13 @@ function battles(){
     G.units = G.units.filter(u => !u.dead);
     for(const id of [...UI.sel]) if(!unitById(id)) UI.sel.delete(id);
   }
+}
+// waarheen trekt een geslagen divisie zich terug? Liefst naar een plek zonder vijand ernaast, en op een fijne kaart loopt ze daarna nog een provincie door: de
+// provincies zijn er kleiner, en anders staat de achtervolger er de volgende dag alweer
+function wijk(d, fall){
+  const eng = p => ADJ[p].reduce((s, n) => s + (atWar(d.c, G.ctrl[n]) ? 1 + (IDX[n] || []).length : 0), 0), a = fall.slice().sort((x, y) => eng(x) - eng(y) || (IDX[x] || []).length - (IDX[y] || []).length)[0], r = [a];
+  for(let i = 1, p = a; i < stap(1); i++){ const v = ADJ[p].filter(n => G.ctrl[n] === d.c && n !== d.loc && !r.includes(n) && !SEA.has(ek(p, n)) && !eng(n)).sort((x, y) => (IDX[x] || []).length - (IDX[y] || []).length)[0]; if(!v) break; r.push(p = v); }
+  return r;
 }
 // verloren divisies tellen voor de oorlogspunten van de winnaar en drukken de steun van de verliezer
 function kill(k, v){ const key = k + '>' + v; (G.kill ||= {})[key] = (G.kill[key] || 0) + 1; const n = G.nations[v]; if(n) n.ws = clamp(n.ws - 10 / Math.max(10*DIVF, armyCap(v)), 0, 100); }
@@ -798,7 +805,8 @@ function aiEnds(){
       const deal = pickDeal(occBy(w, l), ml, w);
       if(deal.length){ endLog('onderhandeld', w, l); settle(w, l, deal, []); if(loud) toast('Vrede: ' + cname(l) + ' staat ' + deal.length + (deal.length === 1 ? ' provincie' : ' provincies') + ' af aan ' + cname(w), ''); continue; }
     }
-    const quiet = G.day - Math.max(G.wars[k], (G.wlast || {})[k] || 0);
+    const quiet = G.day - Math.max(G.wars[k], (G.wlast || {})[k] || 0), dr = G.day - G.wars[k] >= 60 && Math.random() < .3 ? aiSamen(a, b) : null;
+    if(dr){ endLog('samen', a, b); settle(a, b, occBy(a, b), occBy(b, a)); if(loud || dr === me) toast(cname(a) + ' en ' + cname(b) + ' sluiten vrede: ze vrezen ' + (dr === me ? 'jou' : cname(dr)) + ' meer dan elkaar', dr === me ? 'war' : ''); continue; }
     const noFront = quiet >= 60 && !owned(a).some(p => ADJ[p].some(n => G.ctrl[n] === b));
     if(noFront || (quiet >= 150 && ((nat(a).ws < 40 && nat(b).ws < 40) || G.day - G.wars[k] > 540))){
       endLog('wapenstilstand', a, b); settle(a, b, occBy(a, b), occBy(b, a));
@@ -854,6 +862,7 @@ function declare(a, b, joining){
     if(!joining) nat(b).ws = clamp(nat(b).ws + 8, 0, 100);
     delete G.aiJust[a];
   }
+  if(nat(a).plan && nat(a).plan.x === b) delete nat(a).plan;
   warsChanged();
   fxjWar(a, b);
   if(a === G.player || b === G.player) baseDirty = true;
@@ -864,14 +873,14 @@ function declare(a, b, joining){
   dipWar(a, b, joining);   // diplomatie: verdragen vervallen, bondgenoten en beschermers doen mee
   if(joining || a === G.player) return;   // tegen de speler werkt de zichtbare agressiemeter, geen dobbelsteen
   // coalitie tussen AI-landen: buren die de agressor vrezen springen bij
-  const pa = armyPow(a), pb = armyPow(b);
+  const pa = armyPow(a), pb = armyPow(b), vb = bondVan(a);
   if(pa < 0.7*pb) return;
   let chance = D().coal * (a === G.player ? 1.25 : 0.6);
   const pool = new Set([...neighbors(a), ...neighbors(b)]);
   let joined = 0;
   for(const x of pool){
     if(joined >= G.diff + 1) break;
-    if(x === a || x === b || x === G.player || atWar(x, a) || enemiesOf(x).length >= 2 || (G.truce && truceLeft(x, a) > 0)) continue;
+    if(x === a || x === b || x === G.player || atWar(x, a) || enemiesOf(x).length >= 2 || (G.truce && truceLeft(x, a) > 0) || vb && vb.l.includes(x)) continue;
     if(MAPNAME === 'world' && distKm(CN[x].cap, CN[b].cap) > 2500 && distKm(CN[x].cap, CN[a].cap) > 2500) continue;
     if(Math.random() < chance){ declare(x, a, b); joined++; }
   }

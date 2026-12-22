@@ -639,8 +639,7 @@ function renderSheet(){
       + '<div class="kt" title="Eskaders: jagers / grondaanval / bommenwerpers"><span class="kti">' + ic('fi') + '</span><b>' + (wings.fi + wings.cas + wings.bo) + '</b><small>' + wings.fi + ' · ' + wings.cas + ' · ' + wings.bo + '</small></div>'
       + '<div class="kt" title="Bevelpunten"><span class="kti">' + ic('bevel') + '</span><b>' + Math.floor(n.cp) + '</b>' + meter(n.cp, 100) + '</div>'
       + '</div>';
-    const threats = Object.keys(G.aiJust || {}).filter(x => alive(x) && !atWar(x, me));
-    for(const x of threats) h += '<div class="alert">' + ic('oorlog') + '<span><b>' + esc(cname(x)) + '</b> bereidt oorlog voor</span><span class="num">' + (G.aiJust[x] > G.day ? (G.aiJust[x] - G.day) + ' d' : 'nu') + '</span></div>';
+    h += dreigH();
     if(G.just) h += '<div class="alert own">' + ic('vrede') + '<span>Oorlogsdoel tegen <b>' + esc(cname(G.just.c)) + '</b></span><span class="num">' + (G.just.until - G.day) + ' d</span></div>';
     for(const x in G.wg) if(G.wg[x] >= G.day && alive(x) && !atWar(me, x)) h += '<div class="alert own">' + ic('check') + '<span>Oorlogsdoel klaar: <b>' + esc(cname(x)) + '</b></span><span class="num">' + (G.wg[x] - G.day) + ' d</span></div>';
     h += peaceAlertsH();   // kerndreiging, atoomproject, bonus voor kleine landen
@@ -676,7 +675,7 @@ function renderSheet(){
     b = '<div class="blk">';
     if(!fear.length) b += '<div class="empty">' + ic('check') + '<span>Niemand is bang voor je.</span></div>';
     for(const x of fear){ const v = G.ae[x]; b += '<div class="aerow" title="Agressie: hoe bang ' + esc(cname(x)) + ' voor je is"><span class="cdot" style="background:' + colorOf(x) + '"></span><span class="wn">' + esc(cname(x)) + '</span>' + meter(v, thr, v >= thr ? 'hot' : v >= thr*0.7 ? 'warn' : 'ok') + '<span class="num">' + Math.round(v) + '</span></div>'; }
-    b += '<p class="help" style="margin:.4rem 0 0">Coalitie zodra 3 landen boven ' + thr + ' komen. Rechtvaardigen halveert agressie; in vrede zakt ze sneller.</p></div>';
+    b += '<p class="help" style="margin:.4rem 0 0">Coalitie zodra 3 landen boven ' + thr + ' komen, of eerder als je hard groeit. Rechtvaardigen halveert agressie; in vrede zakt ze sneller.</p></div>';
     h += det('dreiging', ic('agr') + 'Dreiging<span class="sumv' + (am.m >= thr*0.8 ? ' hotv' : '') + '">' + Math.round(am.m) + '/' + thr + '</span>', b, am.m >= thr*0.8);
     const rank = CIDS.filter(alive).map(c => ({c, n: owned(c).length})).sort((a2, b2) => b2.n - a2.n).slice(0, 5);
     b = '<div class="blk">';
@@ -689,7 +688,8 @@ function renderSheet(){
       + '<p>' + ic('schild') + '<span><b>Frontbreedte</b>: per gevecht vechten er maximaal 12 divisies per kant (heuvels en steden 10, bergen en moeras 8). De rest staat in reserve en valt in als de voorste linie breekt.</span></p>'
       + '<p>' + ic('prov') + '<span><b>Aanvoer</b>: elke provincie voedt een beperkt aantal divisies (eigen dorp 9, stad 12, hoofdstad 19; bezet minder; aan het front mag het 60% voller). Te veel = slijtage. Ben je minstens anderhalf keer zo sterk als een vijand overzee, dan mag je in je havens dubbel zoveel verzamelen voor de landing.</span></p>'
       + '<p>' + ic('steun') + '<span><b>Oorlogssteun</b> vermenigvuldigt je limiet. Aangevallen worden geeft steun; zelf aanvallen, steden en divisies verliezen kost steun. Lage steun = sneller opgeven.</span></p>'
-      + '<p>' + ic('agr') + '<span><b>Agressie</b>: veroveren maakt buren bang. 3 landen boven de grens = coalitie. Een gerechtvaardigde oorlog geeft de helft.</span></p>'
+      + '<p>' + ic('agr') + '<span><b>Agressie</b>: veroveren maakt buren bang. 3 landen boven de grens = binnen 20 dagen een aanval van hen samen. Een gerechtvaardigde oorlog geeft de helft.</span></p>'
+      + '<p>' + ic('verbond') + '<span><b>Coalitie</b>: groei je hard, dan sluiten bange buren zich tegen jou aaneen. Val je er één aan, dan helpen de anderen; zijn ze samen sterk genoeg, dan vallen ze samen aan. Een verdrag met een lid haalt dat land eruit.</span></p>'
       + '<p>' + ic('berg') + '<span><b>Terrein</b>: aanvallen in bergen −40%, heuvels −15%, moeras −20%, steden −15%, over een rivier −20 tot −35%. Pantser lijdt extra, maar is in open terrein tot 60% sterker. Artillerie breekt bunkers, steden en heuvels; onder vuur brokkelen ingraven en bunkers af.</span></p>'
       + '<p>' + ic('ster') + '<span><b>Sterren</b>: hoofdstad en wereldsteden 3, grote steden 2, de rest 1. Hoe meer sterren een land kwijt is, hoe voller zijn <b>overgavemeter</b>. Overzees gebied telt voor een vijfde.</span></p>'
       + '<p>' + ic('schild') + '<span><b>Laatste verzet</b>: bij 75% roept een land de noodtoestand uit: milities en steden +25% verdediging. Het einde is het zwaarst.</span></p>'

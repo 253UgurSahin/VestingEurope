@@ -49,7 +49,8 @@ hoeveel er mag blijven liggen) staan bovenin `online/relay.php`.
 | `js/02-regels.js` | spelregels, spelstand, gevechtswaarden |
 | `js/03-tijd.js` | dagelijkse tik, economie, luchtmacht, gevechten, oorlogsverloop |
 | `js/04-diplomatie.js` | politiek, diplomatie, onderscheidingen |
-| `js/05-ai.js` | de computerlanden en de generaal, routes |
+| `js/05-ai.js` | de computerlanden en de generaal: legers sturen, produceren, routes |
+| `js/05b-strategie.js` | waarvoor de computerlanden vechten: hun karakter, oorlogsplannen met een maand aanloop, coalities tegen wie te groot wordt, wanneer fabrieken en wanneer soldaten |
 | `js/06-vrede.js` | vrede, verdragen, kernwapen, kleine landen, speciale acties |
 | `js/07-kaart.js` · `js/08-invoer.js` · `js/09-tekenen.js` | kaart opbouwen, camera · muis/aanraken/toetsen · bovenlaag tekenen, kaartmodi |
 | `js/09b-objecten.js` · `img/objecten.webp` | 3D-figuren: steden, bunkers en havens op de kaart, troepen op de knoppen, en de plaatjes met aantallen. De modellen staan in `tools/objecten` (`node tools/objecten/maak.js` maakt het plaatje opnieuw) |
@@ -87,7 +88,8 @@ De tests (`tests/`) openen de echte pagina met CSP in Chromium: laden zonder fou
 200 dagen spelen in alle speelstijlen, start in 1939, eigen spel, opslaan en laden als bestand, opschonen van geladen tekst en
 beschadigde spellen, foutmelding bij een ontbrekende kaart, telefoonformaat, de opdrachten en de aanvalskans in Commandant,
 legers die op de kaart rijden en vechten (en rustig blijven als dat hoort), de kaartbestanden zelf (sluit alles aan, klopt elke
-naam en buur), oude spellen die naar de fijnere kaart verhuizen, en samen spelen met meerdere browsers via beide
+naam en buur), oude spellen die naar de fijnere kaart verhuizen, de coalities en oorlogsplannen van de computerlanden, en
+samen spelen met meerdere browsers via beide
 doorgeefluiken, ook als de verbinding wegvalt (het PHP-deel wordt overgeslagen als PHP ontbreekt). Op GitHub draaien ze bij
 elke push (`.github/workflows/tests.yml`).
 
@@ -111,6 +113,7 @@ elke push (`.github/workflows/tests.yml`).
 - **Kaartmodi** (toetsen 5–9): politiek, terrein, aanvoer, diplomatie, industrie. Minimap rechtsonder.
 - **Leger**: divisies uit bataljons (eigen ontwerpen), frontbreedte, aanvoer, ingraven, bunkers, luchtmacht met missiezones, parachutisten en mariniers.
 - **Generaal** (auto-generaal): voert het leger voor je. Hij trekt troepen samen voor een aanval, bewaakt de hoofdstad, breekt uit een omsingeling, belegert vestingen, stuurt niet meer troepen dan de vijand waard is en vecht ook vanuit het land van bondgenoten. Met *Positie* houd je divisies buiten zijn bereik.
+- **Tegenstanders met een plan**: elk land heeft per spel een karakter (aanvaller, verdediger of sluw). Het kiest een buur, trekt een maand lang zijn leger samen en valt aan als de kansen dan goed zijn. Wie te hard groeit, jij of een ander, krijgt een **coalitie** tegen zich: val je één lid aan, dan helpen de anderen, en worden ze sterk genoeg, dan slaan ze op dezelfde dag toe. Dat staat dertig dagen van tevoren in beeld. Een verdrag met een lid haalt het eruit.
 - **Diplomatie**: relaties, niet-aanvalsverdrag, doorgangsrecht, bondgenootschap (meevechten, te wapen roepen), lend-lease, fabrieken schenken, divisies uitlenen of schenken.
 - **Oorlog en vrede**: oorlogsdoelen, agressie en coalities, oorlogssteun, overgave, vredesconferentie en onderhandelde vrede. Elke vrede toont vooraf wat jij krijgt en wat de ander houdt, ook op de kaart. Sancties: industrie ontmantelen, herstelbetalingen, ontwapening, gedemilitariseerde grens, niet-aanvalsgarantie, bevriend bewind, vazalstaat.
 - **Kernwapen**: atoomproject (vanaf 12 fabrieken), kernbom en kernaanval per bommenwerper, met besmetting en een wereldwijde schrikreactie. Grote AI-landen kunnen het laat in het spel ook, met waarschuwing vooraf.

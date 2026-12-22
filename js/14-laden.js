@@ -29,7 +29,7 @@ function autosave(manual){   // geeft terug of het gelukt is
 }
 // welk soort waarde hoort in welk veld? Iets anders in een bestand (beschadigd of aangepast) valt weg: het spel begint dat onderdeel dan opnieuw
 const G_OBJ = 'fac dmg forts hold wars peaceCd ae wg aiJust aggr stats kill wlast cardCd start rel relB relM pact access ally prot protD dipCd navy raid res infra bld gen fs ez over2 airEng navT ovT warnT intD shock truce tr ends fdm'.split(' ');
-const G_LST = 'air battles tmpl cards obj lend armies off weak fleets rq bq log newAch'.split(' ');
+const G_LST = 'air battles tmpl cards obj lend armies off weak fleets rq bq log newAch bond'.split(' ');
 function soortSchoon(g){
   const isO = v => !!v && typeof v === 'object' && !Array.isArray(v);
   for(const k of G_OBJ) if(g[k] !== undefined && !isO(g[k])) delete g[k]; for(const k of G_LST) if(g[k] !== undefined) Array.isArray(g[k]) ? g[k] = g[k].filter(x => k === 'tmpl' || k === 'newAch' ? x != null : isO(x)) : delete g[k];
@@ -38,8 +38,10 @@ function soortSchoon(g){
   for(const k of ['ae', 'wg', 'aiJust', 'rel', 'relB', 'relM', 'pact', 'access', 'ally', 'prot', 'protD']) if(g[k]) for(const c in g[k]){ const v = g[k][c]; if(!hasK(CN, c) || !(k === 'relM' ? isO(v) : k === 'prot' ? hasK(CN, v) : Number.isFinite(v))) delete g[k][c]; }   // per land: een getal (dag of houding), behalve de redenen (relM) en de beschermheer (prot)
   const okT = t => isO(t) && hasK(CN, t.by) && Number.isFinite(t.day);   // vredesverdragen: per verliezer de laatste, met de vorige erachter
   if(g.tr) for(const c in g.tr){ if(!hasK(CN, c) || !okT(g.tr[c])){ delete g.tr[c]; continue; } for(let t = g.tr[c]; t; t = t.prev) if(t.prev !== undefined && !okT(t.prev)) delete t.prev; }
+  const lid = new Set(); if(g.bond) g.bond = g.bond.filter(b => { if(!hasK(CN, b.t) || !Array.isArray(b.l)) return false; b.l = b.l.filter(x => hasK(CN, x) && x !== b.t && x !== g.player && !lid.has(x) && lid.add(x)); if(!Number.isFinite(b.go)) b.go = null; if(!Number.isFinite(b.rust)) b.rust = 0; return b.l.length > 1; });   // coalities: elk land in hooguit één
   if(!Number.isInteger(g.diff) || !DIFF[g.diff]) g.diff = 1; if(g.just && (!isO(g.just) || !hasK(CN, g.just.c))) g.just = null; if(g.over != null && typeof g.over !== 'string') g.over = null;
-  for(const c of CIDS){ const n = g.nations[c]; for(const [k, d] of [['capB', 8], ['mobil', 0], ['cp', 25], ['ro', 0], ['blitz', -1], ['ppd', 0]]) if(!Number.isFinite(n[k])) n[k] = d; if(!Array.isArray(n.q)) n.q = []; n.q = n.q.filter(isO); if(!isO(n.cd)) n.cd = {}; if(!isO(n.tech)) n.tech = {}; for(const k of ['inf', 'arm', 'air']) if(!Number.isFinite(n.tech[k])) n.tech[k] = 0; }
+  for(const c of CIDS){ const n = g.nations[c]; for(const [k, d] of [['capB', 8], ['mobil', 0], ['cp', 25], ['ro', 0], ['blitz', -1], ['ppd', 0]]) if(!Number.isFinite(n[k])) n[k] = d; if(!Array.isArray(n.q)) n.q = []; n.q = n.q.filter(isO); if(!isO(n.cd)) n.cd = {}; if(!isO(n.tech)) n.tech = {}; for(const k of ['inf', 'arm', 'air']) if(!Number.isFinite(n.tech[k])) n.tech[k] = 0;
+    if(n.plan !== undefined && !(isO(n.plan) && hasK(CN, n.plan.x) && n.plan.x !== c && Number.isFinite(n.plan.go))) delete n.plan; if(n.foc !== undefined && !(isO(n.foc) && (n.foc.x == null || hasK(CN, n.foc.x)) && Number.isFinite(n.foc.d))) delete n.foc; if(n.kar !== undefined && !hasK(KAR, n.kar)) delete n.kar; }   // oorlogsplan, vijand van de maand en karakter (05b-strategie.js)
 }
 // is dit een bruikbaar opgeslagen spel voor de geladen kaart? Repareert kleine gebreken, weigert kapotte data
 function validSave(s){

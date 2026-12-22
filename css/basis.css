@@ -172,6 +172,7 @@ body{
 .help{font-size:.82rem;color:var(--dim);margin:.2rem 0 0}
 .help.capx{display:flex;gap:.4rem;align-items:flex-start;margin:.15rem 0 .5rem;font-size:.78rem}
 .help.capx .ic{flex:none;width:1rem;height:1rem;margin-top:.1rem}
+.help.bron{margin-top:.7rem;font-size:.74rem} .help.bron a{color:inherit}
 .chip2.good{color:#6DDB7B}
 .roles{display:flex;flex-wrap:wrap;gap:.25rem .35rem;margin-top:.45rem}
 .role{display:inline-flex;align-items:center;gap:.25rem;font-size:.76rem;padding:.12rem .4rem;border-radius:.4rem;background:rgba(255,255,255,.05);color:var(--dim)}
@@ -838,6 +839,7 @@ body:not([data-mode="game"]) #bar{display:none}
 .al .ic{width:1.05rem;height:1.05rem;color:var(--ac,var(--accent))}
 .al b{font:700 .78rem var(--f-ui);font-variant-numeric:tabular-nums}
 .al .cdot{position:absolute;right:-.15rem;bottom:-.15rem;width:.7rem;height:.7rem}
+.al .aldots{position:absolute;right:-.2rem;bottom:-.25rem;display:flex} .al .aldots .cdot{position:static;margin-left:-.2rem}
 .al.war{--ac:var(--war);animation:pulsew 1.8s ease-in-out infinite} .al.warn{--ac:#F0962E} .al.ok{--ac:var(--ok)}
 .al:hover{filter:brightness(1.25)}
 @keyframes pulsew{0%,100%{box-shadow:inset 0 0 0 1.5px var(--war), 0 0 0 0 rgba(255,94,87,.5)}50%{box-shadow:inset 0 0 0 1.5px var(--war), 0 0 0 .35rem rgba(255,94,87,0)}}

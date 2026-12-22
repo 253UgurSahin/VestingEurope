@@ -452,7 +452,7 @@ function dCalc(){
   o.occ = (b.occ || 0.3) + UD.occ * ud;
   o.ae = (b.ae || 1) * (1 - UD.ae * ud);
   o.grace = Math.round(b.grace * (1 + UD.grace * ud));
-  o.prey = (b.prey || 2) * (1 + UD.prey * ud);
+  o.prey = b.prey * (1 + UD.prey * ud);
   o.meSurr = (b.meSurr || 0) + UD.surr * ud;
   DC.o = o; DC.ud = ud;
   return o;

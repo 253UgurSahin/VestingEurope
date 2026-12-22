@@ -14,7 +14,7 @@ function polInit(){
   TPC = {};
   if(!G.obj) G.obj = makeObjectives();
   if(G.start == null) G.start = {pp: nat(G.player).ppd, share: owned(G.player).length / PIDS.length};
-  dipInit();
+  dipInit(); aiInit();
 }
 const maxAE = () => { let m = 0, who = null; for(const x in G.ae) if(alive(x) && x !== G.player && !atWar(x, G.player) && G.ae[x] > m){ m = G.ae[x]; who = x; } return {m, who}; };
 const hotCount = t => CIDS.filter(x => x !== G.player && alive(x) && !atWar(x, G.player) && (G.ae[x] || 0) >= t).length;
@@ -40,10 +40,7 @@ function coalitionCheck(){
   const hot = CIDS.filter(x => x !== me && alive(x) && !atWar(x, me) && (G.ae[x] || 0) >= thr && !(G.truce && truceLeft(x, me) > 0) && !dipBound(x) && near(x))
     .sort((a, b) => G.ae[b] - G.ae[a]).slice(0, 4);
   if(hot.length < 3) return;
-  G.stats.coal++;
-  toast('Coalitie tegen jou: ' + hot.slice(0, 4).map(cname).join(', ') + (hot.length > 4 ? ' e.a.' : '') + ' (agressie ≥ ' + thr + ')', 'war', 'coal');
-  for(const x of hot){ declare(x, me, 'coal'); G.aggr[wk(x, me)] = {a:x, just:true, coal:true}; }
-  G.paused = true;
+  bondBoos(hot);   // twintig dagen van tevoren zichtbaar (05b-strategie.js)
 }
 // oorlogssteun: verdedigen schept eenheid, aanvalsoorlogen en verliezen vreten eraan
 function wsTick(){
@@ -213,10 +210,10 @@ function dipThreat(c){
 function dipEval(kind, c, e){
   const me = G.player, r = relOf(c).v, pm = Math.max(1, armyPow(me)), pc = Math.max(1, armyPow(c)), parts = [['Relatie', r]];
   let hard = !alive(c) ? 'bestaat niet meer' : atWar(me, c) ? 'jullie zijn in oorlog' : null;
-  const th = dipThreat(c), mine = enemiesOf(me);
+  const th = dipThreat(c), mine = enemiesOf(me), v0 = bondVan(c), vb = v0 && v0.t === me;
   if(kind === 'pact'){
     parts.push(['Een verdrag kost weinig', 5]);
-    if(G.aiJust[c] != null) hard ||= 'bereidt een oorlog tegen je voor';
+    if(vb) parts.push(['Zit in een coalitie tegen jou', -10]); else if(G.aiJust[c] != null) hard ||= 'bereidt een oorlog tegen je voor';
     if((G.just && G.just.c === c) || G.wg[c] >= G.day) hard ||= 'je rechtvaardigt zelf een oorlog tegen hen';
     if(pc > 2 * pm) parts.push(['Voelt zich veel sterker dan jij', -25]);
     else if(pm > 1.5 * pc) parts.push(['Zoekt zekerheid tegenover jouw leger', 15]);
@@ -227,7 +224,7 @@ function dipEval(kind, c, e){
     if(pm > 3 * pc) parts.push(['Wantrouwt jouw overmacht', -10]);
   } else if(kind === 'ally'){
     parts.push(['Een bondgenootschap is een grote stap', -45]);
-    if(G.aiJust[c] != null) hard ||= 'bereidt een oorlog tegen je voor';
+    if(vb) hard ||= 'zit in een coalitie tegen jou'; if(G.aiJust[c] != null) hard ||= 'bereidt een oorlog tegen je voor';
     if(th) parts.push([(th[1] >= 30 ? 'In oorlog met ' : 'Vreest ') + cname(th[0]), th[1]]);
     const na = Object.keys(G.ally).length; if(na >= 2) parts.push(['Jij hebt al ' + na + ' bondgenoten', -15 * (na - 1)]);
     if(pm < 0.4 * pc) parts.push(['Jouw leger heeft weinig te bieden', -20]);
@@ -340,6 +337,7 @@ function dipWar(a, b, joining){
   // garantie: de beschermer van het slachtoffer springt bij (tegen jou altijd: je ziet het van tevoren staan)
   const g = G.prot[b];
   if(g && g !== a && alive(g) && !atWar(g, a) && !atWar(g, b) && (a === me || Math.random() < 0.7)) declare(g, a, b);
+  bondHulp(a, b);
 }
 // na een vrede van jou: wie voor jou meevocht, sluit ook vrede (ieder houdt wat hij bezet)
 function dipOnPeace(a, b){
@@ -654,7 +652,7 @@ function dipDo(k, c, arg){
     toast('Gezanten naar ' + nm + ': relatie +12 (nu ' + sgn(relOf(c).v) + ')', 'good', 'dip');
   } else if(k === 'pact'){
     const ev = dipEval('pact', c); if(!ev.ok || n.cp < DCP.pact) return;
-    pay(DCP.pact); G.pact[c] = d + PACT_DAYS; delete G.aiJust[c];
+    pay(DCP.pact); G.pact[c] = d + PACT_DAYS; aiVriend(c);
     toast('Niet-aanvalsverdrag met ' + nm + ' getekend: twee jaar geen oorlog', 'good', 'dip');
   } else if(k === 'pactx'){
     if(!hasPact(c) || G.pact[c] <= d + 60 || !two()) return;
@@ -722,7 +720,7 @@ function dipDo(k, c, arg){
   }
   dipChanged();
 }
-function dipAlly(c){ G.ally[c] = Math.max(1, G.day); delete G.aiJust[c]; delete G.access[c]; if(G.prot[c]){ delete G.prot[c]; delete G.protD[c]; } dipChanged(); }
+function dipAlly(c){ G.ally[c] = Math.max(1, G.day); aiVriend(c); delete G.access[c]; if(G.prot[c]){ delete G.prot[c]; delete G.protD[c]; } dipChanged(); }
 // jouw geselecteerde divisies die je kunt weggeven (niet in gevecht, niet zelf geleend)
 const dipSel = () => [...UI.sel].map(unitById).filter(u => u && u.c === G.player && !u.att && !u.air && !u.home);
 
@@ -787,7 +785,7 @@ function dipResolve(cd, choice){
   } else if(cd.k === 'dipally'){
     if(yes){ dipAlly(x); toast('Bondgenootschap met ' + cname(x) + ' gesloten', 'good'); } else relAdd(x, 'nee', -5);
   } else if(cd.k === 'dippact'){
-    if(yes){ G.pact[x] = d + PACT_DAYS; delete G.aiJust[x]; toast('Niet-aanvalsverdrag met ' + cname(x) + ' getekend: twee jaar geen oorlog', 'good'); }
+    if(yes){ G.pact[x] = d + PACT_DAYS; aiVriend(x); toast('Niet-aanvalsverdrag met ' + cname(x) + ' getekend: twee jaar geen oorlog', 'good'); }
   } else if(cd.k === 'diplend'){
     if(yes){
       let tot = 0.15; for(const l of G.lend) if(l.from === me) tot += l.f;
@@ -855,7 +853,7 @@ function dipSheetH(){
   for(const o of rows.slice(0, MAXR)){
     const c = o.c, open = UI.dipC === c, st = o.st;
     const tags = (st === 'war' ? '<i class="dpb w">oorlog</i>' : '') + (st === 'ally' ? '<i class="dpb a">bondgenoot</i>' : '') + (hasPact(c) ? '<i class="dpb">pact</i>' : '') + (st === 'access' ? '<i class="dpb a">doorgang</i>' : '')
-      + (aid.has(c) ? '<i class="dpb">steun</i>' : '') + (G.prot[c] ? '<i class="dpb" title="Beschermd door ' + esc(cname(G.prot[c])) + '">▲' + esc(cname(G.prot[c]).slice(0, 3)) + '</i>' : '') + (G.aiJust[c] != null ? '<i class="dpb w">dreigt</i>' : '');
+      + (aid.has(c) ? '<i class="dpb">steun</i>' : '') + (G.prot[c] ? '<i class="dpb" title="Beschermd door ' + esc(cname(G.prot[c])) + '">▲' + esc(cname(G.prot[c]).slice(0, 3)) + '</i>' : '') + (bondVan(c) ? '<i class="dpb' + (bondVan(c).t === me ? ' w' : '') + '" title="' + esc(bondTeken(c)[2]) + '">coalitie</i>' : G.aiJust[c] != null ? '<i class="dpb w">dreigt</i>' : '');
     h += '<button class="dprow' + (open ? ' on' : '') + (o.nb ? '' : ' far') + '" data-dip="open:' + c + '" aria-expanded="' + open + '"><span class="cdot" style="background:' + colorOf(c) + '"></span><span class="wn">' + esc(cname(c)) + '</span><span class="dpt">' + tags + '</span>'
       + (st === 'war' ? '<span class="dpm"></span><span class="num rh">—</span>' : relBar(o.r) + '<span class="num ' + relCls(o.r) + '">' + sgn(o.r) + '</span>') + '</button>';
     if(open) h += dipDetailH(c);
@@ -885,7 +883,9 @@ function dipDetailH(c){
     + (G.prot[c] ? '<span class="chip2' + (dipBound(G.prot[c]) ? '' : ' hot') + '" title="Val je ' + nm + ' aan, dan doet de beschermer mee' + (dipBound(G.prot[c]) ? ' (nu niet: jullie hebben een verdrag)' : '') + '">' + ic('schild') + 'beschermd door ' + esc(cname(G.prot[c])) + '</span>' : '')
     + (prs.length ? '<span class="chip2" title="Val je deze landen aan, dan doet ' + nm + ' mee">' + ic('schild') + 'beschermt ' + esc(prs.join(', ')) + '</span>' : '')
     + (th ? '<span class="chip2" title="Hun grootste zorg: maakt een bondgenootschap met jou aantrekkelijker">' + ic('agr') + (th[1] >= 30 ? 'in oorlog met ' : 'vreest ') + esc(cname(th[0])) + '</span>' : '')
-    + (G.aiJust[c] != null ? '<span class="chip2 hot">' + ic('oorlog') + 'bereidt oorlog voor</span>' : '')
+    + (bondVan(c) ? '<span class="chip2 ' + bondTeken(c)[3] + '" title="' + esc(bondTeken(c)[2]) + '">' + ic('verbond') + 'coalitie ' + esc(bondTeken(c)[1]) + '</span>' : '')
+    + (G.aiJust[c] != null && !(bondVan(c) && bondVan(c).t === me) ? '<span class="chip2 hot">' + ic('oorlog') + 'bereidt oorlog voor</span>' : '')
+    + '<span class="chip2" title="' + esc(karTeken(c)[2]) + '">' + ic(karTeken(c)[0]) + karTeken(c)[1].toLowerCase() + '</span>'
     + '<button class="btn sm" data-dip="go:' + c + '" title="Toon op de kaart">' + ic('prov') + 'Kaart</button></div>';
   h += '<div class="dpw">' + (rel.why.length ? rel.why.map(([t, v]) => '<span><i>' + esc(t) + '</i><b class="' + (v > 0 ? 'okc' : 'warc') + '">' + sgn(v) + '</b></span>').join('') : '<span><i>Nog geen geschiedenis met elkaar</i><b>0</b></span>') + '</div>';
   if(st === 'war') return h + '<p class="help">In oorlog: diplomatie kan pas weer na de vrede. Onderhandelen doe je in Overzicht, onder Oorlogen.</p></div>';
