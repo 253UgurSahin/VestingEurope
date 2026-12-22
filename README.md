@@ -18,7 +18,7 @@ webserver, bijvoorbeeld `python3 -m http.server 8000`.
 ## Op je eigen hosting zetten (shared hosting)
 
 Upload de inhoud van de repo naar een map op je website (de hoofdmap of een submap, beide werken). Nodig zijn:
-`index.html`, `.htaccess`, `manifest.webmanifest`, `sw.js`, `robots.txt`, de vier kaartbestanden (`*.json`) en de mappen
+`index.html`, `.htaccess`, `manifest.webmanifest`, `sw.js`, `robots.txt`, de kaartbestanden (`*.json`) en de mappen
 `css/`, `js/`, `fonts/`, `icons/`, `img/` en `online/`. Niet nodig: `.git`, `.github`, `tests/`, `tools/`, `README.md`, `package.json`.
 
 - Alleen spelen werkt op elke host die bestanden serveert. **Samen spelen** vraagt PHP 7.4 of nieuwer (dat heeft bijna elke
@@ -105,7 +105,7 @@ elke push (`.github/workflows/tests.yml`).
 - **Samen spelen** (alleen in Commandant): met maximaal vier spelers hetzelfde land leiden. Verdeel de legers, stuur korte seinen, en ga verder waar je was als de verbinding wegvalt.
 - **Vormgeving**: militair (veldgrijs en messing, stafkaart met raster, NAVO-tekens op de fiches; plaatjes kan ook in de instellingen) en compact, met een schaal die de schermhoogte volgt (telefoon tot 5K2K). Meldingen staan bovenaan, één tegelijk, en alleen wat jou direct raakt; de rest staat in het logboek. Beslissingen verschijnen ook bovenaan: dringende (overgave, eigen capitulatie, kernaanval) open en met pauze, voorstellen als één regel die je openklapt en die na 14 dagen vervalt.
 - **Kaart die leeft**: elk leger is één figuur in de kleur van zijn land, met een plaatje dat zegt hoeveel divisies erin zitten. Legers rijden, varen en vliegen echt, en wie vecht staat in linie te schieten: met inslagen, explosies, rook en wrakken. Hoe verder uitgezoomd, hoe meer legers samen één plaatje worden. Uit te zetten met *Effecten* (de figuren staan dan stil) of *3D-figuren* (gewone fiches).
-- **Twee kaarten**: Europa (324 provincies, 41 landen, met West-Rusland tot de Wolga, Turkije en Cyprus; de Krim hoort bij Oekraïne) en de wereld (1576 provincies, 175 landen). Elk land heeft een kleur die duidelijk verschilt van zijn buren; rivieren, steden, terrein en **oversteekplaatsen** (een stippellijn over zee, een streepje bij een smalle zeestraat) staan op de kaart.
+- **Twee kaarten**: Europa (1010 provincies, 41 landen, met West-Rusland tot de Wolga, Turkije en Cyprus; de Krim hoort bij Oekraïne) en de wereld (1576 provincies, 175 landen). Elk land heeft een kleur die duidelijk verschilt van zijn buren; rivieren, steden, terrein en **oversteekplaatsen** (een stippellijn over zee, een streepje bij een smalle zeestraat) staan op de kaart.
 - **Kaartmodi** (toetsen 5–9): politiek, terrein, aanvoer, diplomatie, industrie. Minimap rechtsonder.
 - **Leger**: divisies uit bataljons (eigen ontwerpen), frontbreedte, aanvoer, ingraven, bunkers, luchtmacht met missiezones, parachutisten en mariniers.
 - **Generaal** (auto-generaal): voert het leger voor je. Hij trekt troepen samen voor een aanval, bewaakt de hoofdstad, breekt uit een omsingeling, belegert vestingen, stuurt niet meer troepen dan de vijand waard is en vecht ook vanuit het land van bondgenoten. Met *Positie* houd je divisies buiten zijn bereik.
@@ -137,5 +137,9 @@ H (stop) en C (toon op de kaart). In Klassiek: Shift+1…9 / Alt+1…9 voor lege
 |---|---|
 | `europe.json` / `europe-hd.json` | Kaartdata Europa (standaard / hoge resolutie) |
 | `world.json` / `world-hd.json` | Kaartdata wereld (standaard / hoge resolutie) |
+| `europe-oud.json` | Tabel van de oude provincies (324) naar de nieuwe, om oude opgeslagen spellen om te zetten |
+
+De indeling in provincies staat als leesbare tabel in `tools/kaart/streken-europa.txt`; de programma's daar maken er de kaart van (zie `tools/kaart/LEESMIJ.md`).
+Streekgrenzen, rivieren en reliëf: [Natural Earth](https://www.naturalearthdata.com) en NOAA ETOPO1 (publiek domein). Plaats van steden: [GeoNames](https://www.geonames.org) (CC BY 4.0).
 
 Voortgang en instellingen worden lokaal in de browser opgeslagen (`localStorage`).

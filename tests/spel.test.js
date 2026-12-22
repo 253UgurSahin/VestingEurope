@@ -72,8 +72,9 @@ test('een duidelijke melding als de kaart niet geladen kan worden', async t => {
 
 test('Rusland, Turkije en Cyprus staan op de Europakaart, met buren en een oversteek naar Cyprus', async t => {
   const { errors, ev } = await open(t);
-  const r = await ev(`({ru:CPROV.ru.length, tr:CPROV.tr.length, cy:CPROV.cy.length, krim:P[PIDS.find(p => P[p].n === 'Krim')].c, ruFi:ADJ[PIDS.find(p => P[p].n === 'Karelië')].some(q => P[q].c === 'fi'), trBg:CPROV.tr.some(p => ADJ[p].some(q => P[q].c === 'bg')), cyZee:SEA.has(ek(CPROV.cy[0], ADJ[CPROV.cy[0]][0]))})`);
-  assert.deepEqual(r, { ru: 21, tr: 16, cy: 1, krim: 'ua', ruFi: true, trBg: true, cyZee: true });
+  // de Krim heet nu naar zijn steden (Sebastopol), Karelië ook (Petrozavodsk, Segezja, Kem)
+  const r = await ev(`({ru:CPROV.ru.length, tr:CPROV.tr.length, cy:CPROV.cy.length, krim:P[PIDS.find(p => P[p].n === 'Sebastopol')].c, ruFi:PIDS.filter(p => ['Petrozavodsk', 'Segezja', 'Kem'].includes(P[p].n)).some(p => ADJ[p].some(q => P[q].c === 'fi')), trBg:CPROV.tr.some(p => ADJ[p].some(q => P[q].c === 'bg')), cyZee:CPROV.cy.some(p => ADJ[p].some(q => P[q].c === 'tr' && SEA.has(ek(p, q))))})`);
+  assert.deepEqual(r, { ru: 83, tr: 65, cy: 2, krim: 'ua', ruFi: true, trBg: true, cyZee: true });
   await ev(`(()=>{ newGame('ru', 1); onGameLoaded(); nat('ru').auto = true; declare('ru', 'ua'); })()`);
   await play(ev, 120);
   assert.deepEqual(errors, []);
