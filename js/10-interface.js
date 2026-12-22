@@ -225,7 +225,7 @@ function renderQueue(){
     acc += cost - q.p;
     const days = Math.ceil(acc / Math.max(0.1, n.ppd));
     const nm = it.kind === 'tech' ? it.name + ' ' + ROMAN[n.tech[it.tech] + 1] : it.name;
-    h += '<button class="qb glass' + (q.wait ? ' wait' : '') + (qArm === i ? ' arm' : '') + '" data-i="' + i + '" title="' + nm + ' · ' + (q.wait === 'air' ? 'luchtmachtlimiet bereikt: meer fabrieken nodig' : q.wait === 'slot' ? 'geen bouwplek vrij: verover of integreer land' : q.wait ? 'legerlimiet bereikt: meer mankracht nodig (verover en integreer land) of Mobilisatie' : '~' + days + ' d') + (q.at ? ' · ' + P[q.at].n : '') + ' · tik 2× om te annuleren" aria-label="' + nm + '">'
+    h += '<button class="qb glass' + (q.wait ? ' wait' : '') + (qArm === i ? ' arm' : '') + '" data-i="' + i + '" title="' + nm + ' · ' + (q.wait === 'air' ? 'luchtmachtlimiet bereikt: meer fabrieken nodig' : q.wait === 'slot' ? 'geen bouwplek vrij: verover of integreer land' : q.wait ? 'legerlimiet bereikt: meer mankracht nodig (verover en integreer land) of Mobilisatie' : '~' + days + ' d') + (q.at ? ' · ' + plek(q.at) : '') + ' · tik 2× om te annuleren" aria-label="' + nm + '">'
       + '<span class="fill" style="height:' + Math.round(100*q.p/cost) + '%"></span>' + qIcon(q.k)
       + '<span class="d">' + (q.wait ? '!' : days) + '</span></button>';
   });
@@ -304,7 +304,7 @@ function renderStrip(){
     const ws = [...UI.selAir].map(airById).filter(Boolean);
     const t = ws[0] ? ws[0].t : 'fi';
     const hp = Math.round(ws.reduce((s,w) => s + w.hp, 0) / Math.max(1, ws.length));
-    const zn = ws[0] && ws[0].zone ? esc(P[ws[0].zone].n) : 'Boven de basis';
+    const zn = ws[0] && ws[0].zone ? esc(plek(ws[0].zone)) : 'Boven de basis';
     h = '<div class="sel"><span class="sico">' + ic(t) + '</span><span class="sb"><b>' + ws.length + '× ' + AIR[t].name + '</b>' + meter(hp, 100, hp > 60 ? 'ok' : hp > 30 ? 'warn' : 'hot')
       + '<span class="chip2">' + ic('doel') + zn + '</span><span class="chip2">' + ic('prov') + AIR[t].range + ' km</span></span></div>'
       + '<div class="acts"><button class="btn sm" data-act="airhome" title="Terug naar de basis">' + ic('stad') + 'Basis</button><button class="btn sm pri" data-act="clear">' + ic('check') + 'Klaar</button></div>';
@@ -327,7 +327,7 @@ function renderStrip(){
       chips += '<span class="chip2' + (ov ? ' hot' : '') + '" title="Aanvoer: zoveel divisies kan deze provincie voeden' + (ov ? '. Te vol: slijtage en geen herstel' : '') + '. Frontbreedte hier: ' + widthOf(p) + '">' + ic('prov') + nu + '/' + sc + '</span>'; }
     if((G.dmg[p]||0) > G.day) chips += '<span class="chip2 hot" title="Beschadigd: halve productie">' + ic('rocket') + '</span>';
     if(c !== me && atWar(me, c)){ const n = defNow(p).length; chips += '<span class="chip2 hot" title="Vijandelijke divisies">' + ic('oorlog') + n + '</span><span class="chip2" title="Hoe dicht ' + esc(cname(c)) + ' bij overgave is">' + ic('vlag') + pct(meterOf(c)) + '%</span>'; }
-    h = '<div class="sel"><span class="sb"><b>' + esc(P[p].n) + '</b></span><span class="chips">' + chips + '</span></div><div class="acts">';
+    h = '<div class="sel"><span class="sb"><b>' + esc(plek(p)) + '</b></span><span class="chips">' + chips + '</span></div><div class="acts">';
     const tl = c !== me && alive(c) && !atWar(me, c) ? truceLeft(me, c) : 0;
     if(tl > 0){
       h += '<span class="chip2" title="Bestand: geen oorlog tussen jullie tot deze dag (nog ' + tl + ' dagen)">' + ic('vrede') + 'Bestand tot ' + dTxt(G.day + tl) + '</span>';
@@ -425,10 +425,10 @@ $('strip').addEventListener('click', async e => {
   }
   else if(a.startsWith('decl:')){ act('oorlog', a.slice(5)); }
   else if(a.startsWith('afi:') || a.startsWith('acas:')){ const [k, p] = a.split(':'), t = k === 'afi' ? 'fi' : 'cas'; UI.selAir = new Set(G.air.filter(w => w.c === G.player && w.t === t).map(w => w.id)); orderAir(p); UI.selAir = new Set(); overDirty = true; }
-  else if(a.startsWith('apara:')){ const p = a.slice(6), ps = (UBY[G.player] || []).filter(u => u.t === 'para' && canDrop(u, p)).map(u => u.id), n = act('spring', ps, p) && ps.length; if(n) toast(n + ' divisies parachutisten landen in ' + P[p].n, 'good'); }
+  else if(a.startsWith('apara:')){ const p = a.slice(6), ps = (UBY[G.player] || []).filter(u => u.t === 'para' && canDrop(u, p)).map(u => u.id), n = act('spring', ps, p) && ps.length; if(n) toast(n + ' divisies parachutisten landen in ' + plek(p), 'good'); }
   else if(a.startsWith('fabq:')){
     const p = a.slice(5), n = nat(G.player);
-    if(n.q.length < 10 && G.ctrl[p] === G.player){ n.q.push({k:'fab', p:0, at:p}); qSig = null; toast('Fabriek in de wachtrij · ' + P[p].n, 'good'); }
+    if(n.q.length < 10 && G.ctrl[p] === G.player){ n.q.push({k:'fab', p:0, at:p}); qSig = null; toast('Fabriek in de wachtrij · ' + plek(p), 'good'); }
   }
   else if(a.startsWith('prep:')){
     const c = a.slice(5), n = nat(G.player); genCfg().prep = c;
@@ -499,7 +499,7 @@ function unitTable(){
 }
 // inklapbare sectie: dichtgeklapt is het één regel met het belangrijkste getal
 const starsH = n => '<span class="stars" aria-label="' + n + ' sterren">' + ic('ster').repeat(n) + '</span>';
-const pchipsH = ps => '<div class="pls">' + ps.slice(0, 10).map(p => '<span class="pl">' + esc(P[p].n) + starsH(starOf(p)) + '</span>').join('') + (ps.length > 10 ? '<span class="pl mut">+' + (ps.length - 10) + '</span>' : '') + '</div>';
+const pchipsH = ps => '<div class="pls">' + ps.slice(0, 10).map(p => '<span class="pl">' + esc(plek(p)) + starsH(starOf(p)) + '</span>').join('') + (ps.length > 10 ? '<span class="pl mut">+' + (ps.length - 10) + '</span>' : '') + '</div>';
 // onderhandelen: drie mogelijke vredes, elk met precies wat jij krijgt en wat zij krijgen of houden (de kaart kleurt mee)
 function negBlock(e){
   const d = dealInfo(e), nm = esc(cname(e));
@@ -757,7 +757,7 @@ function termsH(T, noTxt){
   const pv = n => n === 1 ? 'provincie' : 'provincies';
   const prow = (cls, lab, ps) => {
     let f = 0; for(const p of ps) f += facN(p);
-    const names = ps.slice().sort((x, y) => starOf(y) - starOf(x) || facN(y) - facN(x)).map(p => '<span class="pl" title="' + esc(CITY[p] && !CAPS.has(p) ? CITY[p] + ' · ' : CAPS.has(p) ? 'hoofdstad · ' : '') + NF.format(Math.round(facN(p) * 10) / 10) + ' fabrieken">' + esc(P[p].n) + (starOf(p) > 1 ? starsH(starOf(p)) : '') + (facN(p) >= 0.45 ? '<small>' + NF.format(Math.round(facN(p) * 10) / 10) + ic('fab') + '</small>' : '') + '</span>').join('');
+    const names = ps.slice().sort((x, y) => starOf(y) - starOf(x) || facN(y) - facN(x)).map(p => '<span class="pl" title="' + esc(CITY[p] && !CAPS.has(p) ? CITY[p] + ' · ' : CAPS.has(p) ? 'hoofdstad · ' : '') + NF.format(Math.round(facN(p) * 10) / 10) + ' fabrieken">' + esc(plek(p)) + (starOf(p) > 1 ? starsH(starOf(p)) : '') + (facN(p) >= 0.45 ? '<small>' + NF.format(Math.round(facN(p) * 10) / 10) + ic('fab') + '</small>' : '') + '</span>').join('');
     const dk = 'tv' + cls + o, open = UI.od && UI.od[dk] !== undefined ? UI.od[dk] : ps.length <= 3;
     return '<details class="tvp" data-d="' + dk + '"' + (open ? ' open' : '') + '><summary><i class="tsw ' + cls + '" style="--oc:' + oc + '"></i><span><b>' + ps.length + '</b> ' + pv(ps.length) + ' ' + lab
       + '<small>' + starSum(ps) + ic('ster') + ' · ' + NF.format(Math.round(f * 10) / 10) + ic('fab') + '</small></span><i class="chev"></i></summary><div class="pls">' + names + '</div></details>';
@@ -797,8 +797,8 @@ function termsH(T, noTxt){
     + (x ? '<div class="tvx">' + x + '</div>' : '') + '<div class="tvx foot">' + f + '</div>' + (noTxt ? '' : '<p class="tvs">' + v.txt + '</p>');
 }
 // ---- sanctieknop in de conferentie: naam, wat het voor dit land betekent, prijs ----
-function sancBtnH(c, k){
-  const S = SANC[k], e = c.e, on = !!c.s[k], v = termsView(Object.assign(confTerms(c), {s:Object.assign({[k]:true}, k === 'trib' && c.s.rep ? {rep:true} : {})}));   // herstel naast ontmanteling: gerekend over de kleinere industrie
+function sancTxt(c, k){   // wat levert deze eis bij dit land op? En kan hij hier wel?
+  const e = c.e, v = termsView(Object.assign(confTerms(c), {s:Object.assign({[k]:true}, k === 'trib' && c.s.rep ? {rep:true} : {})}));   // herstel naast ontmanteling: gerekend over de kleinere industrie
   let t, dis = false;
   if(k === 'rep') t = '+' + NF.format(repAmount(e)) + ' fabrieken voor jou, eenmalig';
   else if(k === 'trib') t = '+' + NF.format(Math.round(v.trib * 10) / 10) + ' productie per dag, 5 jaar (20% van de hunne)';
@@ -807,7 +807,11 @@ function sancBtnH(c, k){
   else if(k === 'pact') t = 'Bestand 5 jaar in plaats van 1; geen coalitie tegen jou';
   else if(k === 'reg') t = 'Agressie bij de buren −8; hun wrok tegen jou gewist';
   else t = '10 jaar: 30% van hun productie, geen aanval, geen coalitie' + (c.s.trib || c.s.pact ? ' (vervangt herstel en garantie)' : '');
-  return '<button class="pchip wide sx' + (on ? ' on' : '') + '" data-cx="' + k + '"' + (dis ? ' disabled' : '') + '>' + ic(S.ic) + '<span><b>' + S.name + '</b><small>' + t + '</small></span><i>' + S.cost + '</i></button>';
+  return [t, dis];
+}
+function sancBtnH(c, k){
+  const S = SANC[k], [t, dis] = sancTxt(c, k);
+  return '<button class="pchip wide sx' + (c.s[k] ? ' on' : '') + '" data-cx="' + k + '"' + (dis ? ' disabled' : '') + '>' + ic(S.ic) + '<span><b>' + S.name + '</b><small>' + t + '</small></span><i>' + S.cost + '</i></button>';
 }
 // ---- lopende verdragen: bij het land in de contextstrook en in het overzicht ----
 function treatyFacts(c, only){
@@ -854,7 +858,7 @@ function peaceAlertsH(){
   for(const c of MAJORS){
     if(c === me || !alive(c)) continue;
     const m = nat(c), a = m.nkAim;
-    if(a && (a.e === me || friendly(me, a.e))) h += '<div class="alert">' + ic('nuke') + '<span><b>' + esc(cname(c)) + '</b> dreigt met een kernaanval op <b>' + esc(P[a.p].n) + '</b>' + (a.e !== me ? ' (' + esc(cname(a.e)) + ')' : '') + '</span><span class="num">' + Math.max(0, a.day - G.day) + ' d</span></div>';
+    if(a && (a.e === me || friendly(me, a.e))) h += '<div class="alert">' + ic('nuke') + '<span><b>' + esc(cname(c)) + '</b> dreigt met een kernaanval op <b>' + esc(plek(a.p)) + '</b>' + (a.e !== me ? ' (' + esc(cname(a.e)) + ')' : '') + '</span><span class="num">' + Math.max(0, a.day - G.day) + ' d</span></div>';
     if(m.atom && m.atom.done) have.push(cname(c));
   }
   if(have.length) h += '<div class="alert" title="Wie zelf een kernbom heeft, wordt alleen in uiterste nood getroffen">' + ic('nuke') + '<span>Atoommacht' + (have.length > 1 ? 'en' : '') + ': <b>' + esc(have.join(', ')) + '</b></span></div>';
@@ -918,7 +922,7 @@ $('card').addEventListener('toggle', e => { const d = e.target; if(d && d.datase
 function nukeCardH(cd, head, opt){
   const p = cd.p, e = cd.e, me = G.player, pl = nukePlan(me, p), thr = COAL_THR(), m0 = meterOf(e);
   const row = (icn, lab, val) => '<div>' + ic(icn) + '<span>' + lab + '</span><b>' + val + '</b></div>';
-  return head('nuke', 'Kernaanval op ' + esc(P[p].n) + '?', esc(cname(e)) + ' · dit is niet terug te draaien', 'lose')
+  return head('nuke', 'Kernaanval op ' + esc(plek(p)) + '?', esc(cname(e)) + ' · dit is niet terug te draaien', 'lose')
     + '<div class="crows">'
     + row('leger', 'Divisies in het doel', pl.divs ? pl.divs + ' · ' + Math.round(pl.divs * 0.75) + ' vernietigd, de rest gebroken' : 'geen')
     + row('fab', 'Industrie', NF.format(Math.round(pl.fac * 10) / 10) + ' → ' + NF.format(Math.round(pl.fac * 2.5) / 10) + ' fabrieken')
@@ -1099,11 +1103,11 @@ function renderCard(){
       + '<div class="copts">' + opt('conf', 'vrede', 'Vredesconferentie', 'Oorlog voorbij: verdeel de buit', 'pri') + opt('fight', 'oorlog', 'Doorvechten', 'Neem alles in. Kost meer agressie', 'war') + '</div>';
   } else if(cd.k === 'conf'){
     const c = UI.conf, used = confUsed(c);
-    h = head('vrede', 'Vredesconferentie', nm + ' · kies je eisen', 'win')
+    h = stratOn() ? head('vrede', 'Vredesconferentie', nm, 'win') + cmdConfH(c) : head('vrede', 'Vredesconferentie', nm + ' · kies je eisen', 'win')
       + '<div class="pts"><span>Oorlogspunten<small>bezette sterren + vernietigde divisies</small></span><b>' + used + ' / ' + c.pts + '</b></div>' + meter(used, c.pts, used > c.pts ? 'hot' : '')
       + '<div class="seg3">' + [['alles', 'Alles', 'Houd alles wat je bezet'], ['grens', 'Grens + herstel', 'Alleen provincies aan je grens, plus herstel en een grensstrook: minder agressie'], ['veilig', 'Veilig', 'Geen land, wel herstel, ontwapening en garanties: bijna geen agressie']].map(([k, l, t]) => '<button class="btn sm' + (c.preset === k ? ' pri' : '') + '" data-cp="' + k + '" title="' + t + '">' + l + '</button>').join('') + '</div>'
       + '<div class="sub2">Provincies<small>tik om te kiezen · kost hun sterren</small></div>'
-      + '<div class="pchips">' + (c.occ.length ? c.occ.slice().sort((x, y) => starOf(y) - starOf(x)).map(p => '<button class="pchip' + (c.sel.has(p) ? ' on' : '') + '" data-cpp="' + p + '">' + esc(P[p].n) + starsH(starOf(p)) + '</button>').join('') : '<span class="mut">Je bezet niets van hun land</span>') + '</div>'
+      + '<div class="pchips">' + (c.occ.length ? c.occ.slice().sort((x, y) => starOf(y) - starOf(x)).map(p => '<button class="pchip' + (c.sel.has(p) ? ' on' : '') + '" data-cpp="' + p + '">' + esc(plek(p)) + starsH(starOf(p)) + '</button>').join('') : '<span class="mut">Je bezet niets van hun land</span>') + '</div>'
       + '<div class="sub2">Sancties<small>tik om te eisen · prijs in oorlogspunten</small></div>'
       + SANC_ORDER.map(k => sancBtnH(c, k)).join('')
       + '<div class="sub2">Dit teken je</div>' + termsH(confTerms(c), true) + '<p class="tvs only-s">' + termsView(confTerms(c)).txt + '</p>'

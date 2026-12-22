@@ -277,7 +277,7 @@ function navBlock(c, from, t){
   if(!G.navy) return '';
   const z = NZOF.get(ek(from, t)); if(z == null) return '';
   const s = navSup(c, G.ctrl[t], z);
-  return s != null && s < 0.5 ? 'Landing op ' + P[t].n + ' kan niet: zeeoverwicht ' + Math.round(s * 100) + '% in ' + navZones()[z].nm + ' (nodig 50%). Zet een vloot op Overwicht daar, of bouw schepen.' : '';
+  return s != null && s < 0.5 ? 'Landing op ' + plek(t) + ' kan niet: zeeoverwicht ' + Math.round(s * 100) + '% in ' + navZones()[z].nm + ' (nodig 50%). Zet een vloot op Overwicht daar, of bouw schepen.' : '';
 }
 // lucht: parachutisten springen alleen waar jouw jagers sterker zijn dan die van de vijand
 function paraAir(c, p){

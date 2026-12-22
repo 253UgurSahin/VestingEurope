@@ -685,6 +685,7 @@ const CAPNM = {};
   .split(',').forEach(s => { const i = s.indexOf(':'); CAPNM[s.slice(0, i)] = s.slice(i + 1); });
 COL_HOME.split(',').forEach(s => { const [a, b] = s.split(':'); if(CAPNM[b]) CAPNM[a] = CAPNM[b]; });
 const cityName = p => (CAPS.has(p) && CN[P[p].c].cap === p && CAPNM[P[p].c]) || CITY[p] || P[p].n.replace(/ e\.o\.$/, '');
+const plek = p => stratOn() ? cityName(p) : P[p].n;   // zo heet een plek in knoppen en meldingen: in Commandant de naam die op de kaart staat (Praag, niet Midden-Bohemen)
 function starPath(ctx, x, y, r){ ctx.beginPath(); for(let k = 0; k < 10; k++){ const a = -Math.PI/2 + k*Math.PI/5, rr = k % 2 ? r*0.46 : r; ctx.lineTo(x + rr*Math.cos(a), y + rr*Math.sin(a)); } ctx.closePath(); }
 // gebouwen op de kaart (steden, fabrieken, bunkers, havens): zie 09b-objecten.js
 function drawObjects(ctx, cam, bw, bh, x0, y0, x1, y1){ if(typeof objDrawBase === 'function') objDrawBase(ctx, cam, bw, bh, x0, y0, x1, y1); }

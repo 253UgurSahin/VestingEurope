@@ -283,7 +283,7 @@ function aiArmy(c){
     const pl = siege.pl; let wu = 0, got = 0;
     for(const [x, v] of siege.cs.sort((a,b) => b[1] - a[1])){ if(wu >= 2*pl.ti.W) break; x.att = pl.n; x.path = []; x.prog = 0; used.add(x); got += v; wu++; }
     engaged[pl.n] = got; hit.push(pl); hitSet.add(pl.n); N.stall = 0; N.siege = G.day;
-    if(auto && (G.sgT || 0) <= G.day){ G.sgT = G.day + 60; toast('Generaal: belegering van ' + P[pl.n].n + '. De stelling is te sterk voor een gewone aanval; we slijten haar uit. Artillerie en bommenwerpers helpen', 'war', 'siege'); }
+    if(auto && (G.sgT || 0) <= G.day){ G.sgT = G.day + 60; toast('Generaal: belegering van ' + plek(pl.n) + '. De stelling is te sterk voor een gewone aanval; we slijten haar uit. Artillerie en bommenwerpers helpen', 'war', 'siege'); }
   }
   // wat over is steunt de lopende aanvallen tot 2:1 (de zwakste aanval eerst); de rest blijft als reserve
   if(hit.length && !defensive){
@@ -682,7 +682,7 @@ function airStatusH(c){
   for(const t of ['fi', 'cas', 'bo']){
     const ws = W.filter(w => w.t === t); if(!ws.length) continue;
     const up = ws.filter(w => w.zone), zones = {}; for(const w of up) zones[w.zone] = (zones[w.zone] || 0) + 1;
-    const top = Object.entries(zones).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([z, n]) => esc(P[z].n) + (n < up.length ? ' (' + n + ')' : ''));
+    const top = Object.entries(zones).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([z, n]) => esc(plek(z)) + (n < up.length ? ' (' + n + ')' : ''));
     parts.push('<b>' + ws.length + '</b> ' + nm[t] + (up.length ? ' boven ' + top.join(', ') : ' aan de grond'));
   }
   const eng = (G.airEng || {})[c], man = W.filter(w => w.man).length;

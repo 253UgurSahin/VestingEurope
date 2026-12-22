@@ -349,7 +349,7 @@ function renderOver(){
     ctx.setLineDash([]);
     ctx.beginPath(); ctx.arc(tx, ty, 9*u1, 0, Math.PI*2); ctx.lineWidth = 2.4; ctx.stroke();
     if(D.p){
-      let lab = P[D.p].n;
+      let lab = plek(D.p);
       const c = G.ctrl[D.p];
       if(D.army){ const t = c === me ? 'verdedigen' : cmdHover(D.p); if(t) lab += ' · ' + t; }
       else if(c !== me && !atWar(me, c)) lab += ' · geen oorlog';
@@ -584,7 +584,7 @@ function drawRouteHi(ctx, locs, hov){
     if(Math.hypot(B[0] - A[0], B[1] - A[1]) < 22){   // korte zeestraat: ring om het veerteken
       ctx.beginPath(); ctx.arc((A[0] + B[0])/2, (A[1] + B[1])/2, soft ? 10 : 11.5, 0, Math.PI*2); ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = soft ? 3.4 : 4.6; ctx.stroke(); ctx.strokeStyle = col; ctx.lineWidth = soft ? 1.6 : 2.4; ctx.stroke();
     } else for(const E of [A, B]){ ctx.beginPath(); ctx.arc(E[0], E[1], soft ? 3 : E === B ? 5 : 3.6, 0, Math.PI*2); ctx.fillStyle = col; ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,.8)'; ctx.lineWidth = 1.2; ctx.stroke(); }
-    if(!soft) labs.push({x:B[0], y:B[1], ax:A[0], ay:A[1], t:P[dest].n, col:war ? '#FFB0A2' : '#FFE9A8'});
+    if(!soft) labs.push({x:B[0], y:B[1], ax:A[0], ay:A[1], t:plek(dest), col:war ? '#FFB0A2' : '#FFE9A8'});
   };
   for(const l of locs) for(const i of (RTOUCH[l] || [])){ if(seen.has(i)) continue; seen.add(i); one(i, l, false); }
   if(hov && !locs.has(hov)) for(const i of (RTOUCH[hov] || [])) if(!seen.has(i)){ seen.add(i); one(i, hov, true); }
@@ -620,7 +620,7 @@ function tipExtra(p){
   let h = '';
   const geo = RTOUCH[p] ? routeGeo() : null, rs = geo && RTOUCH[p].filter(i => !geo[i].land);
   if(rs && rs.length){
-    const nm = rs.map(i => { const r = ROUTES[i], d = r[0] === p ? r[1] : r[0], war = G && G.ctrl[d] !== G.player && atWar(G.player, G.ctrl[d]); return (war ? '<i class="warc">' : '<i>') + esc(P[d].n) + '</i>'; });
+    const nm = rs.map(i => { const r = ROUTES[i], d = r[0] === p ? r[1] : r[0], war = G && G.ctrl[d] !== G.player && atWar(G.player, G.ctrl[d]); return (war ? '<i class="warc">' : '<i>') + esc(plek(d)) + '</i>'; });
     h += '<div class="tipx"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="' + SIL.mar.p + '"/></svg><span>Oversteek naar: ' + nm.slice(0, 5).join(', ') + (nm.length > 5 ? ' +' + (nm.length - 5) : '') + '</span></div>';
   }
   if(!G) return h;

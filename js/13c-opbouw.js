@@ -107,7 +107,7 @@ function bldDone(b){
   if(b.k === 'weg'){ G.infra[p] = Math.min(5, infLv(p) + 1); if(mapMode() === 'inf'){ FILL[p] = modeFill('inf', p, G.ctrl[p]); DIRTYP.add(p); } }
   else if(b.k === 'bun'){ G.forts[p] = Math.min(3, (G.forts[p] || 0) + 1); fx(p, 'bunker'); }
   else (G.bld[p] ||= {})[b.k] = 1;
-  baseDirty = true; sfx('build'); if(!(b.x && b.k === 'weg')) toast(BLD[b.k].nm + ' klaar: ' + P[p].n + (b.k === 'weg' || b.k === 'bun' ? ' niveau ' + (b.k === 'weg' ? infLv(p) : G.forts[p]) : ''), 'good', 'bld' + b.k);
+  baseDirty = true; sfx('build'); if(!(b.x && b.k === 'weg')) toast(BLD[b.k].nm + ' klaar: ' + plek(p) + (b.k === 'weg' || b.k === 'bun' ? ' niveau ' + (b.k === 'weg' ? infLv(p) : G.forts[p]) : ''), 'good', 'bld' + b.k);
 }
 const bldBest = k => {   // de beste plek voor dit gebouw (knop 'zoek zelf een plek')
   const me = G.player; if(k === 'fab'){ let b = null, bs = -1e9; for(const p of owned(me)) if(bldOk('fab', p)){ const s = yieldOf(p)*10 - (ADJ[p].some(n => atWar(me, G.ctrl[n])) ? 6 : 0) + Math.min(3, slotFree(p))*0.3; if(s > bs){ bs = s; b = p; } } return b; }

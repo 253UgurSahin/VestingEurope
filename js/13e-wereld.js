@@ -84,7 +84,7 @@ const DOELLOON = {cap:[['fab', '+2']], pp:[['leger', '+4']], share:[['bevel', '+
 function doelH(o){
   const me = G.player;
   const [t, icon, f] = o.k === 'cap' ? ['Hoofdstad van ' + cname(o.c), 'ster', 0] : o.k === 'pp' ? [NF.format(o.v) + ' productie', 'fab', nat(me).ppd/o.v] : o.k === 'share' ? [Math.round(100*o.v) + '% van de kaart', 'prov', owned(me).length/PIDS.length/o.v]
-    : o.k === 'win' ? ['Win een oorlog', 'medaille', 0] : o.k === 'calm' ? ['Geen coalitie vóór 1939', 'vrede', G.day/1096] : [o.t, 'doel', 0];
+    : o.k === 'win' ? ['Win een oorlog', 'medaille', 0] : o.k === 'calm' ? ['3 jaar geen coalitie', 'vrede', G.day/1096] : [o.t, 'doel', 0];
   return '<div class="drow' + (o.done ? ' done' : o.fail ? ' fail' : '') + '"' + tipA(o.t + '\n' + o.r) + '>' + ringH(o.done ? 1 : o.fail ? 0 : f, o.fail ? '×' : ic(o.done ? 'check' : icon), o.done ? 'g' : '') + '<b>' + esc(t) + '</b>' + (o.fail ? '' : (DOELLOON[o.k] || []).map(([i, n]) => '<span class="chip2">' + ic(i) + n + '</span>').join('')) + '</div>';
 }
 
@@ -110,3 +110,20 @@ function overzichtH(){
   return h + det('how', ic('info') + 'Hoe werkt het?', cmdRulesH(), false);
 }
 const cmdSheetH = k => k === 'prod' ? troepH() : k === 'build' ? opbouwH() : k === 'spec' ? actiesH() : k === 'dip' ? wereldH() : k === 'info' ? overzichtH() : k === 'ol' ? olPaneelH() : null;
+
+/* ---- vredesconferentie: drie voorstellen, tegels voor de eisen en in tekens wat je tekent (de uitleg staat in de tips) ---- */
+const CONFP = [['alles', 'kist', 'Alles', 'Houd alles wat je bezet'], ['grens', 'prov', 'Grens', 'Alleen provincies aan je grens, plus herstel en een lege grensstrook: minder agressie'], ['veilig', 'schild', 'Veilig', 'Geen land, wel herstel, ontwapening en garanties: bijna geen agressie']];
+const SANCK = {rep:['fab', 'Fabrieken'], trib:['tijd', 'Betalen'], dem:['leger', 'Ontwapen'], dmz:['bunker', 'Lege grens'], pact:['vrede', 'Bestand'], reg:['stad', 'Bevriend'], vas:['vlag', 'Vazal']};
+function cmdConfH(c){
+  const used = confUsed(c), T = confTerms(c), v = termsView(T), thr = COAL_THR(), n1 = x => NF.format(Math.round(10*x)/10), punt = n => n + (n === 1 ? ' punt' : ' punten');
+  let r = chipT('prov', v.gain.length ? '+' + v.gain.length : 0, 'Provincies erbij: ' + (v.gain.map(plek).join(', ') || 'geen') + '\nDaarna heb jij er ' + v.nMe + ' en ' + cname(v.o) + ' ' + v.nO, v.gain.length ? 'good' : '');
+  if(v.fac) r += chipT('fab', '+' + n1(v.fac), 'Fabrieken uit hun industrie, eenmalig', 'good'); if(v.trib != null) r += chipT('tijd', '+' + n1(v.trib) + '/d', 'Productie per dag, ' + yrsTxt(v.tribDays) + ' lang', 'good');
+  if(v.ws) r += chipT('steun', '+' + v.ws + '%', 'Jouw oorlogssteun', 'good'); r += chipT('vrede', yrsTxt(v.days), 'Bestand: zo lang geen oorlog tussen jullie');
+  if(v.ae) r += chipT('agr', (v.ae.v >= 0 ? '+' : '−') + Math.abs(Math.round(v.ae.v)), 'Agressie bij de buren' + (v.ae.who && v.ae.v > 0 ? ': ' + cname(v.ae.who) + ' komt op ' + Math.round(v.ae.top) + ' (coalitie bij ' + thr + ')' : ''), v.ae.top >= thr ? 'hot' : '');
+  return '<div class="cfp"' + tipA('Oorlogspunten: bezette sterren en vernietigde divisies.\nElke eis kost punten') + '>' + ic('ster') + meter(used, c.pts, used > c.pts ? 'hot' : '') + '<b>' + used + '/' + c.pts + '</b></div>'
+    + '<div class="cfv">' + CONFP.map(([k, icon, l, t]) => '<button type="button" class="btn' + (c.preset === k ? ' pri' : '') + '" data-cp="' + k + '"' + tipA(t) + '>' + ic(icon) + l + '</button>').join('') + '</div>'
+    + (c.occ.length ? '<div class="pchips">' + c.occ.slice().sort((x, y) => starOf(y) - starOf(x)).map(p => '<button type="button" class="pchip' + (c.sel.has(p) ? ' on' : '') + '" data-cpp="' + p + '"' + tipA(plek(p) + ' houden: ' + punt(starOf(p))) + '>' + esc(plek(p)) + starsH(starOf(p)) + '</button>').join('') + '</div>' : '')
+    + '<div class="cfg">' + SANC_ORDER.map(k => { const [t, dis] = sancTxt(c, k), S = SANC[k]; return '<button type="button" class="cft' + (c.s[k] ? ' on' : '') + '" data-cx="' + k + '"' + (dis ? ' disabled' : '') + tipA(S.name + ' (' + punt(S.cost) + ')\n' + t) + '>' + ic(SANCK[k][0]) + '<span>' + SANCK[k][1] + '</span><i>' + S.cost + '</i></button>'; }).join('') + '</div>'
+    + '<div class="chips cfr">' + r + '</div>'
+    + '<div class="cbtns"><button type="button" class="btn sm" data-c="back">Terug</button><button type="button" class="btn pri wide" data-c="sign">' + ic('check') + 'Teken vrede</button></div>';
+}

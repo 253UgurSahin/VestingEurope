@@ -77,9 +77,9 @@ function capture(p, c){
   if(c === G.player){
     const now = performance.now();
     capToast.n = now - capToast.t < 1800 ? capToast.n + 1 : 1; capToast.t = now;
-    toast(capToast.n > 1 ? capToast.n + ' provincies ingenomen' : P[p].n + ' ingenomen', 'good', 'cap');
+    toast(capToast.n > 1 ? capToast.n + ' provincies ingenomen' : plek(p) + ' ingenomen', 'good', 'cap');
   } else if(prev === G.player){
-    toast(P[p].n + ' verloren aan ' + cname(c), 'war', 'lost');
+    toast(plek(p) + ' verloren aan ' + cname(c), 'war', 'lost');
     if(CN[G.player].cap === p){ shake(); flash(); sfx('loss'); } else sfx('lossmin');
   }
   if(c === G.player){ sfx(STAR[p] >= 2 ? 'capbig' : 'cap'); if(G.nations[prev] && (IDX[p] || []).concat(G.units.filter(u => u.c === c && u.att === p)).some(u => u.c === c && SEA.has(ek(u.loc, p)))) achAward('island'); }
@@ -200,7 +200,7 @@ function economy(initOnly){
       // met de generaal aan: alleen melden als het jouw eigen bevelen zijn die daar staan (de rest spreidt hij zelf)
       if(auto && !(IDX[k] || []).some(u => u.c === me && u.man && !u.path.length)) continue;
       ov[k] = G.day + 30; n++;
-      toast('Te veel troepen in ' + P[k].n + ': ' + parked[k] + ' divisies, aanvoer voor ' + supCap(k, me) + '. Ze slijten en herstellen niet; ' + (auto ? 'geef ze aan de generaal (Generaal-knop) of verspreid ze' : 'verspreid ze'), 'war', 'over' + k); } }
+      toast('Te veel troepen in ' + plek(k) + ': ' + parked[k] + ' divisies, aanvoer voor ' + supCap(k, me) + '. Ze slijten en herstellen niet; ' + (auto ? 'geef ze aan de generaal (Generaal-knop) of verspreid ze' : 'verspreid ze'), 'war', 'over' + k); } }
   for(const u of G.units){
     if(!(u.hp <= 100)) u.hp = 100;
     const ov = over[u.loc];
@@ -219,22 +219,22 @@ function complete(c, k, at){
   const loc = spawnLoc(c, it.kind);
   if(it.kind === 'unit' && loc){
     const u = spawn(c, k, loc);
-    where = ' · ' + P[loc].n;
+    where = ' · ' + plek(loc);
     if(c === G.player){
       fx(loc, 'spawn');
       if(G.rally === 'front'){
         const dest = rallyTarget(c);
-        if(dest && dest !== loc){ const path = findPath(c, loc, dest, false); if(path){ u.path = path; where = ' · op weg naar ' + P[dest].n; } }
+        if(dest && dest !== loc){ const path = findPath(c, loc, dest, false); if(path){ u.path = path; where = ' · op weg naar ' + plek(dest); } }
       }
     }
   } else if(it.kind === 'air' && loc){
-    spawnAir(c, k, loc); where = ' · basis ' + P[loc].n;
+    spawnAir(c, k, loc); where = ' · basis ' + plek(loc);
     if(c === G.player) fx(loc, 'spawn');
   } else if(k === 'rocket') n.ro++;
   else if(k === 'nuke') n.nk = (n.nk || 0) + 1;
   else if(k === 'fab'){
     const tgt = at && G.ctrl[at] === c && slotFree(at) >= FAB_MIN ? at : bestFab(c);
-    if(tgt){ const add = Math.min(1, slotFree(tgt)); G.fac[tgt] += FAB_ADD*add; where = ' · ' + P[tgt].n + ' (' + NF.format(facN(tgt)) + '/' + SLOTS[tgt] + ' plekken, +' + NF.format(FAB_ADD*add*0.6*yieldOf(tgt)) + ' productie per dag)'; }
+    if(tgt){ const add = Math.min(1, slotFree(tgt)); G.fac[tgt] += FAB_ADD*add; where = ' · ' + plek(tgt) + ' (' + NF.format(facN(tgt)) + '/' + SLOTS[tgt] + ' plekken, +' + NF.format(FAB_ADD*add*0.6*yieldOf(tgt)) + ' productie per dag)'; }
     if(tgt) fxjBuilt(c, 'fab', tgt);
   }
   else if(it.kind === 'tech'){ n.tech[it.tech] = Math.min(3, n.tech[it.tech] + 1); TPC[c] = null; }
@@ -271,7 +271,7 @@ function airTick(){
   for(const w of G.air){
     if(G.ctrl[w.base] !== w.c){
       const nb = spawnLoc(w.c, "air");
-      if(nb){ w.base = nb; w.zone = null; if(w.c === G.player) toast(AIR[w.t].name + ': basis verloren, uitgeweken naar ' + P[nb].n, 'war', 'rebase'); }
+      if(nb){ w.base = nb; w.zone = null; if(w.c === G.player) toast(AIR[w.t].name + ': basis verloren, uitgeweken naar ' + plek(nb), 'war', 'rebase'); }
       else { w.dead = true; continue; }
     }
     w.z = (w.zone && distKm(w.base, w.zone) <= AIR[w.t].range) ? w.zone : w.base;
@@ -306,7 +306,7 @@ function airTick(){
   for(const w of ws){
     if(w.hp <= 0){
       w.dead = true;
-      if(w.c === G.player) toast('Eskader ' + AIR[w.t].name.toLowerCase() + ' neergeschoten boven ' + P[w.z].n, 'war', 'airloss');
+      if(w.c === G.player) toast('Eskader ' + AIR[w.t].name.toLowerCase() + ' neergeschoten boven ' + plek(w.z), 'war', 'airloss');
       UI.selAir.delete(w.id);
     } else if(!w.eng && w.hp < 100) w.hp = Math.min(100, w.hp + 2.5);
   }
@@ -314,8 +314,8 @@ function airTick(){
 }
 function orderAir(p){
   const {ok, reb, far} = act('vlieg', [...UI.selAir], p) || {};
-  if(reb) toast('Basis verplaatst naar ' + P[p].n, 'good');
-  else if(ok) toast('Missiezone: ' + P[p].n, 'good');
+  if(reb) toast('Basis verplaatst naar ' + plek(p), 'good');
+  else if(ok) toast('Missiezone: ' + plek(p), 'good');
   if(far && !ok && !reb) toast('Buiten bereik. Tik een eigen provincie dichterbij om de basis te verplaatsen', 'war', 'bad');
   renderAll();
 }
@@ -361,9 +361,9 @@ function battles(){
     for(const x of fA) x[0].hp -= toAtt / fA.length;
     // onder vuur: ingraven brokkelt af, en artillerie sloopt de bunkers
     for(const d of defs) d.ent = Math.max(0, (d.ent || 0) - 3);
-    if(G.forts[t]){ const fd = (G.fdm ||= {}); fd[t] = (fd[t] || 0) + 0.02 + 0.25 * artF / Math.max(1, fA.length); if(fd[t] >= 1){ fd[t] = 0; G.forts[t]--; if(main === G.player || own === G.player) toast('Bunkerlinie bij ' + P[t].n + ' kapotgeschoten (nog niveau ' + G.forts[t] + ')', own === G.player ? 'war' : 'good'); if(!G.forts[t]) delete G.forts[t]; } }
+    if(G.forts[t]){ const fd = (G.fdm ||= {}); fd[t] = (fd[t] || 0) + 0.02 + 0.25 * artF / Math.max(1, fA.length); if(fd[t] >= 1){ fd[t] = 0; G.forts[t]--; if(main === G.player || own === G.player) toast('Bunkerlinie bij ' + plek(t) + ' kapotgeschoten (nog niveau ' + G.forts[t] + ')', own === G.player ? 'war' : 'good'); if(!G.forts[t]) delete G.forts[t]; } }
     for(const a of atts){
-      if(a.hp <= 0){ a.dead = true; kill(own, a.c); if(a.c === G.player){ G.stats.lost++; toast('Divisie gesneuveld bij ' + P[t].n, 'war', 'kia'); } }
+      if(a.hp <= 0){ a.dead = true; kill(own, a.c); if(a.c === G.player){ G.stats.lost++; toast('Divisie gesneuveld bij ' + plek(t), 'war', 'kia'); } }
       else if(a.hp < 20){ a.att = null; a.air = false; a.path = []; }
     }
     let held = 0;
@@ -374,7 +374,7 @@ function battles(){
         const fall = opts.length ? opts : ADJ[t].filter(n => G.ctrl[n] === d.c);
         if(!fall.length) for(const n of ADJ[t]) if(G.ctrl[n] !== d.c && friendly(d.c, G.ctrl[n]) && !LONG.has(ek(t, n))) fall.push(n);   // geen eigen land meer: uitwijken naar bevriend gebied
         if(fall.length){ d.loc = fall[0]; d.path = []; d.prog = 0; d.att = null; }
-        else { d.dead = true; kill(main, d.c); if(d.c === G.player){ G.stats.lost++; toast('Divisie omsingeld in ' + P[t].n, 'war', 'kia'); } }
+        else { d.dead = true; kill(main, d.c); if(d.c === G.player){ G.stats.lost++; toast('Divisie omsingeld in ' + plek(t), 'war', 'kia'); } }
         continue;
       }
       held++;
@@ -427,7 +427,7 @@ function doDrop(u, p){
     u.att = p; u.air = true; u.path = [];
     for(const d of defendersAt(p)) d.ent = 0;
     (G.shock ||= {})[p] = G.day + 10;
-    if(u.c === G.player) toast('Luchtlanding bij ' + P[p].n + ': verdedigers verrast, 10 dagen −25%', 'good');
+    if(u.c === G.player) toast('Luchtlanding bij ' + plek(p) + ': verdedigers verrast, 10 dagen −25%', 'good');
   }
   fx(p, 'para');
 }
@@ -494,7 +494,7 @@ function pickDeal(ps, frac, gainer){
   for(const p of ps.slice().sort((x, y) => sc(y) - sc(x))){ const v = starOf(p); if(s + v <= lim){ out.push(p); s += v; } }
   return out;
 }
-const plist = ps => ps.length <= 3 ? ps.map(p => P[p].n).join(', ') : ps.slice(0, 2).map(p => P[p].n).join(', ') + ' en ' + (ps.length - 2) + ' andere';
+const plist = ps => ps.length <= 3 ? ps.map(p => plek(p)).join(', ') : ps.slice(0, 2).map(p => plek(p)).join(', ') + ' en ' + (ps.length - 2) + ' andere';
 // troepen die na een vrede op vreemd gebied staan, trekken terug naar het dichtstbijzijnde eigen gebied
 function relocate(c){
   const own = owned(c);
@@ -594,7 +594,7 @@ function encircleTick(){
     u.dead = true; kill(by, u.c); (gone[u.loc] ||= {c:u.c, by, n:0}).n++;
   }
   for(const p in gone){ const g = gone[p], me = G.player;
-    if(g.c === me || g.by === me || isAlly(g.by)) toast((g.c === me ? 'Je ingesloten troepen in ' : 'Ingesloten troepen van ' + cname(g.c) + ' in ') + P[p].n + ' geven zich over: ' + g.n + (g.n === 1 ? ' divisie' : ' divisies'), g.c === me ? 'war' : 'good', 'enc' + p); }
+    if(g.c === me || g.by === me || isAlly(g.by)) toast((g.c === me ? 'Je ingesloten troepen in ' : 'Ingesloten troepen van ' + cname(g.c) + ' in ') + plek(p) + ' geven zich over: ' + g.n + (g.n === 1 ? ' divisie' : ' divisies'), g.c === me ? 'war' : 'good', 'enc' + p); }
   if(Object.keys(gone).length){ G.units = G.units.filter(u => !u.dead); for(const id of [...UI.sel]) if(!unitById(id)) UI.sel.delete(id); buildIdx(); }
 }
 function lastStand(c){

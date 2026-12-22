@@ -195,8 +195,8 @@ function onProvince(p, e){
   if(UI.target){
     if(UI.target === 'drop'){
       const ps = [...UI.sel].filter(id => { const u = unitById(id); return u && u.t === 'para' && canDrop(u, p); }), n = act('spring', ps, p) && ps.length;
-      if(n){ toast(n + (n === 1 ? ' divisie parachutisten' : ' divisies parachutisten') + ' landen in ' + P[p].n, 'good'); UI.target = null; renderAll(); }
-      else toast(G.navy && atWar(G.player, G.ctrl[p]) && !paraAir(G.player, p) ? 'Geen luchtoverwicht boven ' + P[p].n + ': je jagers moeten daar sterker zijn dan die van de vijand' : 'Kies een gemarkeerde vijandelijke provincie binnen ' + PARA_KM + ' km', 'war', 'bad');
+      if(n){ toast(n + (n === 1 ? ' divisie parachutisten' : ' divisies parachutisten') + ' landen in ' + plek(p), 'good'); UI.target = null; renderAll(); }
+      else toast(G.navy && atWar(G.player, G.ctrl[p]) && !paraAir(G.player, p) ? 'Geen luchtoverwicht boven ' + plek(p) + ': je jagers moeten daar sterker zijn dan die van de vijand' : 'Kies een gemarkeerde vijandelijke provincie binnen ' + PARA_KM + ' km', 'war', 'bad');
       return;
     }
     if(validTarget(G.player, UI.target, p)){ act('spec', UI.target, p); UI.target = null; renderAll(); }
@@ -217,7 +217,7 @@ function orderMove(p){
   const tc = G.ctrl[p];
   if(goers.length && tc !== G.player && atWar(G.player, tc)){
     const o = battleOdds(goers, p);
-    toast((o.n ? 'Aanval ' : 'Opmars naar ') + P[p].n + ': ' + oddsTxt(o), !o.n || o.r >= 1 ? 'good' : 'war', 'odds');
+    toast((o.n ? 'Aanval ' : 'Opmars naar ') + plek(p) + ': ' + oddsTxt(o), !o.n || o.r >= 1 ? 'good' : 'war', 'odds');
   }
   if(G.navy) outer: for(const u of goers){ let pr = u.loc; for(const q of u.path){ if(SEA.has(ek(pr, q)) && G.ctrl[q] !== G.player && atWar(G.player, G.ctrl[q])){ const b = navBlock(G.player, pr, q); if(b){ toast(b, 'war', 'seablk'); break outer; } } pr = q; } }
   if(!ok && fail){
@@ -239,7 +239,7 @@ function hover(e, kp){
   if(!p){ hideTip(); return; }
   const c = ownerNow(p);
   const tip = $('tip');
-  let h = '<b>' + esc(P[p].n) + '</b> <span class="mut">· ' + esc(cname(c));
+  const nm = plek(p); let h = '<b>' + esc(nm) + '</b> <span class="mut">· ' + (nm.startsWith(P[p].n.slice(0, 5)) ? '' : esc(P[p].n) + ' · ') + esc(cname(c));
   if(G && P[p].c !== c) h += ' (bezet)';
   h += '</span>';
   if(G && c !== G.player && atWar(G.player, c)) h += ' <span class="warc">oorlog</span>';
@@ -250,7 +250,7 @@ function hover(e, kp){
   }
   if(G && TER[p]) h += ' <span class="mut">· ' + TER_NM[TER[p]] + '</span>';
   if(G) h += tipPeace(p);
-  if(STAR[p] >= 2) h += ' ' + starsH(STAR[p]) + (CITY[p] && !CAPS.has(p) ? ' <span class="mut">' + esc(CITY[p]) + '</span>' : '');
+  if(STAR[p] >= 2) h += ' ' + starsH(STAR[p]) + (CITY[p] && !CAPS.has(p) && !stratOn() ? ' <span class="mut">' + esc(CITY[p]) + '</span>' : '');
   if(G && UI.sel.size && !UI.selAir.size && c !== G.player && atWar(G.player, c)){
     const o = selOdds(p);
     h += ' <span class="' + (!o.n || o.r >= 1 ? 'okc' : 'warc') + '">' + esc(oddsTxt(o)) + '</span>';

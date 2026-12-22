@@ -71,7 +71,7 @@ function makeObjectives(){
   o.push({k:'pp', v:+(Math.max(2, nat(me).ppd) * 1.6).toFixed(1), t:'Groei naar ' + NF.format(Math.max(2, nat(me).ppd) * 1.6) + ' productie per dag', r:'Legerlimiet +4'});
   o.push({k:'share', v:Math.min(0.5, Math.max(sh*2.2, sh + 0.04)), t:'Beheers ' + Math.round(100*Math.min(0.5, Math.max(sh*2.2, sh + 0.04))) + '% van de kaart', r:'+50 bevelpunten, +15% oorlogssteun'});
   o.push({k:'win', t:'Win een oorlog: laat een land capituleren of sluit vrede met winst', r:'+20% oorlogssteun'});
-  o.push({k:'calm', t:'Geen coalitie tegen je vóór 1 januari 1939', r:'+1 fabriek'});
+  o.push({k:'calm', t:'Drie jaar lang geen coalitie tegen je', r:'+1 fabriek'});
   return o;
 }
 function addFac(c, n){   // n in capaciteit
@@ -376,8 +376,8 @@ function dipCapFor(p, c, prev){
   } else if(A[c] && alive(me) && atWar(me, prev) && (o === me || mine)) to = me;
   if(to !== c){
     if(atWar(c, prev)) (G.wlast ||= {})[wk(c, prev)] = G.day;
-    if(c === me){ toast(P[p].n + ' bevrijd voor ' + cname(to), 'good', 'lib'); relAdd(to, 'hulp', 2, 30); sfx('cap'); }
-    else toast(cname(c) + ' bevrijdt ' + P[p].n + ' voor jou', 'good', 'lib');
+    if(c === me){ toast(plek(p) + ' bevrijd voor ' + cname(to), 'good', 'lib'); relAdd(to, 'hulp', 2, 30); sfx('cap'); }
+    else toast(cname(c) + ' bevrijdt ' + plek(p) + ' voor jou', 'good', 'lib');
   }
   return to;
 }
@@ -428,7 +428,7 @@ function fxdEvict(p, c){
     u.loc = to; u.path = []; u.att = null; u.air = false; u.prog = 0; u.g = null; u.ent = 0;
     if(u.c === me) n++;
   }
-  if(n){ toast(n + (n === 1 ? ' divisie trekt' : ' divisies trekken') + ' zich terug uit ' + P[p].n + ': ' + cname(c) + ' heeft de provincie ingenomen' + (far ? ' (uitgeweken naar eigen gebied)' : '') + '. Gasten verdedigen alleen mee tegen een gezamenlijke vijand', 'war', 'evict'); sfx('lossmin'); }
+  if(n){ toast(n + (n === 1 ? ' divisie trekt' : ' divisies trekken') + ' zich terug uit ' + plek(p) + ': ' + cname(c) + ' heeft de provincie ingenomen' + (far ? ' (uitgeweken naar eigen gebied)' : '') + '. Gasten verdedigen alleen mee tegen een gezamenlijke vijand', 'war', 'evict'); sfx('lossmin'); }
 }
 
 /* ---- troepen overdragen ---- */
@@ -575,7 +575,7 @@ function dipSendExp(y){
   const us = pool.slice(0, k), tgt = rallyTarget(me) || CN[me].cap;
   for(const u of us) u.loc = G.ctrl[tgt] === me ? tgt : u.loc;
   const n = dipGive(us, me, true);
-  if(n){ G.dipCd['exp:' + y] = G.day + 240; fx(tgt, 'spawn'); toast(cname(y) + ' stuurt een expeditiekorps: ' + n + (n === 1 ? ' divisie' : ' divisies') + ' onder jouw bevel in ' + P[tgt].n + ' (tot de vrede)', 'good', 'exp' + y); }
+  if(n){ G.dipCd['exp:' + y] = G.day + 240; fx(tgt, 'spawn'); toast(cname(y) + ' stuurt een expeditiekorps: ' + n + (n === 1 ? ' divisie' : ' divisies') + ' onder jouw bevel in ' + plek(tgt) + ' (tot de vrede)', 'good', 'exp' + y); }
   return n;
 }
 // expeditielegers keren terug als de oorlog voorbij is of het bondgenootschap eindigt
@@ -704,7 +704,7 @@ function dipDo(k, c, arg){
     if(!best || facTot(me) < 4){ toast('Je hebt zelf te weinig fabrieken om er een weg te geven', 'war', 'dip'); return; }
     if(!two()) return;
     G.fac[best] -= FAB_ADD; addFac(c, FAB_ADD); relAdd(c, 'gift', 10, 40); FTC.day = -1;
-    toast('Fabriek uit ' + P[best].n + ' geschonken aan ' + nm + ': relatie +10', 'good', 'dip');
+    toast('Fabriek uit ' + plek(best) + ' geschonken aan ' + nm + ': relatie +10', 'good', 'dip');
     economy(true);
   } else if(k === 'give' || k === 'loan'){
     const us = dipSel(); if(!us.length) return;

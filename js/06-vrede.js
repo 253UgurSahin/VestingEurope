@@ -335,7 +335,7 @@ function nukeStrike(c, p){
     // onderschept: de bommenwerper met de bom wordt neergehaald
     const b = G.air.filter(w => w.c === c && w.t === 'bo' && distKm(w.base, p) <= AIR.bo.range).sort((x, y) => y.hp - x.hp)[0];
     if(b){ G.air = G.air.filter(w => w !== b); UI.selAir.delete(b.id); AIRBY = null; }
-    if(loud) toast((c === me ? 'Je bommenwerper met de kernbom' : 'De bommenwerper van ' + cname(c) + ' met een kernbom') + ' is onderschept boven ' + P[p].n + ': bom en toestel verloren', c === me ? 'war' : 'good', 'nuke');
+    if(loud) toast((c === me ? 'Je bommenwerper met de kernbom' : 'De bommenwerper van ' + cname(c) + ' met een kernbom') + ' is onderschept boven ' + plek(p) + ': bom en toestel verloren', c === me ? 'war' : 'good', 'nuke');
     return false;
   }
   // de klap: de meeste divisies en eskaders weg, de rest gebroken; industrie verwoest; de provincie besmet
@@ -363,7 +363,7 @@ function nukeStrike(c, p){
   if(loud || myN){
     nukeFlash(); sfx('nuke');
     const what = (hit ? dead + ' van ' + hit + ' divisies vernietigd' : 'geen troepen geraakt') + (wd ? ', ' + wd + ' eskaders' : '') + ', industrie ' + NF.format(f0) + ' → ' + NF.format(facN(p)) + ' fabrieken, provincie besmet';
-    toast(c === me ? 'Kernaanval op ' + P[p].n + ': ' + what + '. De wereld is geschokt' : v === me ? cname(c) + ' werpt een kernbom op ' + P[p].n + ': ' + what : cname(c) + ' werpt een kernbom op ' + P[p].n + ' (' + cname(v) + ')' + (myN ? ': ' + ds.filter(d => d.c === me && d.dead).length + ' van jouw ' + myN + ' divisies daar vernietigd' : ''), c === me ? 'good' : 'war', 'nuke');
+    toast(c === me ? 'Kernaanval op ' + plek(p) + ': ' + what + '. De wereld is geschokt' : v === me ? cname(c) + ' werpt een kernbom op ' + plek(p) + ': ' + what : cname(c) + ' werpt een kernbom op ' + plek(p) + ' (' + cname(v) + ')' + (myN ? ': ' + ds.filter(d => d.c === me && d.dead).length + ' van jouw ' + myN + ' divisies daar vernietigd' : ''), c === me ? 'good' : 'war', 'nuke');
   }
   return true;
 }
@@ -374,7 +374,7 @@ function aiNuke(c, n){
   if((n.nk || 0) < (n.ppd >= 20 ? 2 : 1) && n.ppd >= (ens.length ? 15 : 8) && !n.q.some(q => q.k === 'nuke')) n.q.unshift({k:'nuke', p:0});
   if(n.nkAim){
     const a = n.nkAim;
-    if(!atWar(c, a.e) || G.ctrl[a.p] !== a.e || !(n.nk > 0)){ delete n.nkAim; sheetSig = ''; if(friendly(me, a.e)) toast(cname(c) + ' ziet af van de kernaanval op ' + P[a.p].n, 'good', 'nkw'); return; }
+    if(!atWar(c, a.e) || G.ctrl[a.p] !== a.e || !(n.nk > 0)){ delete n.nkAim; sheetSig = ''; if(friendly(me, a.e)) toast(cname(c) + ' ziet af van de kernaanval op ' + plek(a.p), 'good', 'nkw'); return; }
     if(G.day >= a.day){
       delete n.nkAim; sheetSig = '';
       if(nukeReach(c, a.p)) nukeStrike(c, a.p);
@@ -394,10 +394,10 @@ function aiNuke(c, n){
     for(const p of owned(e)){ const ds = (IDX[p] || []).length, sc = ds*2 + starOf(p)*2 + facN(p); if(sc > bs && (ds >= 5 || starOf(p) >= 2) && nukeReach(c, p)){ bs = sc; best = p; } }
     if(!best) continue;
     n.nkAim = {p:best, e, day:G.day + ATOM.warn}; sheetSig = ''; overDirty = true;
-    if(e === me){ toast(cname(c) + ' dreigt met een kernaanval op ' + P[best].n + ' over ' + ATOM.warn + ' dagen. Haal je troepen weg, zet jagers boven het doel of sluit vrede', 'war', 'nkw'); G.paused = true; sfx('war'); flash(); }
+    if(e === me){ toast(cname(c) + ' dreigt met een kernaanval op ' + plek(best) + ' over ' + ATOM.warn + ' dagen. Haal je troepen weg, zet jagers boven het doel of sluit vrede', 'war', 'nkw'); G.paused = true; sfx('war'); flash(); }
     else if(friendly(me, e)){   // doel in bevriend land: noem de plaats; staan jouw divisies er, dan is het ook een dreiging tegen jou
       const mine = (IDX[best] || []).some(u => u.c === me);
-      toast(cname(c) + ' dreigt met een kernaanval op ' + P[best].n + ' (' + cname(e) + ') over ' + ATOM.warn + ' dagen' + (mine ? '. Jouw divisies staan daar: haal ze weg of zet jagers boven het doel' : ''), mine ? 'war' : '', 'nkw');
+      toast(cname(c) + ' dreigt met een kernaanval op ' + plek(best) + ' (' + cname(e) + ') over ' + ATOM.warn + ' dagen' + (mine ? '. Jouw divisies staan daar: haal ze weg of zet jagers boven het doel' : ''), mine ? 'war' : '', 'nkw');
       if(mine){ G.paused = true; sfx('war'); flash(); }
     }
     else if(MAPNAME === 'europe' || MAJORS.has(e)) toast(cname(c) + ' dreigt ' + cname(e) + ' met een kernaanval', '', 'nkw' + c);
@@ -543,7 +543,7 @@ function doSpecial(c, k, p){
   } else if(k === 'blitz'){ n.blitz = G.day + 15; msg = 'al je divisies +35% aanval tot ' + fmtDate(G.day + 15); }
   else if(k === 'mobil'){ const a0 = armyCap(c); n.mobil = G.day + 180; msg = 'legerlimiet ' + a0 + ' → ' + armyCap(c) + ' tot ' + fmtDate(G.day + 180); }
   else if(k === 'bunker'){ G.forts[p] = (G.forts[p]||0) + 1; fx(p, 'bunker'); msg = 'niveau ' + G.forts[p] + ': verdediging +' + 20*G.forts[p] + '% (artillerie van de vijand breekt er doorheen)'; }
-  if(c === G.player) toast(s.name + (p ? ' · ' + P[p].n : '') + ': ' + msg, 'good');
-  else if(vic === G.player) toast(cname(c) + ': ' + s.name.toLowerCase() + ' op ' + P[p].n, 'war');
+  if(c === G.player) toast(s.name + (p ? ' · ' + plek(p) : '') + ': ' + msg, 'good');
+  else if(vic === G.player) toast(cname(c) + ': ' + s.name.toLowerCase() + ' op ' + plek(p), 'war');
   return true;
 }

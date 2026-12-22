@@ -389,7 +389,7 @@ function opGo(a){   // de aanval begint: eerst de extra's die de speler erbij he
   if(o.ro){ o.ro = 0; if(n.ro > 0 && ready(me, 'rocket') && validTarget(me, 'rocket', T)) doSpecial(me, 'rocket', T); }
   if(o.pa){ o.pa = 0; paraGo(a); }
   o.st = 'go'; o.m = 1; o.d = 0; o.sk = 0; o.pr0 = o.pr;
-  sfx('attack'); toast(a.nm + ' valt aan: ' + P[o.goal].n, 'good', 'plan' + a.id); opIndex();
+  sfx('attack'); toast(a.nm + ' valt aan: ' + plek(o.goal), 'good', 'plan' + a.id); opIndex();
 }
 // parachutisten: verrassen de verdedigers van het eerste doel, of pakken een lege provincie erachter
 const paraOk = () => (UBY[G.player] || G.units.filter(u => u.c === G.player)).filter(u => u.t === 'para' && u.hp > 50 && !u.att && !u.path.length && (u.dropCd || 0) <= G.day);
@@ -399,7 +399,7 @@ function paraGo(a){
   for(const u of ps) if(u !== back && canDrop(u, T)) doDrop(u, T);
 }
 function opWon(a){
-  const g = a.plan.goal; planSet(a, {k:'def', at:g}); a.mom = G.day + OP_MOM; genXp(a, 12); toast(a.nm + ': ' + P[g].n + ' bereikt! Kies het volgende doel: het leger is al half klaar', 'good', 'goal' + a.id);
+  const g = a.plan.goal; planSet(a, {k:'def', at:g}); a.mom = G.day + OP_MOM; genXp(a, 12); toast(a.nm + ': ' + plek(g) + ' bereikt! Kies het volgende doel: het leger is al half klaar', 'good', 'goal' + a.id);
 }
 // r = verhouding bij de eerste provincie zoals het nu is · k = kans om het doel te halen als je nu gaat (of verder gaat), met wat er al staat · kv = met het hele leger en volle voorbereiding
 function opOdds(a){
@@ -426,8 +426,8 @@ function offDay(){
     if(o.st === 'prep'){
       const R = opRoute(o.c, o.goal, opAt(us), o.rt); if(!R || !atWar(o.c, G.ctrl[R.path[0]])){ offEnd(o, 'stil'); continue; }
       o.rt = R.path; const S = opStage(o.c, R.path[0]); o.A = S.A; o.at = opGather(o.c, us, S); o.pr = Math.min(1, o.pr + o.at*OP_R*1.1);
-      if(offSeen(o) && !o.told){ o.told = 1; toast(cname(o.c) + ' bereidt een offensief voor richting ' + P[o.goal].n, 'war', 'off' + o.id); sfx('attack'); }
-      if(G.day >= o.dgo && (o.pr >= 0.45 || G.day >= o.dgo + 6)){ if(o.pr < 0.2){ offEnd(o, 'stil'); continue; } o.st = 'go'; o.m = 1; o.d = 0; o.sk = 0; o.see = Math.min(o.see, G.day); toast(cname(o.c) + ' begint het offensief naar ' + P[o.goal].n, 'war', 'off' + o.id); sfx('attack'); }
+      if(offSeen(o) && !o.told){ o.told = 1; toast(cname(o.c) + ' bereidt een offensief voor richting ' + plek(o.goal), 'war', 'off' + o.id); sfx('attack'); }
+      if(G.day >= o.dgo && (o.pr >= 0.45 || G.day >= o.dgo + 6)){ if(o.pr < 0.2){ offEnd(o, 'stil'); continue; } o.st = 'go'; o.m = 1; o.d = 0; o.sk = 0; o.see = Math.min(o.see, G.day); toast(cname(o.c) + ' begint het offensief naar ' + plek(o.goal), 'war', 'off' + o.id); sfx('attack'); }
     } else { const r = opStep(o, us); if(r) offEnd(o, r === 'win' ? 'win' : 'op'); }
   }
   if(G.diff && G.day % 3 === 0) for(const c of enemiesOf(me)) offPlan(c);
@@ -441,7 +441,7 @@ function offRest(c){
 function offEnd(o, why){
   const n = nat(o.c); G.off = G.off.filter(x => x !== o); n.offT = G.day + Math.round((OFF_EVERY[G.diff] || 60) * rnd(0.85, 1.2) * (why === 'stil' ? 0.3 : 1));
   if(!offSeen(o)){ opIndex(); return; }
-  if(why === 'win') toast(cname(o.c) + ' heeft ' + P[o.goal].n + ' bereikt', 'war', 'off' + o.id);
+  if(why === 'win') toast(cname(o.c) + ' heeft ' + plek(o.goal) + ' bereikt', 'war', 'off' + o.id);
   else if(why === 'op'){   // gebroken: de verzamelplaats is twee weken verzwakt, het moment voor een tegenaanval
     const ps = (o.A || []).filter(p => G.ctrl[p] === o.c); for(const p of ps) (G.shock ||= {})[p] = Math.max((G.shock[p] || 0), G.day + 14);
     if(ps.length) (G.weak ||= []).push({c:o.c, ps, t:G.day + 14}); G.stats.held = (G.stats.held || 0) + 1; const cp = nat(G.player); cp.cp = Math.min(100, cp.cp + 10);

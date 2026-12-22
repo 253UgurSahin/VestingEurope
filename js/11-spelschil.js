@@ -55,7 +55,7 @@ function logCat(msg, key){
 function logRef(msg, cat){
   const at = (n, min) => { if(n.length < min) return -1; const i = msg.indexOf(n); if(i < 0) return -1; const a = msg[i - 1], z = msg[i + n.length]; return (a && /\p{L}/u.test(a)) || (z && /\p{L}/u.test(z)) ? -1 : i; };
   let bp = null, pi = 1e9, pl = 0, bc = null, ci = 1e9, cl = 0;
-  for(const p of PIDS){ const n = P[p].n, i = at(n, 4); if(i >= 0 && (i < pi || (i === pi && n.length > pl))){ bp = p; pi = i; pl = n.length; } }
+  for(const p of PIDS){ const n = plek(p), i = at(n, 4); if(i >= 0 && (i < pi || (i === pi && n.length > pl))){ bp = p; pi = i; pl = n.length; } }
   for(const c of CIDS){ if(c === G.player) continue; const n = CN[c].name, i = at(n, 3); if(i >= 0 && (i < ci || (i === ci && n.length > cl))){ bc = c; ci = i; cl = n.length; } }
   if(bp && (!bc || cat !== 'dip')) return {p:bp};
   return bc ? {c:bc} : {};
@@ -202,7 +202,7 @@ function armyPanelH(){
   hp = Math.round(hp / us.length);
   const types = UTYPES.filter(t => cnt[t]), multi = types.length > 1, moving = nMove + nAtt > 0;
   const paras = us.filter(u => u.t === 'para'), paraReady = paras.filter(u => !u.att && !u.path.length && (u.dropCd || 0) <= G.day);
-  const where = locs.size === 1 ? esc(P[[...locs][0]].n) : locs.size + ' provincies';
+  const where = locs.size === 1 ? esc(plek([...locs][0])) : locs.size + ' provincies';
   const gk = Object.keys(G.groups || {}).find(k => { const g = G.groups[k]; return g.length === us.length && g.every(id => UI.sel.has(id)); });
   const mcl = v => v > 60 ? 'ok' : v > 30 ? 'warn' : 'hot';
   const chip = (cls, icon, v, tip) => '<span class="chip2' + (cls ? ' ' + cls : '') + '" title="' + tip + '">' + ic(icon) + v + '</span>';
@@ -223,7 +223,7 @@ function armyPanelH(){
   }
   const stat = [];
   if(nAtt) stat.push('<span class="warc">' + nAtt + ' in de aanval</span>');
-  if(nMove) stat.push(nMove + ' onderweg' + (oneDest && dest ? ' naar ' + esc(P[dest].n) : ''));
+  if(nMove) stat.push(nMove + ' onderweg' + (oneDest && dest ? ' naar ' + esc(plek(dest)) : ''));
   if(nDug) stat.push(nDug + ' ingegraven');
   if(nOos) stat.push('<span class="oosc" style="margin:0">' + nOos + ' afgesneden</span>');
   { const nHold = us.filter(u => u.hold).length; if(nHold) stat.push(nHold + (nHold === 1 ? ' houdt positie' : ' houden positie')); }
@@ -640,7 +640,7 @@ function nextFront(dir){
   if(!ps.length){ toast('Geen gevechten en geen front: je bent nergens in oorlog', '', 'hud'); return; }
   UI.tabI = ((((UI.tabI ?? -1) + dir) % ps.length) + ps.length) % ps.length;
   const p = ps[UI.tabI]; jumpTo(p);
-  toast(what + P[p].n + ' (' + (UI.tabI + 1) + '/' + ps.length + ')', '', 'hud');
+  toast(what + plek(p) + ' (' + (UI.tabI + 1) + '/' + ps.length + ')', '', 'hud');
 }
 function hudKey(e){
   const tg = e.target, tn = tg && tg.tagName;
