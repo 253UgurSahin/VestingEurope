@@ -52,6 +52,7 @@ function bwBegin(now){   // bij elk beeld van de bovenlaag; waar = de figuren ku
   if(bwSpel !== G || bwKaart !== DATA){ bwSpel = G; bwKaart = DATA; BWS = new Map(); BWF.clear(); BWZ.clear(); strijdLeeg(); }
   bwStil = fxjRM.matches || !fxjOn(); bwDr = clamp(now - bwT, 0, 250); bwT = now; bwDt = G.paused || G.over || bwStil ? 0 : Math.min(bwDr, 120); bwKlok += bwDt*(1 + .3*(G.speed - 1));
   if(++bwN % 600 === 0) for(const [id, s] of BWS) if(s.f < bwN - 5) BWS.delete(id);
+  if(BWA.ok && bwN > 40 && !bwStil) strijdLaad();   // de explosies alvast ophalen: de eerste inslag moet er meteen staan
   return o3on() && bwLaad(BWA);
 }
 function bwStap(g, BT){

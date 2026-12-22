@@ -61,7 +61,7 @@ const O3BH = {hoofdstad:.31, grootstad:.55, stad:.45, stad2:.4, stad3:.45};   //
 function o3top(p, k){
   if(!o3on() || k > O3BK) return 0;
   const ct = o3city(p), bb = BBOX[p], pw = Math.min(bb[2] - bb[0], (bb[3] - bb[1])*1.5)/k; if(!ct || !(k <= O3BS || !ct.startsWith('stad') && pw > 40)) return 0;
-  return o3bld(k)*clamp(pw/90, 0.62, 1)*(ct.startsWith('stad') ? 0.88 : 1)*O3BH[ct];
+  const b = o3bld(k)*clamp(pw/90, 0.62, 1)*(ct.startsWith('stad') ? 0.88 : 1); return b < 33*REM/16 ? 0 : b*O3BH[ct];   // te klein is alleen een vlek: dan liever de ster of de stip
 }
 const o3city = p => CAPS.has(p) && CN[P[p].c].cap === p ? 'hoofdstad' : STAR[p] >= 3 ? 'grootstad' : STAR[p] >= 2 ? ['stad', 'stad2', 'stad3'][Math.floor(fxjHash(p)*7) % 3] : '';
 // de vakken op het scherm waar stadsgebouwen staan (bij een hoofdstad met ruimte voor de naam erboven, en eronder voor het leger): landnamen wijken daarvoor uit

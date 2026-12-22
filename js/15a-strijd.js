@@ -43,7 +43,7 @@ const strijdT = (v, z) => SJT[v]*(.82 + .36*fxjRnd(z, 3));
 const strijdFase = (v, z, S) => (bwKlok - S.t0)/strijdT(v, z) - .42*fxjRnd(z, 7);
 function strijdSinds(v, z, t){ const S = SJ.get(t); if(!S) return 1e9; const p = strijdFase(v, z, S); return p < 0 ? 1e9 : (p - Math.floor(p))*strijdT(v, z); }   // ms na zijn laatste schot: voor de terugslag
 const strijdExtra = e => { if(SJE.length < 60) SJE.push(e); };
-const strijdKrater = (x, y, w) => { SJK.push({x, y, w, t0:bwKlok}); if(SJK.length > 40) SJK.shift(); };
+const strijdKrater = (x, y, w, na = 0) => { SJK.push({x, y, w, t0:bwKlok + na}); if(SJK.length > 40) SJK.shift(); };
 // voor het tekenen: welke gevechten zijn er bij, welke zijn beslist, en wie is er gesneuveld?
 function strijdBegin(BT){
   const me = G.player, e = bwE();
@@ -132,12 +132,16 @@ function strijdEvent(ctx, q, t, e, now){   // geeft false als het voorbij is
   if(q.k === 'stof'){ if(!uit) for(let i = 0; i < 7; i++){ const a = i*BW2/7 + q.z, n = t/q.d; vuurRook(ctx, i, 'stof', x + Math.cos(a)*(6 + 20*fxjOut(n))*e, y + (Math.sin(a)*(3 + 10*fxjOut(n)) - 4*n)*e, (12 + 16*n)*e, .7*(1 - n)); } ctx.globalAlpha = 1; return t < q.d; }
   if(q.k === 'raket'){   // duikt schuin naar beneden met een rookspoor; de klap zelf staat apart in de rij
     const n = Math.min(1, t/q.d), pt = v => [x + 190*(1 - v)*e, y - 330*(1 - v)*(1 - .12*v)*e]; if(t < q.d + 900) for(let i = 0; i < 14; i++){ const v = i/14*n; if(v > n) break; const b = pt(v), oud = (t - v*q.d)/900; if(oud < 1) vuurRook(ctx, i & 7, 'rook', b[0], b[1], (7 + 13*oud)*e, .75*(1 - oud)); } ctx.globalAlpha = 1;
-    if(n < 1){ const b = pt(n), c = pt(Math.min(1, n + .03)), a = Math.atan2(c[1] - b[1], c[0] - b[0]); ctx.save(); ctx.translate(b[0], b[1]); ctx.rotate(a); ctx.fillStyle = '#FFB24A'; ctx.beginPath(); ctx.moveTo(-9*e, -2*e); ctx.lineTo((-20 - 4*Math.sin(t/20))*e, 0); ctx.lineTo(-9*e, 2*e); ctx.fill(); ctx.fillStyle = '#E8E4D8'; ctx.strokeStyle = '#1B1713'; ctx.lineWidth = .9*e; ctx.beginPath(); ctx.moveTo(11*e, 0); ctx.quadraticCurveTo(5*e, -3.4*e, -7*e, -2.6*e); ctx.lineTo(-10*e, -5*e); ctx.lineTo(-10*e, 5*e); ctx.lineTo(-7*e, 2.6*e); ctx.quadraticCurveTo(5*e, 3.4*e, 11*e, 0); ctx.fill(); ctx.stroke(); ctx.restore(); }
+    if(n < 1){ const b = pt(n), c = pt(Math.min(1, n + .03)), h = ctx.createLinearGradient(0, -3*e, 0, 3*e); h.addColorStop(0, '#4A4E42'); h.addColorStop(.7, '#A9AB98'); h.addColorStop(1, '#6F7363'); ctx.save(); ctx.translate(b[0], b[1]); ctx.rotate(Math.atan2(c[1] - b[1], c[0] - b[0]));
+      ctx.globalCompositeOperation = 'lighter'; const v = (24 + 3*Math.sin(t/17))*e; ctx.drawImage(VUR.gloed, -9*e - v, -5.5*e, v*1.3, 11*e); ctx.drawImage(VUR.gloed, -9*e - v*.6, -2.6*e, v*.8, 5.2*e); ctx.globalCompositeOperation = 'source-over';
+      ctx.fillStyle = '#33372E'; ctx.beginPath(); ctx.moveTo(-3*e, 0); ctx.lineTo(-10.5*e, -4.6*e); ctx.lineTo(-10.5*e, 4.6*e); ctx.fill(); ctx.fillStyle = h; ctx.beginPath(); ctx.moveTo(12*e, 0); ctx.quadraticCurveTo(5*e, -3.1*e, -9*e, -1.9*e); ctx.lineTo(-9*e, 1.9*e); ctx.quadraticCurveTo(5*e, 3.1*e, 12*e, 0); ctx.fill(); ctx.restore(); }
     return t < q.d + 900;
   }
-  if(q.k === 'para'){   // transportvliegtuig met een rij parachutes
-    const vx = -230 + t*.2; if(vx < 420 && BWA.ok) bwDraw(ctx, 'bo', 0, q.col, x + vx*e, y - 96*e, bwU()*.95);
-    for(let i = 0; i < 7; i++){ const van = (-92 + i*26), s = t - (van + 230)/.2; if(s < 0) continue; const n = s/2300; if(n >= 1) continue; const zw = Math.sin(s/330 + i*1.7)*3, X = x + (van*.62 + 14*n + zw)*e, Y = y - 92*e*(1 - n) + (i % 3 - 1)*7*n*e; ctx.globalAlpha = Math.min(1, (1 - n)/.08); if(BWA.ok) bwDraw(ctx, 'scherm', i & 1, q.col, X, Y - 6*e, bwU()*.95*Math.min(1, .25 + s/420)); ctx.globalAlpha = 1; }
+  if(q.k === 'para'){   // drie transportvliegtuigen met parachutes erachteraan, elk op een eigen moment en plek
+    if(!BWA.ok) return t < 6200; const R = [[0, 0], [-42, -21], [-46, 19]], v = .17; for(const [a, b] of R){ const vx = -210 + t*v + a; if(vx < 420) bwDraw(ctx, 'bo', 0, q.col, x + vx*e, y + (b - 92)*e, bwU()*.7); }
+    for(let i = 0; i < 13; i++){ const [a, b] = R[i % 3], r = j => fxjRnd(q.z*9 + i, j), van = -80 + i*12 + (r(1) - .5)*18, s = t - (van + 210 - a)/v, n = s/(2300 + 800*r(2)); if(s < 0 || n >= 1) continue;
+      ctx.globalAlpha = Math.min(1, (1 - n)/.08); bwDraw(ctx, 'scherm', i & 1, q.col, x + (van*(1 - .3*n) + 16*n + Math.sin(s/360 + i*1.7)*2.2)*e, y + ((b - 92)*(1 - n) + (b*.6 + (r(3) - .5)*16 - 4)*n)*e, bwU()*.5*Math.min(1, .3 + s/450)); }
+    ctx.globalAlpha = 1;
     return t < 6200;
   }
   if(q.k === 'val'){   // neergeschoten vliegtuig: rokend omlaag, en dan de klap
@@ -152,7 +156,7 @@ function strijdFx(p, kind){
   if(!fxjOn() || !P[p]) return false; if(kind === 'nuke'){ bwLaad(VUT); return false; }
   if(!strijdLaad() || fxjRM.matches) return false;
   const [x, y] = P[p].a, now = performance.now(), k = V.k, e = bwE(), c = G.ctrl[p], z = fxjHash(p), ex = o => strijdExtra({x, y, z, echt:1, t0:now, ...o});
-  if(kind === 'raket' || kind === 'bomb'){ const w8 = kind === 'raket' ? 640 : 0; if(w8) ex({k:'raket', d:w8}); ex({k:'knal', w:w8 ? 118 : 70, t0:now + w8, g:'dreun'}); for(let i = 0; i < 3; i++) ex({k:i & 1 ? 'knal' : 'knal2', w:54 + 8*(i & 1), t0:now + w8 + 150 + i*170, x:x + [-26, 24, 4][i]*e*k, y:y + [4, 8, -14][i]*e*k}); strijdExtra({k:'zuil', x, y, z, t0:bwKlok, d:8500}); strijdKrater(x, y, 60); return true; }
+  if(kind === 'raket' || kind === 'bomb'){ const w8 = kind === 'raket' ? 640 : 0; if(w8) ex({k:'raket', d:w8}); ex({k:'knal', w:w8 ? 118 : 70, t0:now + w8, g:'dreun'}); for(let i = 0; i < 3; i++) ex({k:i & 1 ? 'knal' : 'knal2', w:54 + 8*(i & 1), t0:now + w8 + 150 + i*170, x:x + [-26, 24, 4][i]*e*k, y:y + [4, 8, -14][i]*e*k}); strijdExtra({k:'zuil', x, y, z, t0:bwKlok + w8, d:8500}); strijdKrater(x, y, 60, w8); return true; }
   if(kind === 'bunker'){ ex({k:'stof', d:1100}); return true; }
   if(kind === 'para'){ const u = G.units.find(q => q.t === 'para' && (q.att === p || q.loc === p)); ex({k:'para', col:o3col(u ? u.c : c)}); return true; }
   return false;
@@ -170,16 +174,22 @@ function strijdZee(ctx, id, A, D, r){
   for(const [F, E] of [[a, d], [d, a]]) for(const f of F) strijdSchot(ctx, S, f, E, e);
   const [x, y] = (r < .5 ? A : D)[0]; vuZuil(ctx, x, y - 6*e, S.z, e*.7, Math.min(1, (bwKlok - S.t0)/5000), true);   // wie verliest staat in brand
 }
-/* ---- de stand van je eigen gevechten: een balkje dat heen en weer schuift ---- */
+/* ---- de stand van je eigen gevechten: een balkje dat heen en weer schuift, en uitgezoomd een ring (gevechten vlak bij elkaar samen in één) ---- */
 function strijdBalken(ctx, u1){
-  const me = G.player, e = bwE();
+  const me = G.player, e = bwE(), ver = V.k > 1.15, L = [];
   for(const b of G.battles){
     if(b.att !== me && b.def !== me || !P[b.t] || !P[b.from]) continue; const S = SJ.get(b.t); if(!S) continue;
     const A = toScreen(P[b.from].a[0], P[b.from].a[1]), B = toScreen(P[b.t].a[0], P[b.t].a[1]), los = !(S.a && S.d && (S.A.length || S.D.length)), a = los ? A : toScreen(S.a[0], S.a[1]), d = los ? B : toScreen(S.d[0], S.d[1]);
-    const x = b.air && los ? B[0] : (a[0] + d[0])/2, y = los ? (b.air ? B[1] + 12*u1 : (a[1] + d[1])/2) : Math.min(a[1], d[1], (a[1] + d[1])/2 - 14*e) - 26*e; if(x < -30 || x > CW + 30 || y < -30 || y > CH + 30) continue;
-    const mijn = clamp(b.att === me ? b.r : 1 - b.r, 0, 1); S.r += (mijn - S.r)*(bwStil ? 1 : bwZacht(350, bwDr)); const w = 38, h = 5, s = u1*(V.k > 1.15 ? .82 : 1), q = -w/2 + w*S.r;
-    ctx.save(); ctx.translate(x, y); ctx.scale(s, s); rrect(ctx, -w/2 - 2, -h/2 - 2, w + 4, h + 4, 4.5); ctx.fillStyle = 'rgba(12,12,7,.9)'; ctx.fill(); rrect(ctx, -w/2, -h/2, w, h, 2.5); ctx.save(); ctx.clip(); ctx.fillStyle = '#E2513B'; ctx.fillRect(-w/2, -h/2, w, h); ctx.fillStyle = '#6DDB7B'; ctx.fillRect(-w/2, -h/2, w*S.r, h); ctx.fillStyle = 'rgba(255,255,255,.28)'; ctx.fillRect(-w/2, -h/2, w, 1.5); ctx.restore();
-    ctx.beginPath(); ctx.arc(q, 0, 7, 0, BW2); ctx.fillStyle = '#1B1C13'; ctx.fill(); ctx.lineWidth = 1.3; ctx.strokeStyle = '#FFC43A'; ctx.stroke(); drawSil(ctx, 'oorlog', q, -.2, 10, '#1B1C13'); ctx.restore();
+    const x = b.air && los ? B[0] : (a[0] + d[0])/2, y = los ? (b.air ? B[1] + 12*u1 : (a[1] + d[1])/2) : Math.min(a[1], d[1], (a[1] + d[1])/2 - 14*e) - (ver ? 17 : 26)*e; if(x < -30 || x > CW + 30 || y < -30 || y > CH + 30) continue;
+    const mijn = clamp(b.att === me ? b.r : 1 - b.r, 0, 1); S.r += (mijn - S.r)*(bwStil ? 1 : bwZacht(350, bwDr));
+    const o = ver && L.find(q => Math.hypot(q.x/q.n - x, q.y/q.n - y) < 24*u1); if(o){ o.x += x; o.y += y; o.r += S.r; o.n++; } else L.push({x, y, r:S.r, n:1});
+  }
+  for(const o of L){
+    const r = o.r/o.n, s = u1*(ver ? .95 : 1); ctx.save(); ctx.translate(o.x/o.n, o.y/o.n); ctx.scale(s, s);
+    if(ver){ ctx.beginPath(); ctx.arc(0, 0, 9.4, 0, BW2); ctx.fillStyle = 'rgba(12,12,7,.92)'; ctx.fill(); ctx.lineWidth = 2.6; const h = -BW2/4 + BW2*r; ctx.beginPath(); ctx.arc(0, 0, 7.4, h, BW2*3/4); ctx.strokeStyle = '#E2513B'; ctx.stroke(); ctx.beginPath(); ctx.arc(0, 0, 7.4, -BW2/4, h); ctx.strokeStyle = '#6DDB7B'; ctx.stroke(); drawSil(ctx, 'oorlog', 0, -.2, 9, '#1B1C13'); }
+    else { const w = 38, h = 5, q = -w/2 + w*r; rrect(ctx, -w/2 - 2, -h/2 - 2, w + 4, h + 4, 4.5); ctx.fillStyle = 'rgba(12,12,7,.9)'; ctx.fill(); rrect(ctx, -w/2, -h/2, w, h, 2.5); ctx.save(); ctx.clip(); ctx.fillStyle = '#E2513B'; ctx.fillRect(-w/2, -h/2, w, h); ctx.fillStyle = '#6DDB7B'; ctx.fillRect(-w/2, -h/2, w*r, h); ctx.fillStyle = 'rgba(255,255,255,.28)'; ctx.fillRect(-w/2, -h/2, w, 1.5); ctx.restore();
+      ctx.beginPath(); ctx.arc(q, 0, 7, 0, BW2); ctx.fillStyle = '#1B1C13'; ctx.fill(); ctx.lineWidth = 1.3; ctx.strokeStyle = '#FFC43A'; ctx.stroke(); drawSil(ctx, 'oorlog', q, -.2, 10, '#1B1C13'); }
+    ctx.restore();
   }
 }
 /* ---- kernbom: flits, schokgolf en een echte paddenstoelwolk ---- */

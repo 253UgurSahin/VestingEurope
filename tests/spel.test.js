@@ -112,6 +112,8 @@ test('telefoon: elke tik telt, ook snel achter elkaar en terwijl de tijd loopt',
     const neer = cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await wacht(70);
     await Promise.all([neer, cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })]); await wacht(90);
   };
+  // een laadscherm dat nog aan het wegtrekken is mag de eerste tik niet opvangen (ging op snelle computers mis)
+  assert.equal(await ev(`(() => { const v = $('veil'); v.classList.remove('thru'); v.classList.add('on'); v.offsetWidth; v.classList.remove('on'); const e = document.elementFromPoint(195, 422); return !!e && !v.contains(e); })()`), true, 'wegtrekkend laadscherm laat tikken door');
   const start = strat => ev(`(()=>{ SET.easy = ${!strat}; SET.strat = ${strat}; newGame('de', 1); onGameLoaded(true); if(SET.easy) ezTutOff(); G.fsHide = 1; clearToasts(); G.speed = 4; G.paused = false; })()`);
   // vijf keer snel op Infanterie is vijf bestellingen
   await start(true); await ev(`(()=>{ window.n = 0; const oud = ACT.rq; ACT.rq = (...a) => { window.n++; return oud(...a); }; UI.sheet = 'prod'; renderAll(); })()`);

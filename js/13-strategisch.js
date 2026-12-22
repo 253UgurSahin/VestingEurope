@@ -238,15 +238,15 @@ function drawFleets(ctx, u1){
   if(!G.navy) return;
   if(!ZP) navCalc();
   navGrid(); drawSeaNames(ctx, u1);
-  const Z = navZones(), me = G.player, en = enemiesOf(me);
+  const Z = navZones(), me = G.player, en = enemiesOf(me), ver = V.k > BWVER, zm = mapMode() === 'zee', mijn = new Set(G.fleets.map(f => f.zone));
   ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '600 ' + (10*u1).toFixed(1) + 'px ' + FONT_UI;
-  if(en.length) for(const z of Z){
-    let A = 0, X = 0; const zp = ZP.zp[z.id];
+  if(en.length) for(const z of Z){   // wie is er de baas? Uitgezoomd alleen waar je zelf een vloot hebt, als strookje onder het plaatje
+    if(ver && !zm && !mijn.has(z.id)) continue; let A = 0, X = 0; const zp = ZP.zp[z.id];
     for(const n in zp){ if(n === me || (!atWar(n, me) && en.some(e => atWar(n, e)))) A += zp[n]; else if(atWar(n, me)) X += zp[n]; }
     if(!X || A + X < 0.5) continue;
-    const s = A / (A + X), [x, y] = toScreen(z.lx ?? z.x, z.ly ?? z.y), w = 46*u1, h = 5*u1;
-    ctx.fillStyle = 'rgba(10,10,6,.8)'; ctx.fillRect(x - w/2 - 1, y + 9*u1 - 1, w + 2, h + 2);
-    ctx.fillStyle = '#B9472F'; ctx.fillRect(x - w/2, y + 9*u1, w, h); ctx.fillStyle = '#93AC59'; ctx.fillRect(x - w/2, y + 9*u1, w * s, h);
+    const s = A / (A + X), [x, y] = toScreen(z.lx ?? z.x, z.ly ?? z.y), w = (ver ? 34 : 44)*u1, h = (ver ? 3 : 4)*u1, t = y + (ver ? 13.5 : 10)*u1;
+    ctx.fillStyle = 'rgba(10,10,6,.8)'; ctx.fillRect(x - w/2 - 1, t - 1, w + 2, h + 2);
+    ctx.fillStyle = '#B9472F'; ctx.fillRect(x - w/2, t, w, h); ctx.fillStyle = '#93AC59'; ctx.fillRect(x - w/2, t, w*s, h);
   }
   if(en.length){   // oversteken: groen = je hebt overwicht (landing kan), rood = niet
     ctx.lineWidth = 1.9*u1; ctx.setLineDash([5*u1, 5*u1]);

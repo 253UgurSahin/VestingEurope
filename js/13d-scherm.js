@@ -427,8 +427,9 @@ let BLC = {m:null, l:new Map()};
 const edgePath = (a, b) => { if(BLC.m !== MAPNAME) BLC = {m:MAPNAME, l:new Map()}; const id = a + '|' + b; let q = BLC.l.get(id); if(!q) BLC.l.set(id, q = linesPath(borderLines(a, b))); return q; };
 const edgeMid = (a, b) => {   // het midden van het langste stuk grens tussen a en b, een eindje naar a toe
   edgePath(a, b); const id = 'm' + a + '|' + b; let m = BLC.l.get(id); if(m !== undefined) return m; let best = null, bl = 0;
-  for(const ln of borderLines(a, b)){ let L = 0; for(let i = 1; i < ln.length; i++) L += Math.hypot(ln[i][0] - ln[i-1][0], ln[i][1] - ln[i-1][1]); if(L > bl){ bl = L; best = ln; } }
-  if(!best) m = null; else { let t = bl/2, i = 1; for(; i < best.length - 1; i++){ const d = Math.hypot(best[i][0] - best[i-1][0], best[i][1] - best[i-1][1]); if(d >= t) break; t -= d; } const c = P[a].a, q = best[i], D = Math.hypot(c[0] - q[0], c[1] - q[1]) || 1, s = Math.min(9, D*0.25)/D; m = [q[0] + (c[0] - q[0])*s, q[1] + (c[1] - q[1])*s, bl]; }
+  const len = (l, i) => Math.hypot(l[i] - l[i-2], l[i+1] - l[i-1]);   // een lijn is één rij getallen: x, y, x, y, ...
+  for(const ln of borderLines(a, b)){ let L = 0; for(let i = 2; i < ln.length; i += 2) L += len(ln, i); if(L > bl){ bl = L; best = ln; } }
+  if(!best) m = null; else { let t = bl/2, i = 2; for(; i < best.length - 2; i += 2){ const d = len(best, i); if(d >= t) break; t -= d; } const c = P[a].a, x = best[i], y = best[i+1], D = Math.hypot(c[0] - x, c[1] - y) || 1, s = Math.min(9, D*0.25)/D; m = [x + (c[0] - x)*s, y + (c[1] - y)*s, bl]; }
   BLC.l.set(id, m); return m;
 };
 function planPts(o, us){ const A = (o.A || []).filter(p => o.rt && ADJ[p].includes(o.rt[0])); let x = 0, y = 0, n = 0; for(const p of A.length ? A : us.map(u => u.loc)){ x += P[p].a[0]; y += P[p].a[1]; n++; } if(!n) return null; const pts = [[x/n, y/n]]; for(const p of o.rt || [o.goal]) pts.push(P[p].a); return pts.map(q => toScreen(q[0], q[1])); }
@@ -454,10 +455,10 @@ function drawPlans(ctx, u1){
     ctx.globalAlpha = on ? 1 : 0.7; ctx.strokeStyle = 'rgba(10,10,6,.7)'; ctx.lineWidth = (on ? 7.5 : 5)*V.k; ctx.stroke(path); ctx.strokeStyle = a.col; ctx.lineWidth = (on ? 4.6 : 2.8)*V.k; ctx.stroke(path);
   }
   ctx.restore();
-  // versperringen waar een verdedigend leger zich ingraaft: eerst stalen kruisen, daarna een loopgraaf
-  if(o3on() && V.k < 0.8){ const z = o3usz(V.k)*0.74, ing = new Map(); for(const u of G.units) if(u.c === me && !u.att && !u.path.length) ing.set(u.loc, Math.max(ing.get(u.loc) || 0, u.ent || 0));
+  // versperringen waar een verdedigend leger zich ingraaft: eerst stalen kruisen, daarna een loopgraaf (alleen dichtbij, en niet bovenop het leger)
+  if(o3on() && V.k < 0.38){ const z = o3usz(V.k)*0.64, vrij = 36*REM/16, ing = new Map(); for(const u of G.units) if(u.c === me && !u.att && !u.path.length) ing.set(u.loc, Math.max(ing.get(u.loc) || 0, u.ent || 0));
     for(const a of G.armies) if(a.plan.k === 'def' && a.sec) for(const p in a.sec){ const e = ing.get(p); if(!e || e < 8 || G.ctrl[p] !== me) continue; let best = null; for(const n of ADJ[p]) if(G.ctrl[n] !== me && !friendly(me, G.ctrl[n]) && !SEA.has(ek(p, n))){ const m = edgeMid(p, n); if(m && (!best || m[2] + (atWar(me, G.ctrl[n]) ? 1e4 : 0) > best[3])) best = [m[0], m[1], n, m[2] + (atWar(me, G.ctrl[n]) ? 1e4 : 0)]; }
-      if(best){ const [x, y] = toScreen(best[0], best[1]); if(x > -40 && y > -40 && x < CW + 40 && y < CH + 40) o3draw(ctx, e > 22 ? 'loopgraaf' : 'egels', o3col(me), x, y, z, Q2); } } }
+      if(best){ const [x, y] = toScreen(best[0], best[1]), [ax, ay] = toScreen(...P[p].a); if(x > -40 && y > -40 && x < CW + 40 && y < CH + 40 && Math.hypot(x - ax, y - ay) > vrij) o3draw(ctx, e > 22 ? 'loopgraaf' : 'egels', o3col(me), x, y, z, Q2); } } }
   for(const a of G.armies){
     const o = a.plan; if(o.k !== 'att' || !o.rt || !o.rt.length) continue; const pts = planPts(o, armyU(a)); if(!pts) continue; const on = a.id === sel, w = (on ? 10 : 7)*u1;
     planArrow(ctx, pts, a.col, o.st === 'go' ? 1 : o.pr, on ? 0.95 : o.st === 'go' ? 0.72 : 0.6, w);

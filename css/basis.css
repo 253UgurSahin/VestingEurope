@@ -979,7 +979,7 @@ body.has-card #stage::after{background:rgba(4,5,7,.5)}
 .kcols{display:grid;grid-template-columns:repeat(auto-fit,minmax(17rem,1fr));gap:.3rem 1.6rem}
 #veil{position:fixed;inset:0;z-index:80;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 40%, #222733 0, #12151B 70%);opacity:0;visibility:hidden;transition:opacity .4s ease, visibility 0s linear .4s}
 #veil.on{opacity:1;visibility:visible;transition:opacity .12s ease}
-#veil.thru{pointer-events:none}
+#veil.thru,#veil:not(.on){pointer-events:none}   /* het wegtrekkende laadscherm vangt geen tikken meer op */
 .vl{display:grid;justify-items:center;gap:.5rem;text-align:center;padding:1rem}
 .vl svg{width:4.4rem;height:4.4rem;color:var(--accent);--plate:#161A21}
 .vl b{font:700 clamp(2rem, 7vw, 3.4rem) var(--f-ui);letter-spacing:.01em;padding-left:.2em;line-height:1}
