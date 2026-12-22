@@ -1,9 +1,13 @@
 'use strict';
 /* ================= kaart opbouwen (canvas) ================= */
-// De kaart wordt één keer naar een buffer getekend; schuiven en zoomen gaan via een CSS-transform (GPU)
-// en pas als je stilstaat of buiten de buffer komt, wordt opnieuw getekend.
-const stage = $('stage'), baseC = $('base'), overC = $('over');
-const bctx = baseC.getContext('2d', {alpha:false}), octx = overC.getContext('2d');
+// De kaart wordt één keer naar een buffer getekend; schuiven en zoomen gaan via een CSS-transform (GPU). Een nieuwe buffer
+// wordt in stukken op de achtergrond opgebouwd (baseJob), één stuk per beeld, en pas gewisseld als hij klaar is: slepen en
+// zoomen hoeven er dus nooit op te wachten. Wat even buiten de buffer valt, toont het overzicht (#und): de hele kaart, minder scherp.
+// Lagen van onder naar boven: overzicht, kaartbuffer, tekenlaag (fiches, pijlen), effecten, en #over dat alleen de invoer opvangt.
+const stage = $('stage'), overC = $('over'), undC = $('und'), drwC = $('drw');
+let baseC = $('base'), baseB = $('base2');
+let bctx = baseC.getContext('2d', {alpha:false}), bctxB = baseB.getContext('2d', {alpha:false});
+const octx = drwC.getContext('2d'), uctx = undC.getContext('2d', {alpha:false});
 const hitCtx = document.createElement('canvas').getContext('2d');
 const SEA_COL = '#2A3A3C', LAND_BG = '#4A4A3E';
 const FONT_UI = "'Oswald','Arial Narrow','Roboto Condensed',sans-serif";
@@ -79,7 +83,7 @@ function outlineNear(ctx, x0, y0, x1, y1, hd, lvl){
     }
   } else { const l = Math.max(0, lvl ?? CVL); strokeChunks(ctx, OCH[l] ||= chunksOf(OUTLR, l ? LOD_STEP[l] : 0), x0, y0, x1, y1); }
 }
-function lodLevel(){ let l = 0; for(let i = 1; i < LOD_STEP.length; i++) if(LOD_STEP[i] <= 0.8*V.k) l = i; return l; }
+function lodLevel(k){ let l = 0; for(let i = 1; i < LOD_STEP.length; i++) if(LOD_STEP[i] <= 0.8*k) l = i; return l; }
 function lodPaths(l){
   if(LODP[l]) return LODP[l];
   if(l === 0){ LODP[0] = PATH; return PATH; }
@@ -115,7 +119,7 @@ function setFill(p){
   const occ = P[p].c !== c && !(G && G.year === 1939 && annexedIn(1939)[P[p].c]) && !(!G && UI.year === 1939);
   const m = mapMode();
   FILL[p] = m !== 'pol' ? modeFill(m, p, c) : shade(colorOf(c), JIT[p] + (occ ? -0.12 : 0));
-  MM.dirty.add(p);
+  MM.dirty.add(p); UND.dirty.add(p); if(JOB) JOB.dirty.add(p);
   if(G && CV){ if(inBuf(p)){ DIRTYP.add(p); labelsDirty = true; } } else mapDirty = true;
 }
 function setCtrl(p, c){
@@ -193,53 +197,81 @@ function hatchPattern(){
 
 /* ---- buffers en resolutie ---- */
 const OS = 0.15;                     // extra rand rond het scherm in de buffer
-let Q = 1, Q2 = 1, CW = 0, CH = 0, CV = null, lastBase = 0, lastWheel = 0;
+let Q = 1, Q2 = 1, CW = 0, CH = 0, CV = null, lastBase = 0, lastWheel = 0, BW = 0, BH = 0, BDPR = 0;
 function sizeCanvases(){
   CW = stage.clientWidth || innerWidth; CH = stage.clientHeight || innerHeight;
   const dpr = Math.min(devicePixelRatio || 1, 3);
-  const bw = Math.round(CW*(1 + 2*OS)), bh = Math.round(CH*(1 + 2*OS));
-  Q = clamp(Math.sqrt((isTouch ? 9e6 : 16e6) / (bw*bh)), 0.75, dpr);       // pixelbudget voor de kaartbuffer
-  Q2 = clamp(Math.sqrt(6e6 / (CW*CH)), 0.85, Math.min(dpr, isTouch ? 2 : 3));     // en voor de bovenlaag (wordt elk beeld opnieuw getekend)
-  baseC.width = Math.round(bw*Q); baseC.height = Math.round(bh*Q);
-  baseC.style.width = bw + 'px'; baseC.style.height = bh + 'px';
-  baseC.style.left = Math.round(-OS*CW) + 'px'; baseC.style.top = Math.round(-OS*CH) + 'px';
-  overC.width = Math.round(CW*Q2); overC.height = Math.round(CH*Q2);
-  baseDirty = true; overDirty = true;
+  Q2 = clamp(Math.sqrt(6e6 / (CW*CH)), 0.85, Math.min(dpr, isTouch ? 2 : 3));     // de bovenlaag (wordt steeds opnieuw getekend)
+  drwC.width = Math.round(CW*Q2); drwC.height = Math.round(CH*Q2);
+  overDirty = true;
+  // past het scherm nog in de buffer (adresbalk van een telefoon schuift weg, zijpaneel open)? Dan blijft de tekening staan.
+  if(CV && dpr === BDPR && CW*1.06 <= BW && CH*1.06 <= BH && CW > BW*0.55 && CH > BH*0.55){ placeBase(); baseDirty = true; return; }
+  BDPR = dpr; BW = Math.round(CW*(1 + 2*OS)); BH = Math.round(CH*(1 + 2*OS));
+  Q = clamp(Math.sqrt((isTouch ? 9e6 : 16e6) / (BW*BH)), 0.75, dpr);       // pixelbudget voor de kaartbuffer
+  for(const c of [baseC, baseB]){ c.width = Math.round(BW*Q); c.height = Math.round(BH*Q); c.style.width = BW + 'px'; c.style.height = BH + 'px'; }
+  placeBase(); JOB = null; baseDirty = true;
+  if(DATA && CV) renderBase();   // meteen tekenen: een lege buffer zou één beeld zwart zijn
 }
-function renderBase(coarse){
-  if(!DATA || !CW) return;
+function placeBase(){ for(const c of [baseC, baseB]){ c.style.left = Math.round((CW - BW)/2) + 'px'; c.style.top = Math.round((CH - BH)/2) + 'px'; } }
+
+/* ---- de kaartbuffer: een tekenklus (J) met een eigen camera ----
+   J.step() doet telkens één stuk: eerst de kustgloed, dan het land in tegels, als laatste de namen, zeeroutes en gebouwen. */
+let JOB = null, TILEPX = 8e5;   // TILEPX: beeldpunten per tegel; past zich aan de snelheid van het apparaat aan
+function baseJob(cam, ctx, tiles){
   if(mapDirty || POLSTALE) computePolitical();
-  baseDirty = false; CV = {cx:V.cx, cy:V.cy, k:V.k}; lastBase = performance.now(); DIRTYP.clear(); labelsDirty = false;
-  const bw = baseC.width / Q, bh = baseC.height / Q;
-  const ctx = bctx;
-  const s = Q / V.k, tx = bw/2*Q - V.cx*s, ty = bh/2*Q - V.cy*s;
-  const px = V.k, mode = UI.mapMode || 'pol';
-  const vx0 = V.cx - bw/2*V.k, vx1 = V.cx + bw/2*V.k, vy0 = V.cy - bh/2*V.k, vy1 = V.cy + bh/2*V.k;
-  drawSea(ctx, s, tx, ty, px, vx0, vy0, vx1, vy1);
-  drawSeaZones(ctx);   // strategische stand: zeegebieden als vlakken
+  const cv = ctx.canvas, bw = cv.width / Q, bh = cv.height / Q, k = cam.k, s = Q / k;
+  const J = {cam:{cx:cam.cx, cy:cam.cy, k}, ctx, cv, bw, bh, s, tx:bw/2*Q - cam.cx*s, ty:bh/2*Q - cam.cy*s, i:0, dirty:new Set(), g:G,
+    vx0:cam.cx - bw/2*k, vx1:cam.cx + bw/2*k, vy0:cam.cy - bh/2*k, vy1:cam.cy + bh/2*k, tiles:[]};
   // ingezoomd (en niet te veel kaart in beeld): scherpe data; anders vereenvoudigde versie per zoomniveau
-  const hd = !coarse && !!HD && V.k < 0.8 && (vx1 - vx0)*(vy1 - vy0) < 1.4e6;   // tijdens slepen/zoomen altijd de vereenvoudigde vormen: de scherpe versie volgt als je loslaat
-  const lv = hd ? 0 : Math.min(LOD_STEP.length - 1, lodLevel() + (coarse ? 1 : 0)), LP = lodPaths(lv);
-  CVL = hd ? -1 : lv; if(coarse && !hd) baseDirty = true;
-  const vis = [], vp = [];
-  for(const p of PIDS){
-    const b = BBOX[p];
-    if(b[2] < vx0 || b[0] > vx1 || b[3] < vy0 || b[1] > vy1) continue;
-    vis.push(p); vp.push(hd ? hdPath(p) : LP[p]);
-  }
-  const whole = vis.length > 250 && !hd;
-  if(!coarse) coastGlow(ctx, vis, s, tx, ty, px);
-  ctx.setTransform(s, 0, 0, s, tx, ty);
+  J.hd = !!HD && k < 0.8 && (J.vx1 - J.vx0)*(J.vy1 - J.vy0) < 1.4e6;
+  J.lv = J.hd ? 0 : Math.min(LOD_STEP.length - 1, lodLevel(k)); J.LP = lodPaths(J.lv);
+  J.vis = PIDS.filter(p => { const b = BBOX[p]; return !(b[2] < J.vx0 || b[0] > J.vx1 || b[3] < J.vy0 || b[1] > J.vy1); });
+  const n = Math.max(1, tiles), nx = Math.max(1, Math.round(Math.sqrt(n * cv.width / cv.height))), ny = Math.max(1, Math.round(n / nx));
+  // tegels op hele beeldpunten, van binnen naar buiten: wat je ziet komt eerst
+  for(let j = 0; j < ny; j++) for(let i = 0; i < nx; i++){ const x0 = Math.round(cv.width*i/nx), y0 = Math.round(cv.height*j/ny); J.tiles.push([x0, y0, Math.round(cv.width*(i + 1)/nx) - x0, Math.round(cv.height*(j + 1)/ny) - y0]); }
+  baseDirty = false; labelsDirty = false; lastBase = performance.now();
+  return J;
+}
+// één stuk van de klus; geeft true terug als de buffer klaar is
+function jobStep(J){
+  const ctx = J.ctx, k = J.cam.k;
+  if(J.i === 0){ coastGlow(J.vis, J.s, J.tx, J.ty, k, J.cv); J.i++; return false; }
+  if(J.i <= J.tiles.length){ const t = J.tiles[J.i - 1]; drawLand(J, t, J.tiles.length > 1); J.i++; return false; }
+  // namen (schermruimte), daaroverheen de zeeroutes (kaartruimte), dan steden en namen die de veertekens vrijlaten
+  const mode = UI.mapMode || 'pol';
+  ctx.setTransform(Q, 0, 0, Q, 0, 0);
+  const taken = drawLabels(ctx, J.cam, J.bw, J.bh);
+  ctx.setTransform(J.s, 0, 0, J.s, J.tx, J.ty);
+  drawRoutes(ctx, J.vx0, J.vy0, J.vx1, J.vy1, k, true);
+  ctx.setTransform(Q, 0, 0, Q, 0, 0);
+  for(const m of RMARK){ const mx = (m[0] - J.cam.cx)/k + J.bw/2, my = (m[1] - J.cam.cy)/k + J.bh/2; taken.push([mx - 9, my - 9, mx + 9, my + 9]); }
+  drawObjects(ctx, J.cam, J.bw, J.bh, J.vx0, J.vy0, J.vx1, J.vy1);
+  if(mode === 'sup' || mode === 'ind') drawModeNums(ctx, J.cam, J.bw, J.bh, J.vx0, J.vy0, J.vx1, J.vy1); else drawCities(ctx, J.cam, J.bw, J.bh, J.vx0, J.vy0, J.vx1, J.vy1, taken);
+  return true;
+}
+// zee, kust, land, terrein en grenzen van één tegel [x, y, w, h] in beeldpunten van de buffer
+function drawLand(J, t, clip){
+  const ctx = J.ctx, s = J.s, px = J.cam.k, hd = J.hd, lv = J.lv, mode = UI.mapMode || 'pol';
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if(clip){ ctx.beginPath(); ctx.rect(t[0], t[1], t[2], t[3]); ctx.clip(); }
+  const pad = 8*px, x0 = (t[0] - J.tx)/s - pad, x1 = (t[0] + t[2] - J.tx)/s + pad, y0 = (t[1] - J.ty)/s - pad, y1 = (t[1] + t[3] - J.ty)/s + pad;
+  drawSea(ctx, s, J.tx, J.ty, t);
+  drawSeaZones(ctx);   // strategische stand: zeegebieden als vlakken
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'low';
+  ctx.globalAlpha = 0.62; ctx.drawImage(GLOWC3, 0, 0, GLOWC3.width, GLOWC3.height, 0, 0, GLOWC3.width*GLOWF, GLOWC3.height*GLOWF); ctx.globalAlpha = 1;
+  ctx.setTransform(s, 0, 0, s, J.tx, J.ty);
   ctx.lineJoin = 'miter'; ctx.miterLimit = 2;
   ctx.fillStyle = LAND_BG; ctx.fill(LODB[lv], 'evenodd');
   ctx.strokeStyle = 'rgba(14,14,8,.6)'; ctx.lineWidth = 0.8*px; ctx.stroke(LODB[lv]);
   // lichte branding langs de kust: het land ligt als een puzzelstuk op de zee
   // (omtrek per land in stukken: goedkoper dan elke provincie; wat over land valt verdwijnt onder de vulkleuren)
   ctx.lineJoin = 'bevel'; ctx.strokeStyle = 'rgba(225,215,175,.28)'; ctx.lineWidth = 3*px;
-  outlineNear(ctx, vx0, vy0, vx1, vy1, hd, Math.max(lv, lodFor(2.5*px)));
+  outlineNear(ctx, x0, y0, x1, y1, hd, Math.max(lv, lodFor(2.5*px)));
   ctx.lineJoin = 'miter';
+  const vis = clip ? J.vis.filter(p => { const b = BBOX[p]; return !(b[2] < x0 || b[0] > x1 || b[3] < y0 || b[1] > y1); }) : J.vis, vp = vis.map(p => hd ? hdPath(p) : J.LP[p]);
   for(let i = 0; i < vis.length; i++){ ctx.fillStyle = FILL[vis[i]]; ctx.fill(vp[i], 'evenodd'); }
-  if(V.k < 1.4 && !(SET.easy && G)){ terrainScale(s); for(let i = 0; i < vis.length; i++) fillTerrain(ctx, vis[i], vp[i]); }   // eenvoudige stand: effen kleuren, rustiger beeld
+  if(px < 1.4 && !(SET.easy && G)){ terrainScale(s); for(let i = 0; i < vis.length; i++) fillTerrain(ctx, vis[i], vp[i]); }   // eenvoudige stand: effen kleuren, rustiger beeld
   if(G && SET.cb){   // eigen land: stippen, zodat je het zonder kleur herkent
     OWNPAT ||= ownPattern(); if(OWNPAT.setTransform) OWNPAT.setTransform(new DOMMatrix().scale(Q/s));
     ctx.fillStyle = OWNPAT; const me0 = G.player;
@@ -253,19 +285,42 @@ function renderBase(coarse){
     for(let i = 0; i < vis.length; i++){ const c = G.ctrl[vis[i]]; if(c !== me && atWar(me, c)) ctx.fill(vp[i], 'evenodd'); }
   }
   ctx.strokeStyle = 'rgba(20,18,8,.32)'; ctx.lineWidth = (hd ? 0.9 : 0.6)*px;
-  if(whole) ctx.stroke(lodAll(lv));
+  if(vis.length > 250 && !hd) ctx.stroke(lodAll(lv));
   else for(const path of vp) ctx.stroke(path);
-  drawBorders(ctx, vx0, vy0, vx1, vy1, hd, lv, px);
-  if(!coarse) drawRivers(ctx, vx0, vy0, vx1, vy1, px, hd);
-  // landnamen (schermruimte), daaroverheen de zeeroutes (kaartruimte), dan steden en namen die de veertekens vrijlaten
-  ctx.setTransform(Q, 0, 0, Q, 0, 0);
-  const taken = drawLabels(ctx, CV, bw, bh);
-  ctx.setTransform(s, 0, 0, s, tx, ty);
-  drawRoutes(ctx, vx0, vy0, vx1, vy1, px, true);
-  ctx.setTransform(Q, 0, 0, Q, 0, 0);
-  for(const m of RMARK){ const mx = (m[0] - V.cx)/px + bw/2, my = (m[1] - V.cy)/px + bh/2; taken.push([mx - 9, my - 9, mx + 9, my + 9]); }
-  if(mode === 'sup' || mode === 'ind') drawModeNums(ctx, CV, bw, bh, vx0, vy0, vx1, vy1); else drawCities(ctx, CV, bw, bh, vx0, vy0, vx1, vy1, taken);
-  baseC.style.transform = '';
+  drawBorders(ctx, x0, y0, x1, y1, hd, lv, px);
+  drawRivers(ctx, x0, y0, x1, y1, px, hd);
+  ctx.restore();
+}
+// klaar: deze buffer is voortaan de zichtbare
+function jobDone(J){
+  if(J.ctx !== bctx){ [baseC, baseB] = [baseB, baseC]; [bctx, bctxB] = [bctxB, bctx]; baseC.style.visibility = 'visible'; baseB.style.visibility = 'hidden'; }
+  CV = J.cam; CVL = J.hd ? -1 : J.lv; DIRTYP.clear(); for(const p of J.dirty) DIRTYP.add(p);   // wat tijdens de klus van eigenaar wisselde, wordt zo bijgewerkt
+  UND.need = true; baseTransform();
+}
+function renderBase(){   // in één keer (eerste beeld, tests)
+  if(!DATA || !CW) return;
+  JOB = null; const J = baseJob(V, bctx, 1); while(!jobStep(J)); jobDone(J);
+}
+function startJob(cam){
+  if(!DATA || !CW) return;
+  JOB = baseJob(cam || V, bctxB, Math.ceil(baseC.width*baseC.height / TILEPX));
+}
+/* ---- overzicht: de hele kaart op lage resolutie, als achtergrond tijdens slepen en zoomen ---- */
+const UND = {sc:0, map:null, need:true, dirty:new Set(), t:0, on:false};
+function undDraw(){
+  const sc = Math.sqrt((isTouch ? 1.6e6 : 3.2e6) / (W*H)), full = UND.map !== DATA || UND.sc !== sc || UND.dirty.size > 40 || UND.wv !== WARV || UND.g !== G || UND.m !== mapMode();
+  if(UND.map !== DATA || UND.sc !== sc){ undC.width = Math.ceil(W*sc); undC.height = Math.ceil(H*sc); undC.style.width = W + 'px'; undC.style.height = H + 'px'; }
+  const x = uctx, px = 1/sc; let lv = 0; for(let i = 1; i < LOD_STEP.length; i++) if(LOD_STEP[i] <= 0.8*px) lv = i;
+  const LP = lodPaths(lv); x.setTransform(sc, 0, 0, sc, 0, 0); x.lineJoin = 'bevel';
+  if(full){ x.fillStyle = SEA_COL; x.fillRect(0, 0, W, H); x.strokeStyle = 'rgba(127,166,162,.35)'; x.lineWidth = 7*px; outlineNear(x, 0, 0, W, H, false, Math.max(lv, 2)); x.fillStyle = LAND_BG; x.fill(LODB[lv], 'evenodd'); }
+  for(const p of full ? PIDS : UND.dirty){ x.fillStyle = FILL[p]; x.fill(LP[p], 'evenodd'); x.strokeStyle = 'rgba(20,18,8,.32)'; x.lineWidth = 0.6*px; x.stroke(LP[p]); }
+  if(full){ x.strokeStyle = '#18170F'; x.lineWidth = 1.6*px; outlineNear(x, 0, 0, W, H, false, Math.max(lv, 1)); }
+  UND.map = DATA; UND.sc = sc; UND.wv = WARV; UND.g = G; UND.m = mapMode(); UND.dirty.clear(); UND.need = false; UND.t = performance.now();
+}
+// alleen aan als de kaartbuffer het scherm niet helemaal bedekt
+function undPlace(on){
+  if(on !== UND.on){ UND.on = on; undC.style.visibility = on ? 'visible' : 'hidden'; }
+  if(on) undC.style.transform = 'translate(' + (CW/2 - V.cx/V.k).toFixed(1) + 'px,' + (CH/2 - V.cy/V.k).toFixed(1) + 'px) scale(' + (1/V.k).toFixed(5) + ')';
 }
 function paintProvinces(){
   // alleen veranderde provincies (met buren, binnen hun kader) opnieuw in de buffer tekenen
@@ -296,17 +351,53 @@ function paintProvinces(){
     drawRoutes(ctx, x0, y0, x1, y1, px);
     ctx.setTransform(Q, 0, 0, Q, 0, 0);
     for(const m of RMARK){ const mx = (m[0] - CV.cx)/px + bw/2, my = (m[1] - CV.cy)/px + bh/2; taken.push([mx - 9, my - 9, mx + 9, my + 9]); }
+    drawObjects(ctx, CV, bw, bh, x0, y0, x1, y1);
     if(mode === 'sup' || mode === 'ind') drawModeNums(ctx, CV, bw, bh, x0, y0, x1, y1); else drawCities(ctx, CV, bw, bh, x0, y0, x1, y1, taken, true);
     ctx.restore();
   }
   DIRTYP.clear();
 }
-function baseTransform(){
-  if(!CV) return null;
-  const f = CV.k / V.k, tx = (CV.cx - V.cx)/V.k, ty = (CV.cy - V.cy)/V.k;
-  if(f === 1 && tx === 0 && ty === 0){ baseC.style.transform = ''; return {f, tx, ty, still:true}; }
-  baseC.style.transform = 'translate(' + tx.toFixed(1) + 'px,' + ty.toFixed(1) + 'px) scale(' + f.toFixed(4) + ')';
+// waar een laag die met camera c getekend is nu hoort te staan
+function camTransform(el, c){
+  const f = c.k / V.k, tx = (c.cx - V.cx)/V.k, ty = (c.cy - V.cy)/V.k;
+  if(Math.abs(f - 1) < 1e-9 && Math.abs(tx) < 1e-6 && Math.abs(ty) < 1e-6){ if(el.style.transform) el.style.transform = ''; return {f, tx, ty, still:true}; }
+  el.style.transform = 'translate(' + tx.toFixed(1) + 'px,' + ty.toFixed(1) + 'px) scale(' + f.toFixed(4) + ')';
   return {f, tx, ty, still:false};
+}
+function baseTransform(){ return CV ? camTransform(baseC, CV) : null; }
+// de kaart bijhouden, één keer per beeld vanuit de hoofdlus
+let lastMove = 0, MV = {cx:0, cy:0, k:0, vx:0, vy:0, t:0};
+function mapFrame(t, tweening){
+  if(V.cx !== MV.cx || V.cy !== MV.cy || V.k !== MV.k){   // de camera beweegt: snelheid bijhouden om de volgende buffer iets vooruit te tekenen
+    const d = Math.max(8, t - MV.t); MV.vx = MV.k ? MV.vx*0.6 + 0.4*(V.cx - MV.cx)/d : 0; MV.vy = MV.k ? MV.vy*0.6 + 0.4*(V.cy - MV.cy)/d : 0; MV.cx = V.cx; MV.cy = V.cy; MV.k = V.k; lastMove = t;
+  }
+  if(MV.tile){ const d = t - MV.t; if(d > 45) TILEPX = Math.max(2.4e5, TILEPX*0.75); else if(d < 20) TILEPX = Math.min(1.6e6, TILEPX*1.08); MV.tile = false; }
+  MV.t = t;
+  const moving = tweening || t - lastMove < 130 || t - lastWheel < 180, tr = baseTransform();
+  if(!CV){ renderBase(); return; }
+  // hoeveel van het scherm bedekt de buffer nog?
+  const mx = (BW*tr.f - CW)/2 - Math.abs(tr.tx), my = (BH*tr.f - CH)/2 - Math.abs(tr.ty), bare = mx < 0 || my < 0;
+  if(bare && UND.map === DATA) undPlace(true); else if(UND.on) undPlace(false);
+  if(JOB){
+    if(JOB.g !== G) JOB = null;
+    else if(!moving && !(JOB.cam.cx === V.cx && JOB.cam.cy === V.cy && JOB.cam.k === V.k)) startJob();   // de kaart staat stil op een andere plek dan waar de klus voor was
+    else if(moving && FT > 34) return;   // traag apparaat: het schuiven gaat voor (het overzicht vult de randen)
+    MV.tile = true; if(JOB && jobStep(JOB)){ const J = JOB; JOB = null; jobDone(J); overDirty = true; }
+    return;
+  }
+  if(!tr.still){
+    if(!moving) startJob();
+    else if((mx < CW*0.05 || my < CH*0.05 || tr.f > 1.6) && FT < 34 && !tweening){   // bijna aan de rand: vast vooruit tekenen in de richting van de beweging
+      const ax = clamp(MV.vx*260, -CW*OS*V.k, CW*OS*V.k), ay = clamp(MV.vy*260, -CH*OS*V.k, CH*OS*V.k);
+      startJob({cx:V.cx + ax, cy:V.cy + ay, k:V.k});
+    }
+    return;
+  }
+  if(moving) return;
+  if(baseDirty || (mapDirty && t - lastBase > BASE_MS)) startJob();
+  else if(DIRTYP.size && G && t - lastPaint > (CV.k > 1.2 ? 500 : 220)){ if(DIRTYP.size > 60) startJob(); else paintProvinces(); lastPaint = t; }
+  else if(labelsDirty && t - lastBase > ((G && !G.paused) ? 60000 : 1500)) startJob();
+  else if(UND.map !== DATA || (UND.dirty.size && t - UND.t > 4000) || ((UND.wv !== WARV || UND.g !== G || UND.m !== mapMode()) && t - UND.t > 2500)) undDraw();
 }
 
 /* ================= kaartlagen: zee, kust, grenzen, rivieren, zeeroutes, steden ================= */
@@ -322,18 +413,20 @@ function seaPattern(){   // één ondoorzichtige tegel: zeekleur met golfjes (é
   return bctx.createPattern(c, 'repeat');
 }
 // zee: donker vlak met golfjes (vast aan de kaart) en een dun raster zoals op een stafkaart
-function drawSea(ctx, s, tx, ty, px, x0, y0, x1, y1){
+function drawSea(ctx, s, tx, ty, t){
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   SEAPAT ||= seaPattern();
   if(SEAPAT.setTransform){ SEAPAT.setTransform(new DOMMatrix([Q, 0, 0, Q, Math.round(tx), Math.round(ty)])); ctx.fillStyle = SEAPAT; } else ctx.fillStyle = SEA_COL;
-  ctx.fillRect(0, 0, baseC.width, baseC.height);
+  ctx.fillRect(t[0], t[1], t[2], t[3]);
   ctx.setTransform(s, 0, 0, s, tx, ty);
 }
 // hoogste vereenvoudigingsniveau waarvan de afwijking onder tol kaarteenheden blijft
 function lodFor(tol){ let l = 0; for(let i = 1; i < LOD_STEP.length; i++) if(LOD_STEP[i] <= tol) l = i; return l; }
 // ondiep water: het land klein en wazig eronder getekend geeft een lichte strook langs elke kust (zonder dure filters)
-function coastGlow(ctx, vis, s, tx, ty, px){
-  const F = 6, w = Math.ceil(baseC.width/F), h = Math.ceil(baseC.height/F);
+// (GLOWC3 is het resultaat, F keer zo klein als de buffer; drawLand legt het onder het land)
+const GLOWF = 6;
+function coastGlow(vis, s, tx, ty, px, cv){
+  const F = GLOWF, w = Math.ceil(cv.width/F), h = Math.ceil(cv.height/F);
   GLOWC ||= document.createElement('canvas'); GLOWC2 ||= document.createElement('canvas'); GLOWC3 ||= document.createElement('canvas');
   if(GLOWC.width !== w || GLOWC.height !== h){ GLOWC.width = GLOWC3.width = w; GLOWC.height = GLOWC3.height = h; GLOWC2.width = Math.ceil(w/4); GLOWC2.height = Math.ceil(h/4); }
   const g = GLOWC.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h);
@@ -347,8 +440,6 @@ function coastGlow(ctx, vis, s, tx, ty, px){
   const g3 = GLOWC3.getContext('2d'); g3.setTransform(1, 0, 0, 1, 0, 0); g3.clearRect(0, 0, w, h); g3.imageSmoothingEnabled = true;
   g3.globalAlpha = 0.5; g3.drawImage(GLOWC2, 0, 0, GLOWC2.width, GLOWC2.height, 0, 0, GLOWC2.width*4, GLOWC2.height*4);
   g3.globalAlpha = 0.6; g3.drawImage(GLOWC, 0, 0);
-  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'low';
-  ctx.globalAlpha = 0.62; ctx.drawImage(GLOWC3, 0, 0, w, h, 0, 0, w*F, h*F); ctx.globalAlpha = 1;
 }
 // landsgrenzen: zachte donkere band met een scherpe lijn erin; de vulkleuren lopen daardoor niet in elkaar over.
 // De band komt alleen op grenzen over land (tussen provincies van verschillende landen): langs de kust zie je hem toch niet,
@@ -595,6 +686,8 @@ const CAPNM = {};
 COL_HOME.split(',').forEach(s => { const [a, b] = s.split(':'); if(CAPNM[b]) CAPNM[a] = CAPNM[b]; });
 const cityName = p => (CAPS.has(p) && CN[P[p].c].cap === p && CAPNM[P[p].c]) || CITY[p] || P[p].n.replace(/ e\.o\.$/, '');
 function starPath(ctx, x, y, r){ ctx.beginPath(); for(let k = 0; k < 10; k++){ const a = -Math.PI/2 + k*Math.PI/5, rr = k % 2 ? r*0.46 : r; ctx.lineTo(x + rr*Math.cos(a), y + rr*Math.sin(a)); } ctx.closePath(); }
+// gebouwen op de kaart (steden, fabrieken, bunkers, havens): zie 09b-objecten.js
+function drawObjects(ctx, cam, bw, bh, x0, y0, x1, y1){ if(typeof objDrawBase === 'function') objDrawBase(ctx, cam, bw, bh, x0, y0, x1, y1); }
 function drawCities(ctx, cam, bw, bh, x0, y0, x1, y1, taken, part){
   const k = cam.k, u = REM/16;
   if(k > 2.6) return;

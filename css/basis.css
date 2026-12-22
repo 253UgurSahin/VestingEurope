@@ -241,7 +241,10 @@ details.how ul{margin:.55rem 0 0;padding-left:1.1rem;display:grid;gap:.35rem;fon
 .flow i{align-self:center;color:var(--accent);font:700 1.2rem var(--f-ui);font-style:normal}
 .why{margin:.65rem 0 0;padding-left:1.1rem;display:grid;gap:.4rem;font-size:.86rem}
 
-#base{position:absolute;transform-origin:50% 50%;will-change:transform}
+#base,#base2{position:absolute;transform-origin:50% 50%;will-change:transform}
+#base2{visibility:hidden}
+#und{position:absolute;left:0;top:0;transform-origin:0 0;visibility:hidden}
+#drw{position:absolute;inset:0;width:100%;height:100%;transform-origin:50% 50%;will-change:transform;pointer-events:none}
 #over{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:default}
 #over.dragging{cursor:grabbing}
 #over.targeting{cursor:crosshair}
@@ -1183,7 +1186,7 @@ body.has-card #stage::after{background:rgba(4,5,7,.5)}
 #stage.shake.big{animation:shake .3s ease-out 4}
 @media (prefers-reduced-motion: reduce){ #flash.nuke.on{animation:none} #stage.shake.big{animation:none} }
 /* ===== effecten en spelgevoel: effectenlaag op de kaart, grote momenten, confetti, eindscherm, voelbare knoppen en getallen ===== */
-#fxj{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#fxj{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;transform-origin:50% 50%}
 #fxjc{position:fixed;inset:0;width:100%;height:100%;z-index:46;pointer-events:none}
 #fxjc[hidden],#fxjm[hidden]{display:none}
 /* groot moment: rond embleem dat inveert, korte titel, één zin; vangt geen klikken op */

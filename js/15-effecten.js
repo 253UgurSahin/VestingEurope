@@ -303,7 +303,7 @@ function fxjDraw(ctx, e, a, u, calm){
   ctx.globalAlpha = 1;
 }
 // ---- hoofdlus van de laag (eigen requestAnimationFrame: de fiches hoeven niet mee te tekenen) ----
-let fxjLast = 0, fxjDirty = false, fxjTog = 0, fxjErr = 0, fxjG = null, fxjVw = '', fxjPS = null, fxjLite = false;
+let fxjT = 0, fxjCam = null, fxjLast = 0, fxjDirty = false, fxjTog = 0, fxjErr = 0, fxjG = null, fxjVw = '', fxjPS = null, fxjLite = false;
 function fxjFrame(t){
   const dt = Math.min(100, t - fxjLast); fxjLast = t;
   fxjConfDraw(dt);
@@ -313,7 +313,7 @@ function fxjFrame(t){
     fxjPS = {g:G, p:G.paused, s:G.speed};
   }
   if(fxjG !== G){ fxjG = G; FXJ.length = 0; fxjDust.length = 0; fxjTrk = new Map(); }
-  if(fxjC.width !== overC.width || fxjC.height !== overC.height){ fxjC.width = overC.width; fxjC.height = overC.height; fxjDirty = false; }
+  if(fxjC.width !== drwC.width || fxjC.height !== drwC.height){ fxjC.width = drwC.width; fxjC.height = drwC.height; fxjDirty = false; }
   const ctx = fxjX, clear = () => { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, fxjC.width, fxjC.height); fxjDirty = false; };
   if(!fxjOn() || !DATA || !CW || UI.loading){ if(fxjDirty) clear(); FXJ.length = 0; fxjDust.length = 0; return; }
   const calm = fxjRM.matches, run = !!G && !G.paused && !G.over, live = !!G && !G.over;
@@ -325,6 +325,9 @@ function fxjFrame(t){
   if(!busy && !amb){ if(fxjDirty) clear(); return; }
   const vw = V.cx + ':' + V.cy + ':' + V.k;
   if(!busy && vw === fxjVw && ++fxjTog % (isTouch ? 3 : 2)) return;   // alleen de levende kaart: op halve snelheid tekenen
+  // rook en vonken hoeven niet elk beeld opnieuw: ertussenin schuift de laag gewoon met de kaart mee
+  if(fxjCam && t - fxjT < (FT > 34 ? 66 : isTouch ? 45 : 24)){ if(fxjDirty) camTransform(fxjC, fxjCam); return; }
+  fxjT = t; fxjCam = {cx:V.cx, cy:V.cy, k:V.k}; if(fxjC.style.transform) fxjC.style.transform = '';
   fxjVw = vw;
   clear(); fxjDirty = true;
   const u = REM / 16 * (V.k > 1.8 ? 0.92 : 1.05);

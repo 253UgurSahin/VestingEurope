@@ -1,6 +1,6 @@
 'use strict';
 /* ================= hoofdlus ================= */
-let lastT = performance.now(), lastOver = 0, lastUI = 0, lastPaint = 0, overCost = 0, FT = 16;
+let OV = null, lastT = performance.now(), lastOver = 0, lastUI = 0, lastPaint = 0, overCost = 0, FT = 16;
 let ERRN = 0;
 function onError(err, where){
   ERRN++;
@@ -21,21 +21,12 @@ function frameBody(t){
   if(G && !G.paused && !G.over){ advance(dt * DPS[G.speed]); overDirty = true; }
   if(DATA && CW){
     const tweening = tweenStep(t);
-    const tr = baseTransform();
-    const interacting = ptrs.size > 0 || t - lastWheel < 180 || tweening;
-    if(!CV) renderBase();
-    else if(tr && !tr.still){
-      const out = Math.abs(tr.tx) > OS*CW*0.85 || Math.abs(tr.ty) > OS*CH*0.85 || tr.f < 0.7 || tr.f > 1.25;
-      if(!interacting) renderBase();
-      else if(out && t - lastBase > 120) renderBase(true);
-    }
-    else if(baseDirty && !interacting) renderBase();
-    else if(mapDirty && !interacting && t - lastBase > BASE_MS) renderBase();
-    else if(DIRTYP.size && !interacting && tr && tr.still && t - lastPaint > (CV.k > 1.2 ? 500 : 220)){ if(DIRTYP.size > 60) renderBase(); else paintProvinces(); lastPaint = t; }
-    else if(labelsDirty && !interacting && t - lastBase > ((G && !G.paused) ? 60000 : 1500)) renderBase();
+    mapFrame(t, tweening);
     if(FX.length) overDirty = true;
-    const overMs = (G && !G.paused) ? (isTouch ? 50 : 33) * (overCost > 8 || FT > 45 ? (FT > 70 ? 2.5 : 1.6) : 1) : 0;
-    if((overDirty || viewDirty) && t - lastOver >= overMs){ const t1 = performance.now(); renderOver(); overCost = overCost*0.8 + (performance.now() - t1)*0.2; lastOver = t; viewDirty = false; }
+    // de tekenlaag schuift met de kaart mee (transform) en wordt minder vaak opnieuw getekend: fiches en kaart blijven zo altijd gelijk lopen
+    const slow = overCost > 8 || FT > 45 ? (FT > 70 ? 2.5 : 1.6) : 1, overMs = (G && !G.paused) ? (isTouch ? 50 : 33) * slow : t - lastMove < 130 ? (isTouch ? 60 : 24) * slow : 0;
+    if((overDirty || viewDirty) && t - lastOver >= overMs){ const t1 = performance.now(); renderOver(); overCost = overCost*0.8 + (performance.now() - t1)*0.2; lastOver = t; viewDirty = false; OV = {cx:V.cx, cy:V.cy, k:V.k}; if(drwC.style.transform) drwC.style.transform = ''; }
+    else if(viewDirty && OV) camTransform(drwC, OV);
   }
   if(t - lastUI > 300){ renderBar(); renderStrip(); renderSheet(); renderEnd(); renderCard(); lastUI = t; }
   mapTick(t);   // kaartmodi en minimap

@@ -12,13 +12,13 @@ async function switchMap(name, force){
   }
   stripSig = null; renderAll();
 }
-let saveFailed = false;
+let saveFailed = false, lastSave = -1e9, lastBak = -1e9;
 function autosave(manual){   // geeft terug of het gelukt is
   if(!G || G.over) return false;
   menuSave = undefined;
   try{
-    const cur = localStorage.getItem(SAVE_KEY);
-    if(cur) localStorage.setItem(SAVE_KEY + '.bak', cur);   // vorige versie als reserve
+    const now = performance.now(); lastSave = now;
+    if(manual || now - lastBak > 180000){ const cur = localStorage.getItem(SAVE_KEY); if(cur){ localStorage.setItem(SAVE_KEY + '.bak', cur); lastBak = now; } }   // vorige versie als reserve, hooguit om de drie minuten
     localStorage.setItem(SAVE_KEY, JSON.stringify({map:MAPNAME, name:CN[G.player].name, G}));   // name: het hoofdmenu kent de landnaam ook als deze kaart nog niet geladen is
     saveFailed = false;
     return true;
@@ -84,7 +84,8 @@ async function importGameFile(file){
   if(G) autosave();   // meteen ook in deze browser bewaren
 }
 $('importFile').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; importGameFile(f); });
-function autosaveIdle(){ if(window.requestIdleCallback) requestIdleCallback(() => autosave(), {timeout:2000}); else setTimeout(autosave, 0); }
+// vanuit de dagelijkse gang van zaken: op echte tijd begrensd, want op hoge snelheid vliegen de dagen voorbij
+function autosaveIdle(){ if(performance.now() - lastSave < 20000) return; lastSave = performance.now(); if(window.requestIdleCallback) requestIdleCallback(() => autosave(), {timeout:2000}); else setTimeout(autosave, 0); }
 async function loadSaved(s0){
   const s = s0 || readSave();
   if(!s || !s.G || s.G.v !== 5 || !MAPS[s.map]){ toast('Opgeslagen spel kon niet worden geladen', 'war'); return; }

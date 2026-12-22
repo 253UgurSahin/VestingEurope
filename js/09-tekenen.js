@@ -61,7 +61,7 @@ function renderOver(){
   overDirty = false;
   const ctx = octx;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.clearRect(0, 0, overC.width, overC.height);
+  ctx.clearRect(0, 0, drwC.width, drwC.height);
   HITS = [];
   if(!DATA || !CW) return;
   const px = V.k;
@@ -509,8 +509,12 @@ function mapTick(t){
   const show = !!G && !!DATA && !UI.loading;
   if(ui.hidden === show){ ui.hidden = !show; if(show){ MM.full = true; MM.b = -1; renderModes(); } }
   if(!show) return;
+  if(!MM.ro && window.ResizeObserver){   // opnieuw plaatsen als er in de dock iets van maat verandert, niet steeds nameten
+    MM.ro = new ResizeObserver(() => { MM.layD = true; }); for(const el of [ui, ...$('dock').children]) MM.ro.observe(el);
+  }
+  if(MM.layD || t - MM.layT > (MM.ro ? 4000 : 300)){ MM.layD = false; MM.layT = t; layoutMapUI(); }
   if(t - MM.lay > 300){
-    MM.lay = t; layoutMapUI();
+    MM.lay = t;
     const m = mapMode();
     if(m !== MM.lm){ MM.lm = m; renderModes(); }
     if(m === 'sup' || m === 'dip' || m === 'ind'){   // deze modi hangen af van de spelstand: af en toe verversen

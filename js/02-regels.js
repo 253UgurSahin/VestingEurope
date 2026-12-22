@@ -392,10 +392,14 @@ function frontPick(list, W){   // list: [unit, kracht, breedte] → de sterkste 
 // zeeoverwicht: havens tegenover een veel zwakkere vijand overzee worden over zee bevoorraad (×2), zodat een landingsleger
 // zich kan verzamelen. Alleen voor de sterkste partij: de verdediger van een eiland krijgt dit niet.
 let PORTC = {day:-1, m:{}};
+// buren over zee, per provincie één keer uitgezocht (de meeste provincies hebben er geen: dan zijn we meteen klaar)
+let SEAN = {}, SEAN_D = null;
+function seaNb(p){ if(SEAN_D !== DATA){ SEAN = {}; SEAN_D = DATA; } return SEAN[p] ||= ADJ[p].filter(n => SEA.has(ek(p, n))); }
 function portW(p, c){
+  const sn = seaNb(p); if(!sn.length) return false;
   if(PORTC.day !== G.day || PORTC.g !== G || PORTC.v !== WARV) PORTC = {day:G.day, g:G, v:WARV, m:{}};
   const k = p + c; let v = PORTC.m[k]; if(v !== undefined) return v;
-  v = false; for(const n of ADJ[p]) if(SEA.has(ek(p, n)) && atWar(c, G.ctrl[n]) && armyPow(c) >= 1.5 * armyPow(G.ctrl[n])){ v = true; break; }
+  v = false; for(const n of sn) if(atWar(c, G.ctrl[n]) && armyPow(c) >= 1.5 * armyPow(G.ctrl[n])){ v = true; break; }
   return PORTC.m[k] = v;
 }
 let SUPCC = {day:-1, m:{}};
