@@ -21,7 +21,7 @@ let GRP = null, FRONT_SKIP = null, OPOF = new Map();   // GRP: alleen deze divis
 
 /* ---- hulpjes ---- */
 const armyU = a => a.ids.map(unitById).filter(Boolean);
-const armyBy = id => (G.armies || []).find(a => a.id === id) || null;
+const armyBy = id => (G.armies || []).find(a => a.id === id) || null, legNr = a => a.id < 1e6 ? a.id : parseInt(a.nm, 10) || '+';   // legNr: een leger dat een gast net maakt heeft heel even een voorlopig nummer (15b)
 const uDest = u => u.path.length ? u.path[u.path.length - 1] : u.loc;
 const opFree = u => !u.att && !u.path.length && !u.man && !u.hold && !u.gst && u.t !== 'para';
 const opAt = us => { let x = 0, y = 0; for(const u of us){ const a = P[u.loc].a; x += a[0]; y += a[1]; } return us.length ? [x/us.length, y/us.length] : null; };
@@ -246,7 +246,7 @@ function cmdSane(){
     G.bq = arr(G.bq).filter(b => isO(b) && hasK(BLD, b.k) && prov(b.p)).slice(0, BQ_MAX); for(const b of G.bq) b.pr = num(b.pr, 0, 0, 1e5);
     const h = obj(G.bld); G.bld = {}; for(const p in h) if(prov(p) && isO(h[p])) G.bld[p] = h[p]; if(!hasK(ECO, G.eco)) G.eco = 'mix'; G.bank = num(G.bank, 0, 0, 1e5);
   }
-  if(G.res != null){ const r = obj(G.res), lv = obj(r.lv), kp = obj(r.keep); r.lv = {}; r.keep = {}; for(const k in RES){ if(lv[k]) r.lv[k] = Math.round(num(lv[k], 0, 0, 3)); if(kp[k]) r.keep[k] = num(kp[k], 60, 0, 999); } r.slots = arr(r.slots).filter(s => isO(s) && hasK(RES, s.k)).slice(0, 4); for(const s of r.slots){ s.t = num(s.t, 60, 1, 999); s.d = num(s.d, s.t, 0, s.t); } if(r.sp != null) r.sp = num(r.sp, 0, 0, 1e5); G.res = r; }
+  if(G.res != null){ const r = obj(G.res), lv = obj(r.lv), kp = obj(r.keep); r.lv = {}; if(r.keep != null) r.keep = {}; for(const k in RES){ if(lv[k]) r.lv[k] = Math.round(num(lv[k], 0, 0, 3)); if(kp[k]) r.keep[k] = num(kp[k], 60, 0, 999); } r.slots = arr(r.slots).filter(s => isO(s) && hasK(RES, s.k)).slice(0, 4); for(const s of r.slots){ s.t = num(s.t, 60, 1, 999); s.d = num(s.d, s.t, 0, s.t); } if(r.sp != null) r.sp = num(r.sp, 0, 0, 1e5); G.res = r; }
   if(G.infra != null){ const o = obj(G.infra); G.infra = {}; for(const p of PIDS) G.infra[p] = num(o[p], 2, 1, 5); }
   G.off = uniq(arr(G.off)).filter(o => hasK(CN, o.c) && prov(o.goal)); for(const o of G.off){ o.ids = ids(o.ids); o.A = provs(o.A); o.rt = provs(o.rt); if(!o.rt.length) o.rt = [o.goal]; o.k = 'att'; o.st = o.st === 'go' ? 'go' : 'prep'; for(const k of ['pr', 'm', 'd0', 'dgo', 'see']) o[k] = num(o[k], 0, 0, 1e6); }
   G.weak = arr(G.weak).filter(w => isO(w) && hasK(CN, w.c) && Number.isFinite(w.t)); for(const w of G.weak) w.ps = provs(w.ps);

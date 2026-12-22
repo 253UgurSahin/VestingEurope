@@ -34,8 +34,10 @@ Upload de inhoud van de repo naar een map op je website (de hoofdmap of een subm
 
 Het spel draait bij wie de kamer opent (de gastheer). De anderen, tot drie, doen mee met een code van zes tekens of een link,
 sturen bevelen en krijgen steeds alleen door wat er veranderd is. `online/relay.php` geeft alleen berichten door: het bewaart ze
-in de tijdelijke map van de server en ruimt een kamer op na drie uur stilte. Er zijn geen accounts en er wordt niets van
-spelers bewaard, behalve de naam die ze zelf invullen. De gastheer controleert elk bevel van een gast.
+in de tijdelijke map van de server en ruimt een kamer op na drie uur stilte (een kwartier als er nooit iemand bij kwam). Er zijn
+geen accounts en er wordt niets van spelers bewaard, behalve de naam die ze zelf invullen. De gastheer controleert elk bevel van
+een gast en kan iemand wegsturen; de kamer krijgt dan een nieuwe code. De grenzen (100 kamers tegelijk, vier spelers per kamer,
+hoeveel er mag blijven liggen) staan bovenin `online/relay.php`.
 
 ## Opbouw van de code
 
@@ -81,8 +83,8 @@ npm test
 De tests (`tests/`) openen de echte pagina met CSP in Chromium: laden zonder fouten en zonder verzoeken naar andere sites,
 200 dagen spelen in alle speelstijlen, start in 1939, eigen spel, opslaan en laden als bestand, opschonen van geladen tekst en
 beschadigde spellen, foutmelding bij een ontbrekende kaart, telefoonformaat, de opdrachten en de aanvalskans in Commandant, en
-samen spelen met twee browsers via beide doorgeefluiken (het PHP-deel wordt overgeslagen als PHP ontbreekt). Op GitHub draaien
-ze bij elke push (`.github/workflows/tests.yml`).
+samen spelen met meerdere browsers via beide doorgeefluiken, ook als de verbinding wegvalt (het PHP-deel wordt overgeslagen als
+PHP ontbreekt). Op GitHub draaien ze bij elke push (`.github/workflows/tests.yml`).
 
 ## Wat zit erin
 

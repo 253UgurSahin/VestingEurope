@@ -5,8 +5,11 @@
    - Een gast stuurt zijn bevelen op (act → ACTNET) en krijgt een paar keer per seconde wat er veranderd is. Zijn eigen bevelen ziet hij
      meteen: die worden bovenop de laatste stand van de gastheer gezet tot die ze heeft uitgevoerd.
    - Ertussen zit een doorgeefluik op dezelfde website: online/relay.php (hosting) of tools/server.js (thuis). Dat kent het spel niet.
+   - Maakt een gast een leger of vloot, dan heeft die bij hem een voorlopig nummer (NET_TMP + het nummer van zijn bericht) tot de gastheer
+     het echte nummer teruggeeft. Zo komt een vervolgbevel nooit bij een leger terecht dat een ander op hetzelfde moment maakte.
    - Niets van een ander wordt blind vertrouwd: de gastheer controleert elk bevel (NETA), een gast schoont alles op wat binnenkomt (netSchoon). */
-const NET_V = 1, NET_URL = 'online/relay.php', NET_WEG = 15, NET_KL = ['#E9C46A', '#5BC0EB', '#F58549', '#9BE564', '#D08CE8'];   // NET_V: ophogen als bevelen of de spelstand veranderen · NET_WEG: zo lang stil = weg
+const NET_V = 1, NET_URL = 'online/relay.php', NET_WEG = 15, NET_TMP = 1e6, NET_KL = ['#E9C46A', '#5BC0EB', '#F58549', '#9BE564', '#D08CE8'];   // NET_V: ophogen als bevelen of de spelstand veranderen · NET_WEG: zo lang stil = weg
+const netEp = () => Math.random().toString(36).slice(2, 10), netCode = c => typeof c === 'string' && /^[A-HJ-NP-Z2-9]{6}$/.test(c);
 const netKl = i => NET_KL[(i - 1) % NET_KL.length], netNu = () => performance.now();
 const NETP = {att:['zwaard', 'Val hier aan'], def:['schild', 'Verdedig hier'], kijk:['oog', 'Kijk hier'], top:['ster', 'Goed gedaan']};   // aanwijzen op de kaart
 const OL = {kan:null, bezig:'', fout:'', code:'', nm:(() => { try{ return localStorage.getItem('ve_naam') || ''; }catch(e){ return ''; } })()};
@@ -55,10 +58,11 @@ function netPatch(a, d){   // geeft de nieuwe waarde terug (past a waar mogelijk
   return o;
 }
 // alles wat van een ander komt: geen tekens waar je HTML mee maakt en geen sleutels waarmee je aan ingebouwde dingen kunt komen (een > mag wel: G.kill heeft sleutels als 'de>lu', en zonder < of " doet die niets)
-function netSchoon(v, n){
-  if(typeof v === 'string') return /[<"`]/.test(v) ? v.replace(/[<"`]/g, '') : v; if(!v || typeof v !== 'object') return v; if((n || 0) > 20) throw new Error('te diep');
-  if(Array.isArray(v)){ for(let i = 0; i < v.length; i++) v[i] = netSchoon(v[i], (n || 0) + 1); return v; }
-  for(const k of Object.keys(v)) if(k === '__proto__' || k === 'constructor' || k === 'prototype' || /[<"`]/.test(k)) delete v[k]; else v[k] = netSchoon(v[k], (n || 0) + 1);
+// max: geen getal groter dan dit (echte getallen in de stand blijven onder de honderdduizend; een reusachtig getal kan de pagina laten vastlopen)
+function netSchoon(v, n, max){
+  if(typeof v === 'string') return /[<"`]/.test(v) ? v.replace(/[<"`]/g, '') : v; if(!v || typeof v !== 'object') return max && typeof v === 'number' ? clamp(v, -max, max) : v; if((n || 0) > 20) throw new Error('te diep');
+  if(Array.isArray(v)){ for(let i = 0; i < v.length; i++) v[i] = netSchoon(v[i], (n || 0) + 1, max); return v; }
+  for(const k of Object.keys(v)) if(k === '__proto__' || k === 'constructor' || k === 'prototype' || /[<"`]/.test(k)) delete v[k]; else v[k] = netSchoon(v[k], (n || 0) + 1, max);
   return v;
 }
 /* ---- inpakken: soort (v = hele stand, f = verschil, a = bevel) + z (gecomprimeerd) of j (gewoon) + inhoud ---- */
@@ -72,7 +76,7 @@ async function netPak(soort, o, zip){
   const s = JSON.stringify(o); if(!zip || !netZip || s.length < 1500) return soort + 'j' + s;
   const u = await netPers(CompressionStream, new TextEncoder().encode(s)); let b = ''; for(let i = 0; i < u.length; i += 8192) b += String.fromCharCode(...u.subarray(i, i + 8192)); return soort + 'z' + btoa(b);
 }
-async function netUitpak(s){ let t = s.slice(2); if(s[1] === 'z'){ const b = atob(t), u = new Uint8Array(b.length); for(let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); t = new TextDecoder().decode(await netPers(DecompressionStream, u)); } return netSchoon(JSON.parse(t)); }
+async function netUitpak(s){ let t = s.slice(2); if(s[1] === 'z'){ const b = atob(t), u = new Uint8Array(b.length); for(let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); t = new TextDecoder().decode(await netPers(DecompressionStream, u)); } return netSchoon(JSON.parse(t), 0, 1e6); }
 
 /* ---- verbinding ---- */
 async function netPost(o){
@@ -93,10 +97,11 @@ async function netLus(lus){
     renderOl(); await netWacht(NET.hapert ? Math.min(NET.hapert > 20 ? 8000 : 2500, 400*2**NET.hapert) : NET.haast ? 120 : netTempo());
   }
 }
-const netIk = () => ({r:NET.r, q:NET.q, z:netZip ? 1 : 0, p:UI.info || (isTouch ? null : HOVER) || null, a:UI.army || 0});   // wat de anderen van mij zien
+const netIk = () => ({r:NET.r, q:NET.q, z:netZip ? 1 : 0, p:UI.info || (isTouch ? null : HOVER) || null, a:UI.army || 0, ...(NET.rol === 'gastheer' ? {c:NET.code} : {})});   // wat de anderen van mij zien
 function netWie(p){   // de spelerslijst bijwerken; meldt wie erbij komt of weg is
   const was = new Set(netAnder().map(x => x.i)), had = NET.pl.length > 0, n = v => Number.isSafeInteger(v) && v >= 0 ? v : 0;
   NET.pl = p.map(([i, nm, w, s]) => { s = s && typeof s === 'object' ? s : {}; return {i:n(i), n:netSchoon(String(nm)).slice(0, 16) || 'Speler', w:n(w), s:{r:n(s.r), q:n(s.q), z:!!s.z, a:n(s.a), p:typeof s.p === 'string' && hasK(P, s.p) ? s.p : null}}; });
+  const h = p.find(x => x[0] === 1); if(NET.rol === 'gast' && h && h[3] && netCode(h[3].c) && h[3].c !== NET.code){ NET.code = h[3].c; netBewaar(); sheetSig = ''; }   // de gastheer heeft iemand weggestuurd: nieuwe code
   const nu = netAnder(); if(had || NET.rol === 'gastheer') for(const x of nu) if(!was.has(x.i) && G){ toast(x.n + ' doet mee', 'good', 'ol'); sfx('card'); }
   for(const i of was) if(!nu.some(x => x.i === i) && NET.rol === 'gastheer'){ const x = NET.pl.find(y => y.i === i); toast((x ? x.n : 'Je vriend') + ' is weg', '', 'ol'); }
   overDirty = true;
@@ -114,21 +119,26 @@ function netNa(k, v, van){   // na een bevel van wie dan ook: meteen doorgeven, 
   if(k === 'pauze' && NET.rol === 'gastheer' && netAnder().length){ const t = netNaam(van) + (v[0] ? ' pauzeert' : ' speelt verder'); if(NET.ev.length < 12) NET.ev.push(['t', t, '', 'olp', van, 0]); if(van !== NET.id) toast(t, '', 'olp'); }
   netWek();
 }
+function netOpnieuw(){ NET.uit = []; NET.last = null; NET.qd = {}; NET.ev = []; NET.res = []; NET.ep = netEp(); }   // vanaf hier een nieuwe reeks: iedereen krijgt de hele stand (nieuwe ep: ook wie denkt dat hij niets gemist heeft)
+const netMis = why => { if(why === 'weg' || why === 'dicht') return true; throw new Error('doorgeefluik: ' + why); };   // die twee zijn definitief; al het andere (een volle schijf, een foutje) is een hapering en gaat over
 async function netGastheer(lus){
   const zien = netAnder(), stuur = async (s, o) => { const b = await netPak(s, o, zien.every(p => p.s.z)); NET.uit.push([++NET.seq, b]); return NET.seq; };
+  for(const i in NET.qd) if(!zien.some(p => p.i === +i)) delete NET.qd[i];   // even weg geweest: bij terugkomst de hele stand
   if(NET.klaar && G && zien.length){
     let d; if(NET.last){ d = netDiff(NET.last, G); if(d) NET.last = netCopy(G); if(d || NET.ackV || NET.ev.length){ const f = {d, a:{...NET.van}, r:NET.res, e:NET.ev}; NET.res = []; NET.ev = []; NET.ackV = false; await stuur('f', f); } }
-    const vraagt = zien.filter(p => p.s.q && NET.qd[p.i] !== p.s.q);   // net binnen, of iets gemist: de hele stand
-    if(vraagt.length || NET.uit.length > 90){ if(!NET.last) NET.last = netCopy(G); const s = await stuur('v', {v:NET_V, e:NET.ep, m:MAPNAME, G:NET.last, a:{...NET.van}}); for(const p of NET.uit.length > 90 ? zien : vraagt){ NET.qd[p.i] = p.s.q; NET.vanaf[p.i] = s; } }
-  } else if(!zien.length){ NET.last = null; NET.ev = []; NET.res = []; NET.uit = []; NET.qd = {}; }
+    const vraagt = zien.filter(p => p.s.q && NET.qd[p.i] !== p.s.q), vol = NET.uit.length > 90;   // net binnen of iets gemist, of een lange storing: de hele stand
+    if(vraagt.length || vol){ if(vol) NET.uit = []; if(!NET.last) NET.last = netCopy(G); const s = await stuur('v', {v:NET_V, e:NET.ep, m:MAPNAME, G:NET.last, a:{...NET.van}, r:NET.res}); for(const p of vol ? zien : vraagt){ NET.qd[p.i] = p.s.q; NET.vanaf[p.i] = s; } }
+  } else if(!zien.length){ NET.ev = []; NET.res = []; if(NET.last || NET.uit.length) netOpnieuw(); }
   if(NET.lus !== lus) return;
   let weg = NET.seq + 1; for(const p of zien) if(NET.vanaf[p.i]) weg = Math.min(weg, Math.max(p.s.r + 1, NET.vanaf[p.i])); else weg = 0;
   const o = []; let n = 0; for(const x of NET.uit) if(x[0] > NET.l && (!n || n + x[1].length < 1.2e6)){ o.push(x); n += x[1].length; }
-  const r = await netPost({a:'sync', code:NET.code, tok:NET.tok, s:netIk(), o, d:weg, n:NET.van}); if(NET.lus !== lus) return;
-  if(!r.ok){ if(r.why === 'groot'){ NET.uit = []; NET.last = null; NET.qd = {}; return; } netKlaar(); toast('De kamer is gesloten', '', 'ol'); return; }
+  const r = await netPost({a:'sync', kamer:NET.kamer, tok:NET.tok, s:netIk(), o, d:weg, n:NET.van}); if(NET.lus !== lus) return;
+  if(!r.ok){ if(r.why === 'groot' || r.why === 'bericht') netOpnieuw(); if(netMis(r.why)){ netKlaar(); toast('De kamer is gesloten', '', 'ol'); } return; }
   if(!NET.klaar){ NET.klaar = true; NET.seq = Math.max(NET.seq, r.l); } NET.l = r.l; NET.uit = NET.uit.filter(x => x[0] >= weg || x[0] > r.l); if(NET.uit.some(x => x[0] > NET.l)) NET.haast = true;
   netWie(r.p); netKlok(netAnder().length > 0);
-  for(const [van, seq, b] of r.i) if(seq > (NET.van[van] || 0)){ NET.van[van] = seq; NET.ackV = true; netDoe(van, seq, b); }
+  // bevelen uitvoeren: per gast een handvol per ronde (de rest blijft op het doorgeefluik liggen) en daarna één keer tekenen
+  const tel = {}; let deed = false; for(const [van, seq, b] of r.i) if(seq > (NET.van[van] || 0)){ if((tel[van] = (tel[van] || 0) + 1) > 25) continue; NET.van[van] = seq; NET.ackV = true; if(netDoe(van, seq, b)) deed = true; }
+  if(r.i.length) netBewaar(); if(deed){ overDirty = true; stripSig = null; cardSig = ''; sheetSig = ''; renderAll(); }
   if(r.i.length || netAnder().some(p => p.s.q && NET.qd[p.i] !== p.s.q)) NET.haast = true;
 }
 // bevelen die een gast mag geven: [controle per waarde (of van alle waarden samen), 1 = de gast ziet het resultaat meteen]
@@ -138,21 +148,25 @@ const NETA = {
   plan:[[nN, nS('att', 'def', 'vrij'), nO(nP)], 1], opt:[[nN, nS('bz', 'pa', 'ro', 'wait'), nB], 1], go:[[nN], 0], halt:[[nN], 1], neu:[[nO(nL)], 1], naar:[[nN, nL], 1], split:[[nN], 1], bij:[[nN], 1], baas:[[nN], 0], vrij:[[nL], 1], red:[[nN], 0],
   rq:[[v => typeof v === 'string' && (hasK(SHIPC, v) || hasK(ITEMS, v)), nO(nN), v => nN(v) && v >= 1 && v <= 5], 1], rqd:[[nN, nO(v => typeof v === 'string')], 1], bld:[[nK(BLD), nP], 1], bldd:[[nN, nO(nP)], 1], eco:[[nK(ECO)], 1], res:[[nK(RES)], 1], auto:[[nS('prod', 'bld', 'res', 'act', 'air'), nB], 1],
   lucht:[[nK(AMODE)], 1], vloot:[v => nN(v[0]) && (v[1] === 'm' ? nK(NMODE)(v[2]) : v[1] === 'z' ? nN(v[2]) && v[2] < navZones().length : v[1] === 's' || v[1] === 'b'), 1],
-  spec:[[nK(SPECIALS), nO(nP)], 0], oorlog:[[nC], 0], breek:[[nC], 0], doel:[[nC], 0], deal:[[nC, nS('keep', 'white', 'give')], 0], atoom:[[], 0],
+  spec:[v => nK(SPECIALS)(v[0]) && (v[0] === 'blitz' || v[0] === 'mobil' ? v[1] == null : nP(v[1])), 0], oorlog:[[nC], 0], breek:[[nC], 0], doel:[[nC], 0], deal:[[nC, nS('keep', 'white', 'give')], 0], atoom:[[], 0],
   dip:[v => nS('imp', 'pact', 'pactx', 'access', 'accessx', 'ally', 'allyx', 'call', 'lend', 'ask', 'fab', 'loan', 'give', 'recall', 'dbrk')(v[0]) && nC(v[1]) && v[1] !== G.player && (v[0] === 'call' ? nC(v[2]) : v[0] === 'lend' ? nS('0', '10', '20', '30')(v[2]) : v[2] == null) && nO(nL)(v[3]), 0],
   halte:[[nL], 1], weg:[[nL], 0], spring:[[nL, nP], 0], vlieg:[[nL, nP], 1], loop:[[nL, nP], 1], pauze:[[nB], 1], tempo:[[v => nN(v) && v >= 1 && v <= 4], 1],
   kaart:[[v => typeof v === 'string' && v.length < 60, nS('yes', 'no', 'conf', 'fight', 'back', 'sign', 'ok'), nO(x => typeof x === 'object' && Array.isArray(x.sel) && x.sel.every(nP) && Array.isArray(x.s) && x.s.length < 20)], 0]
 };
 const netMag = (k, v) => { const c = hasK(NETA, k) ? NETA[k] : null; return !!c && Array.isArray(v) && (typeof c[0] === 'function' ? v.length < 6 && c[0](v) : v.length <= c[0].length && c[0].every((f, i) => f(v[i]))); };
-function netDoe(van, seq, b){   // een bevel van een gast uitvoeren
-  let k, v; try{ [k, v] = netSchoon(JSON.parse(b.slice(2))); }catch(e){ return; }
-  if(k === 'wijs'){ if(Array.isArray(v) && nK(NETP)(v[0]) && nP(v[1])) netWijs(van, v[0], v[1]); return; }
-  if(!G || G.over || !stratOn() || !netMag(k, v)){ NET.res.push([van, seq, false]); return; }
-  const uc = UI.conf, c0 = G.cards && G.cards[0] ? cardKey(G.cards[0]) : ''; let r = false; NET.door = van; NET.voor = !!NETA[k][1];
+// op welke plek in een bevel een leger- of vlootnummer staat, en welke bevelen er een teruggeven (en voor welke keuze op het scherm)
+const NETH = {plan:0, opt:0, go:0, halt:0, naar:0, split:0, bij:0, baas:0, vloot:0, rq:1}, NETI = {neu:['army', 'rqA'], split:['army', 'rqA'], bij:['army', 'rqA'], vloot:['fleet']};
+const netHer = (k, v, m) => { const i = hasK(NETH, k) ? NETH[k] : -1; if(i >= 0 && m && hasK(m, v[i])) v[i] = m[v[i]]; };   // voorlopig nummer → echt nummer
+function netDoe(van, seq, b){   // een bevel van een gast uitvoeren; geeft terug of er opnieuw getekend moet worden
+  let k, v; try{ [k, v] = netSchoon(JSON.parse(b.slice(2))); }catch(e){ return false; }
+  if(k === 'wijs'){ if(Array.isArray(v) && nK(NETP)(v[0]) && nP(v[1])) netWijs(van, v[0], v[1]); return false; }
+  if(Array.isArray(v)) netHer(k, v, NET.her[van]); if(!G || G.over || !stratOn() || !netMag(k, v)) return false;
+  const uc = UI.conf, c0 = G.cards && G.cards[0] ? cardKey(G.cards[0]) : ''; let r = false; stratSync(); opIndex(); NET.door = van; NET.voor = !!NETA[k][1];
   try{ r = ACT[k](...v); }catch(e){ console.warn('[Vesting Europa] bevel van een gast:', k, e); }finally{ NET.door = 0; NET.voor = false; }
   if(uc && !UI.conf && G.cards[0] && G.cards[0].k === 'conf' && cardKey(G.cards[0]) === c0) UI.conf = uc;   // de gastheer was zelf aan het onderhandelen over een andere vrede
   if(r !== false) netNa(k, v, van);
-  if(typeof r === 'number' || r === false) NET.res.push([van, seq, r]); overDirty = true; stripSig = null; cardSig = ''; sheetSig = ''; renderAll();
+  if(typeof r === 'number' && hasK(NETI, k)){ NET.res.push([van, seq, r]); const m = NET.her[van] ||= {}, h = Object.keys(m); m[NET_TMP + seq] = r; if(h.length > 40) delete m[h[0]]; }
+  return true;
 }
 // tabblad niet in beeld: de browser tekent dan niet, maar zolang er vrienden meespelen loopt het spel door op een eigen klok (js/klok.js)
 function netKlok(aan){ if(aan === !!NET.klok) return; if(NET.klok){ NET.klok.terminate(); NET.klok = null; return; } try{ NET.klok = new Worker('js/klok.js'); NET.klok.onmessage = netTik; NET.kt = netNu(); }catch(e){} }
@@ -165,23 +179,26 @@ function netTik(){
 /* ---- een gast ---- */
 async function netGast(lus){
   if(NET.wil && netNu() - NET.qt > 6000){ NET.q++; NET.qt = netNu(); }
-  const o = NET.uit.filter(x => x[0] > NET.l).slice(0, 200).map(x => [x[0], x[1]]), r = await netPost({a:'sync', code:NET.code, tok:NET.tok, s:netIk(), o, d:NET.uit.length ? NET.uit[0][0] : NET.seq + 1, n:NET.r});
-  if(NET.lus !== lus) return; if(!r.ok){ netKlaar(r.why); return; }
+  const o = NET.uit.filter(x => x[0] > NET.l).slice(0, 100).map(x => [x[0], x[1]]), r = await netPost({a:'sync', kamer:NET.kamer, tok:NET.tok, s:netIk(), o, d:NET.ack + 1, n:NET.r});   // d: alleen wat de gastheer heeft uitgevoerd mag weg
+  if(NET.lus !== lus) return; if(!r.ok){ if(r.why === 'groot' || r.why === 'bericht'){ NET.uit = []; NET.vuil = true; } if(netMis(r.why)) netKlaar(r.why); return; }
   if(!NET.klaar){ NET.klaar = true; for(const x of NET.uit) x[0] += r.l; NET.seq += r.l; } NET.l = Math.max(NET.l, r.l); netWie(r.p); if(NET.uit.some(x => x[0] > NET.l)) NET.haast = true;
   let ks = new Set(), nieuw = false, res = [], ev = []; if(r.m) NET.haast = true;
   for(const [, seq, b] of r.i){
     if(seq <= NET.r) continue; const gat = seq !== NET.r + 1; NET.r = seq;
-    if(b[0] === 'v'){ const x = await netUitpak(b); if(NET.lus !== lus) return; if(!NET.wil && !gat && x.e === NET.ep) continue; if(!await netStand(x)) return; if(NET.lus !== lus) return; NET.wil = false; ks = null; nieuw = true; netAck(x.a); }
+    if(b[0] === 'v'){ const x = await netUitpak(b); if(NET.lus !== lus) return; if(!NET.wil && !gat && x.e === NET.ep){ netAck(x.a, x.r); continue; } if(!await netStand(x)) return; if(NET.lus !== lus) return; NET.wil = false; ks = null; nieuw = true; netAck(x.a, x.r); }
     else if(NET.wil || gat){ if(!NET.wil){ NET.wil = true; NET.q++; NET.qt = netNu(); NET.haast = true; } }
     else { const f = await netUitpak(b); if(NET.lus !== lus) return; if(f.d){ NET.sh = netPatch(NET.sh, f.d); if(ks) for(const k in f.d) if(k === '_w') for(const w of f.d._w) ks.add(w); else ks.add(k); } nieuw = true; if(Array.isArray(f.r)) res.push(...f.r); if(Array.isArray(f.e)) ev.push(...f.e); netAck(f.a, res); }
   }
-  if(!nieuw || !G) return; NET.tf = netNu(); netToon(ks);
+  if(!nieuw || !G) return; NET.tf = netNu(); try{ netToon(ks); }catch(e){ NET.wil = true; NET.q++; NET.qt = netNu(); throw e; }   // onbruikbaar: vraag de hele stand
   for(const e of ev) if(Array.isArray(e)){ if(e[0] === 't' && e[4] !== NET.id && (!e[5] || e[5] === NET.id)) toast(String(e[1]), String(e[2]), String(e[3]) || undefined); else if(e[0] === 'p' && e[1] !== NET.id && hasK(NETP, e[2]) && nP(e[3])) netPing(e[1], e[2], e[3]); }
 }
-// de gastheer heeft mijn bevelen tot en met dit nummer uitgevoerd; een nieuw leger of een nieuwe vloot kan daar een ander nummer hebben gekregen
+// de gastheer heeft mijn bevelen tot en met dit nummer uitgevoerd; een nieuw leger of een nieuwe vloot heeft nu zijn echte nummer
 function netAck(a, res){
-  const n = a && nN(a[NET.id]) ? a[NET.id] : 0;
-  for(const x of res || []) if(Array.isArray(x) && x[0] === NET.id && nN(x[2])){ const y = NET.uit.find(z => z[0] === x[1]); if(y && typeof y[5] === 'number' && y[5] !== x[2]) for(const k of y[2] === 'vloot' ? ['fleet'] : ['army', 'rqA']) if(UI[k] === y[5]) UI[k] = x[2]; }
+  const n = a && nN(a[NET.id]) ? a[NET.id] : 0; NET.ack = Math.max(NET.ack, n);
+  for(const x of res || []) if(Array.isArray(x) && x[0] === NET.id && nN(x[2])){
+    const y = NET.uit.find(z => z[0] === x[1]); if(!y || !hasK(NETI, y[2]) || typeof y[5] !== 'number' || y[5] === x[2]) continue; for(const k of NETI[y[2]]) if(UI[k] === y[5]) UI[k] = x[2];
+    if(y[5] > NET_TMP) for(const z of NET.uit) if(z[0] > x[1]) netHer(z[2], z[3], {[y[5]]:x[2]});
+  }
   if(NET.uit.some(x => x[0] <= n)){ NET.uit = NET.uit.filter(x => x[0] > n); NET.vuil = true; }
 }
 async function netStand(x){   // de hele stand: bij binnenkomst, en als er iets gemist is
@@ -199,6 +216,8 @@ function netToon(ks){   // de nieuwe stand laten zien (ks: wat er veranderd is),
   if(!ks || ks.has('units')) for(const u of G.units) if(u.path.length) ou.set(u.id, u);
   for(const k of Object.keys(G)) if(!hasK(S, k)) delete G[k];
   for(const k of Object.keys(S)) if(!ks || ks.has(k)) G[k] = S[k] && typeof S[k] === 'object' ? JSON.parse(JSON.stringify(S[k])) : S[k];
+  if(!hasK(CN, G.player) || !Number.isFinite(G.day) || !G.ctrl || !PIDS.every(p => hasK(CN, G.ctrl[p])) || !G.nations || !CIDS.every(c => G.nations[c] && typeof G.nations[c] === 'object')) throw new Error('onbruikbare stand');
+  soortSchoon(G); cmdSane(); G.speed = clamp(Math.round(G.speed) || 1, 1, 4); G.frac = Number.isFinite(G.frac) ? clamp(G.frac, 0, 1) : 0;   // ook een verschil van de gastheer nakijken: de velden waar het spel op rekent kloppen altijd
   if(!ks || ks.has('units')){
     G.units = (G.units || []).filter(u => u && P[u.loc] && CN[u.c] && Array.isArray(u.path) && Number.isFinite(u.hp));
     for(const u of G.units){ const o = ou.get(u.id); if(o && o.loc === u.loc && o.path[0] === u.path[0] && o.prog > u.prog && o.prog - u.prog < 0.35) u.prog = o.prog; }   // net iets vooruitgelopen: niet terugspringen
@@ -209,14 +228,15 @@ function netToon(ks){   // de nieuwe stand laten zien (ks: wat er veranderd is),
   if(!ks || ks.has('wars')) warsChanged(); if(!ks || NET_DIP.some(k => ks.has(k))) dipChanged(); else { DIPV++; RELC.day = -1; } if(!ks || NET_BASIS.some(k => ks.has(k))) baseDirty = true;
   buildIdx(); stratSync(); opIndex();
   // mijn eigen bevelen die de gastheer nog niet heeft gedaan: nog een keer, zonder geluid of meldingen
-  const mijn = NET.uit.filter(x => x[4]); if(mijn.length){ const uc = UI.conf, us = UI.sel; STIL = true; try{ for(const x of mijn) try{ ACT[x[2]](...x[3]); }catch(e){} }finally{ STIL = false; } if(uc) UI.conf = uc; UI.sel = us; NET.vuil = true; }
+  const mijn = NET.uit.filter(x => x[4]); if(mijn.length){ const uc = UI.conf, us = UI.sel; STIL = true; try{ for(const x of mijn){ NET.tmp = NET_TMP + x[0]; try{ ACT[x[2]](...x[3]); }catch(e){} } }finally{ STIL = false; NET.tmp = 0; } if(uc) UI.conf = uc; UI.sel = us; NET.vuil = true; }
   if(G.cards.length > nk && !NET.klr.size) sfx('card'); if(G.won && !NET.won){ NET.won = true; UI.winShown = true; sfx('win'); } if(UI.army && !armyBy(UI.army)) UI.army = null;
   newsSig = null; overDirty = true; sheetSig = ''; stripSig = null; renderAll();
 }
 function netStuur(k, v){   // ACTNET: een bevel van mij, als gast
   if(!hasK(NETA, k)) return false; v = JSON.parse(JSON.stringify(v)); while(v.length && v[v.length - 1] === null) v.pop();
+  if(NET.uit.length >= 60){ toast('Even wachten: ' + netNaam(1) + ' heeft je vorige bevelen nog niet', '', 'ol'); return false; }
   const kies = k === 'kaart' && (v[1] === 'conf' || v[1] === 'back'), voor = kies || NETA[k][1] ? 1 : 0; let r = 'net';
-  if(!netMag(k, v)) return false; if(voor){ try{ r = ACT[k](...v); }catch(e){ r = false; } NET.vuil = true; overDirty = true; if(r === false || r === 0) return r; }
+  if(!netMag(k, v)) return false; if(voor){ NET.tmp = NET_TMP + NET.seq + 1; try{ r = ACT[k](...v); }catch(e){ r = false; }finally{ NET.tmp = 0; } NET.vuil = true; overDirty = true; if(r === false || r === 0) return r; }
   else if(k === 'kaart'){ NET.klr.set(v[0], netNu()); G.cards = G.cards.filter(c => cardKey(c) !== v[0]); UI.conf = null; cardSig = ''; NET.vuil = true; }
   NET.uit.push([++NET.seq, 'aj' + JSON.stringify([k, v]), k, v, voor, r]); netWek(); return r;
 }
@@ -236,16 +256,16 @@ function netTeken(ctx, u1){
 
 /* ---- beginnen, hervatten en stoppen ---- */
 function netBegin(rol, d){
-  netKlok(false); Object.assign(NET, {rol, code:d.code, tok:d.tok, id:d.id, lus:{}, klaar:false, t0:netNu(), tl:0, tf:netNu(), hapert:0, haast:false, dicht:null, seq:0, l:0, uit:[], pl:[], pings:[], ev:[], res:[], van:{}, qd:{}, vanaf:{}, ackV:false, last:null, ep:Math.random().toString(36).slice(2, 10),
+  netKlok(false); Object.assign(NET, {rol, code:d.code, kamer:d.kamer, tok:d.tok, id:d.id, lus:{}, klaar:false, t0:netNu(), tl:0, tf:netNu(), hapert:0, haast:false, dicht:null, seq:0, l:0, ack:0, uit:[], pl:[], pings:[], ev:[], res:[], van:d.van || {}, her:{}, qd:{}, vanaf:{}, ackV:false, last:null, ep:netEp(),
     r:0, q:rol === 'gast' ? 1 + Math.floor(Math.random()*1e6) : 0, qt:netNu(), wil:true, sh:null, vuil:false, won:false, klr:new Map()});
   ACTNET = rol === 'gast' ? netStuur : null; netBewaar(); netLus(NET.lus);
 }
-const netBewaar = () => { try{ sessionStorage.setItem('ve_online', JSON.stringify({rol:NET.rol, code:NET.code, tok:NET.tok, id:NET.id})); }catch(e){} }, netVergeet = () => { try{ sessionStorage.removeItem('ve_online'); }catch(e){} };
-const netOud = () => { try{ const s = JSON.parse(sessionStorage.getItem('ve_online') || 'null'); return s && /^[A-Z2-9]{6}$/.test(s.code) && typeof s.tok === 'string' && nN(s.id) ? s : null; }catch(e){ return null; } };   // na herladen van de pagina
+const netBewaar = () => { try{ sessionStorage.setItem('ve_online', JSON.stringify({rol:NET.rol, code:NET.code, kamer:NET.kamer, tok:NET.tok, id:NET.id, van:NET.van})); }catch(e){} }, netVergeet = () => { try{ sessionStorage.removeItem('ve_online'); }catch(e){} };
+const netOud = () => { try{ const s = JSON.parse(sessionStorage.getItem('ve_online') || 'null'); return s && netCode(s.code) && /^k[0-9a-f]{32}$/.test(s.kamer) && typeof s.tok === 'string' && nN(s.id) && s.van && Object.values(s.van).every(nN) ? s : null; }catch(e){ return null; } };   // na herladen van de pagina (van: welke bevelen de gastheer al heeft uitgevoerd)
 function netUit(){   // de verbinding is voorbij; het spel in beeld blijft staan
   NET.lus = null; if(NETW) NETW(); netKlok(false); if(NET.set){ Object.assign(SET, NET.set); NET.set = null; } NET.rol = null; NET.pl = []; NET.pings = []; ACTNET = null; netVergeet(); sheetSig = ''; alSig = null; overDirty = true; renderOl();
 }
-function netStop(){ if(!NET.rol) return; const o = {a:'weg', code:NET.code, tok:NET.tok}; if(!NET.dicht) fetch(NET_URL, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(o), keepalive:true, credentials:'omit'}).catch(() => {}); netUit(); }
+function netStop(){ if(!NET.rol) return; const o = {a:'weg', kamer:NET.kamer, tok:NET.tok}; if(!NET.dicht) fetch(NET_URL, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(o), keepalive:true, credentials:'omit'}).catch(() => {}); netUit(); }
 function netKlaar(why){   // de ander is gestopt, of de kamer bestaat niet meer
   if(NET.rol !== 'gast'){ netUit(); return; } netVergeet(); NET.lus = null; if(NETW) NETW(); NET.dicht = why || 'weg';
   if(!G){ const t = why === 'versie' ? 'Jullie hebben niet dezelfde versie van het spel. Ververs allebei de pagina.' : why === 'stand' ? 'Dit spel kon niet worden geladen.' : why === 'dicht' ? 'Je vriend is gestopt.' : 'Deze kamer bestaat niet meer.'; netUit(); OL.bezig = ''; OL.fout = t; UI.menuPage = 'online'; menuSig = null; UI.loading = false; }
@@ -265,7 +285,7 @@ async function netOpen(){   // het spel in beeld openzetten voor vrienden
 async function netMee(code){
   if(NET.rol || OL.bezig) return; code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); if(code.length !== 6){ OL.fout = 'Een code heeft zes tekens.'; menuSig = null; renderAll(); return; }
   OL.bezig = 'mee'; OL.fout = ''; menuSig = null; renderAll();
-  try{ const r = await netPost({a:'mee', code, nm:olNaam()}); if(!r.ok) OL.fout = OL_NEE[r.why] || 'Dat lukte niet.'; else { netBegin('gast', {code, tok:r.tok, id:r.id}); } }catch(e){ OL.fout = 'Geen verbinding. Probeer het nog eens.'; }
+  try{ const r = await netPost({a:'mee', code, nm:olNaam()}); if(!r.ok) OL.fout = OL_NEE[r.why] || 'Dat lukte niet.'; else { netBegin('gast', {code, kamer:r.kamer, tok:r.tok, id:r.id}); } }catch(e){ OL.fout = 'Geen verbinding. Probeer het nog eens.'; }
   if(!NET.rol) OL.bezig = ''; menuSig = null; renderAll();
 }
 function netHervat(){ const s = netOud(); if(!s || s.rol !== 'gastheer' || NET.rol || !G) return; if(!stratOn()) ezSetMode(2); netBegin('gastheer', s); }   // de gastheer heeft de pagina herladen en gaat door: dezelfde kamer
@@ -312,7 +332,10 @@ function olDo(k, v){
   if(k === 'open') netOpen(); else if(k === 'zelf') netAlleen(); else if(k === 'menu'){ UI.confirm = null; toMenu(); }
   else if(k === 'link' || k === 'deel'){ const t = 'Speel mee in Vesting Europa. Code: ' + NET.code; if(k === 'deel') navigator.share({title:'Vesting Europa', text:t, url:netLink()}).catch(() => {}); else if(navigator.clipboard) navigator.clipboard.writeText(netLink()).then(() => toast('Link gekopieerd: stuur hem naar je vriend', 'good', 'ol')).catch(() => toast(netLink(), '', 'ol')); else toast(netLink(), '', 'ol'); }
   else if(k === 'wijs'){ UI.target = UI.target === 'wijs:' + v ? null : 'wijs:' + v; UI.info = null; if(innerWidth < 900) UI.sheet = null; }
-  else if(k === 'eruit'){ netPost({a:'weg', code:NET.code, tok:NET.tok, i:+v}).catch(() => {}); NET.pl = NET.pl.filter(p => p.i !== +v); }
+  else if(k === 'eruit'){   // met een nieuwe code, anders is hij zo weer binnen
+    const n = netNaam(+v); NET.pl = NET.pl.filter(p => p.i !== +v);
+    netPost({a:'weg', kamer:NET.kamer, tok:NET.tok, i:+v}).then(r => { if(NET.rol !== 'gastheer' || !netCode(r.code)) return; NET.code = r.code; netBewaar(); netWek(); sheetSig = ''; alSig = null; toast(n + ' is verwijderd en er is een nieuwe code', '', 'ol'); renderAll(); }).catch(() => {});
+  }
   else if(k === 'stop'){ if(UI.confirm !== 'olstop'){ UI.confirm = 'olstop'; return; } UI.confirm = null; if(NET.rol === 'gast') toMenu(); else { netStop(); toast('De kamer is gesloten: je speelt alleen verder', '', 'ol'); } }
 }
 function olKnop(){ if(!NET.rol) return []; const n = netAnder().length; return [{ic:'duo', cls:n ? 'ok ol' : 'ol', n:n ? n + 1 : '', cmd:'sheet:ol', t:'Samen spelen' + (n ? ' met ' + netAnder().map(p => p.n).join(', ') : ' · code ' + NET.code + '\nWachten tot je vriend de code invult')}]; }   // ronde knop bij de waarschuwingen

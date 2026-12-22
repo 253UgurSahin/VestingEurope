@@ -302,7 +302,7 @@ function renderOver(){
       rrect(ctx, x0 - 3, -14, g.w + 6, 28, 2); ctx.setLineDash([3, 2.5]); ctx.strokeStyle = '#F0962E'; ctx.lineWidth = 1.6; ctx.stroke(); ctx.setLineDash([]);
     }
     if(g.army){   // strategische stand: een lipje in de kleur van het leger, met het nummer
-      const ar = g.army; rrect(ctx, x0 - 8, -11, 9, 22, 1.5); ctx.fillStyle = ar.col; ctx.fill(); ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(16,15,8,.9)'; ctx.stroke(); ctx.fillStyle = '#14130C'; ctx.font = '700 10px ' + FONT_UI; ctx.textAlign = 'center'; ctx.fillText(String(ar.id), x0 - 3.5, 0.5);
+      const ar = g.army; rrect(ctx, x0 - 8, -11, 9, 22, 1.5); ctx.fillStyle = ar.col; ctx.fill(); ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(16,15,8,.9)'; ctx.stroke(); ctx.fillStyle = '#14130C'; ctx.font = '700 10px ' + FONT_UI; ctx.textAlign = 'center'; ctx.fillText(String(legNr(ar)), x0 - 3.5, 0.5);
     }
     ctx.font = '700 12.5px ' + FONT_UI; ctx.textAlign = 'left';
     g.types.forEach((t, i) => {
