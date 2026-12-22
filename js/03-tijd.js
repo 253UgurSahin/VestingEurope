@@ -59,7 +59,7 @@ function moveUnits(d, kijk){   // kijk: alleen laten zien (gast online), niets b
     }
   }
 }
-let capToast = {n:0, t:0}, lostToast = {n:0, t:0};
+let capToast = {n:0, t:0}, lostToast = {n:0, t:0, aan:new Set()};
 function capture(p, c){
   const prev = G.ctrl[p];
   c = dipCapFor(p, c, prev);   // bevrijde provincie van een bondgenoot gaat terug naar die bondgenoot
@@ -79,8 +79,8 @@ function capture(p, c){
     capToast.n = now - capToast.t < 1800 ? capToast.n + 1 : 1; capToast.t = now;
     toast(capToast.n > 1 ? capToast.n + ' provincies ingenomen' : plek(p) + ' ingenomen', 'good', 'cap');
   } else if(prev === G.player){
-    const now = performance.now(), n = lostToast.n = now - lostToast.t < 4000 ? lostToast.n + 1 : 1; lostToast.t = now;
-    toast((n > 2 ? n + ' provincies' : plek(p)) + ' verloren aan ' + cname(c), 'war', STAR[p] >= 2 || n > 2 ? 'lost' : 'lostl');   // één dorp minder staat alleen in het logboek
+    const now = performance.now(); if(now - lostToast.t >= 4000) lostToast = {n:0, t:0, aan:new Set()}; const n = ++lostToast.n; lostToast.t = now; lostToast.aan.add(c);
+    toast((n > 2 ? n + ' provincies' : plek(p)) + ' verloren' + (n > 2 && lostToast.aan.size > 1 ? '' : ' aan ' + cname(c)), 'war', STAR[p] >= 2 || n > 2 ? 'lost' : 'lostl');   // één dorp minder staat alleen in het logboek
     if(CN[G.player].cap === p){ shake(); flash(); sfx('loss'); } else sfx('lossmin');
   }
   if(c === G.player){ sfx(STAR[p] >= 2 ? 'capbig' : 'cap'); if(G.nations[prev] && (IDX[p] || []).concat(G.units.filter(u => u.c === c && u.att === p)).some(u => u.c === c && SEA.has(ek(u.loc, p)))) achAward('island'); }

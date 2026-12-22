@@ -787,6 +787,7 @@ const EZ_SAY = [
   [/^(\d+) provincies ingenomen$/, '$1 provincies veroverd.'],
   [/^(.+) ingenomen$/, '$1 veroverd.'],
   [/^(.+) verloren aan (.+)$/, '$1 verloren aan $2.'],
+  [/^(\d+) provincies verloren$/, '$1 provincies verloren.'],
   [/^Divisie (?:gesneuveld bij|omsingeld in) (.+)$/, 'Divisie verloren bij $1.'],
   [/^Eskader .* neergeschoten boven (.+)$/, 'Eskader verloren boven $1.'],
   [/^(.+) capituleert: beslis/, null],   // de kaart zegt het al

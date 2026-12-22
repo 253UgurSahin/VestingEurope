@@ -80,19 +80,36 @@ test('Rusland, Turkije en Cyprus staan op de Europakaart, met buren en een overs
   assert.deepEqual(errors, []);
 });
 
+test('snel achter elkaar provincies kwijt: één melding, en die noemt alleen een land als het er maar één is', async t => {
+  const { ev, errors } = await open(t);
+  const r = await ev(`(()=>{ SET.easy = true; SET.strat = false; newGame('de', 1); onGameLoaded(true); G.paused = true; const L = [], o = toast; toast = m => L.push(m); const eigen = owned('de').filter(p => p !== CN.de.cap && STAR[p] < 2).slice(0, 8);
+    eigen.slice(0, 3).forEach(p => capture(p, 'fr')); const een = L.at(-1); eigen.slice(3, 5).forEach(p => capture(p, 'pl')); const twee = L.at(-1); lostToast.t = -1e9; eigen.slice(5).forEach(p => capture(p, 'pl')); toast = o; return {een, twee, later:L.at(-1), gewoon:ezSay(twee)}; })()`);
+  assert.deepEqual([r.een, r.twee, r.later], ['3 provincies verloren aan Frankrijk', '5 provincies verloren', '3 provincies verloren aan Polen']); assert.match(JSON.stringify(r.gewoon), /5 provincies verloren\./); assert.deepEqual(errors, []);
+});
+
 test('landnamen staan niet onder gebouwen, en Denemarken heet op de wereldkaart ook zo', async t => {
   const { page, ev, errors } = await open(t, { viewport: { width: 900, height: 640 } });
   await waitFor(page, 'O3A.ok && CV');
   // welk deel van alle landnamen ligt onder een stadsgebouw, met en zonder uitwijken? En komen bij het bijwerken van één provincie dezelfde plekken terug?
   const meet = steden => ev(`(() => { const x = document.createElement('canvas').getContext('2d'); let met = 0, zonder = 0, n = 0, zelfde = true;
     for(const [c, k] of ${JSON.stringify(steden)}){ const a = P[CN[c].cap].a, cam = {cx:a[0], cy:a[1], k}, L = labelPos(x, cam, BW, BH), vak = objVakken(cam, BW, BH); zelfde = zelfde && labelPos(x, cam, BW, BH, true) === L;
-      const vol = (l, y) => { let s = 0; const h = l.fs*.84; for(const v of vak){ const ox = Math.min(l.x + l.w/2, v[2]) - Math.max(l.x - l.w/2, v[0]), oy = Math.min(y + h/2, v[3]) - Math.max(y - h/2, v[1]); if(ox > 0 && oy > 0) s += ox*oy; } return Math.min(1, s/(l.w*h)); };
-      for(const l of L) if(!l.deep){ const q = LABELS.find(z => z.t === l.t); n++; met += vol(l, l.y); zonder += vol(l, (q.y - cam.cy)/k + BH/2); } }
+      const vol = (l, X, y) => { let s = 0; const h = l.fs*.84; for(const v of vak){ const ox = Math.min(X + l.w/2, v[2]) - Math.max(X - l.w/2, v[0]), oy = Math.min(y + h/2, v[3]) - Math.max(y - h/2, v[1]); if(ox > 0 && oy > 0) s += ox*oy; } return Math.min(1, s/(l.w*h)); };
+      for(const l of L) if(!l.deep){ const q = LABELS.find(z => z.t === l.t); n++; met += vol(l, l.x, l.y); zonder += vol(l, (q.x - cam.cx)/k + BW/2, (q.y - cam.cy)/k + BH/2); } }
     return {n, met:met/n, zonder:zonder/n, zelfde}; })()`);
   const eu = await meet([['nl', .36], ['rs', .34], ['cz', .5], ['de', .3], ['fr', .36]]);   // zoomstanden waarbij er gebouwen staan
   assert.ok(eu.n > 40 && eu.zonder > 0.1, JSON.stringify(eu)); assert.ok(eu.met < eu.zonder*0.35, 'de namen wijken uit: ' + JSON.stringify(eu)); assert.equal(eu.zelfde, true);
   await ev(`loadMap('world')`); assert.deepEqual(await ev(`[cname('grl'), cityName(CN.grl.cap)]`), ['Denemarken', 'Kopenhagen']);
   assert.deepEqual(errors, []);
+});
+
+test('landnamen passen bij hun land: LUXEMBURG staat niet over België heen, en een kolonie trekt FRANKRIJK niet de zee in', async t => {
+  const { page, ev, errors } = await open(t, { viewport: { width: 1280, height: 720 } }); await waitFor(page, 'O3A.ok && CV');
+  const breed = await ev(`(() => { const x = document.createElement('canvas').getContext('2d'), uit = {}; for(const [c, k] of [['lu', .12], ['be', .25], ['nl', .25], ['ch', .25], ['si', .2]]){ const a = P[CN[c].cap].a, l = labelPos(x, {cx:a[0], cy:a[1], k}, BW, BH).find(q => q.t === cname(c).toUpperCase());
+    let x0 = 1e9, x1 = -1e9; for(const p of CPROV[c]){ x0 = Math.min(x0, BBOX[p][0]); x1 = Math.max(x1, BBOX[p][2]); } uit[c] = [+(l.w/((x1 - x0)/k)).toFixed(2), +l.fs.toFixed(1)]; } return uit; })()`);
+  for (const c in breed) assert.ok(breed[c][0] < 1.7 && breed[c][1] >= 11, c + ' [breedte van de naam in landen, letterhoogte]: ' + JSON.stringify(breed));
+  await ev(`switchMap('world')`); await waitFor(page, 'MAPNAME === "world" && !UI.loading', 30000); await waitFor(page, 'LABELS.length > 100');
+  const ver = await ev(`(() => { const uit = []; for(const c of ['fra', 'usa', 'nor', 'esp', 'prt', 'rus', 'bra', 'deu']){ const l = LABELS.find(q => q.c === c); let d = 1e9, best = null; for(const p of PIDS){ const e = Math.hypot(P[p].a[0] - l.x, P[p].a[1] - l.y); if(e < d){ d = e; best = p; } } if(P[best].c !== c || d*KM > 420) uit.push(c + ' ' + P[best].c + ' ' + Math.round(d*KM) + ' km'); } return uit; })()`);
+  assert.deepEqual(ver, [], 'de naam staat bij het eigen land'); assert.deepEqual(errors, []);
 });
 
 test('telefoon: het spel start en de balk onderaan past', async t => {

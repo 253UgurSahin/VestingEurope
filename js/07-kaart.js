@@ -130,6 +130,14 @@ function setCtrl(p, c){
   setFill(p);
 }
 function allFills(){ for(const p of PIDS) setFill(p); baseDirty = true; ownDirty = true; }
+// het midden van het grootste deel van een land: een kolonie ver weg trekt de naam niet mee de zee in (Frans-Guyana, Hawaï). a = de optelling van computePolitical
+const NMID = {};   // per land bewaard: alleen wie provincies wint of verliest wordt opnieuw uitgerekend
+function naamMidden(c, a){
+  const m = [a.x/a.w, a.y/a.w], o = NMID[c]; if(a.ps.length < 3) return m; if(o && o[0] === a.x && o[1] === a.y) return o[2];
+  const med = L => { L.sort((q, r) => q[0] - r[0]); let t = 0, n = 0; for(const q of L) t += q[1]; for(const q of L) if((n += q[1]) >= t/2) return q[0]; }, Q = a.ps.map(p => [P[p].a[0], P[p].a[1], Math.sqrt(P[p].ar || 1)]);
+  const mx = med(Q.map(q => [q[0], q[2]])), my = med(Q.map(q => [q[1], q[2]])), D = Q.map(q => Math.hypot(q[0] - mx, q[1] - my)), r = 3*med(Q.map((q, i) => [D[i], q[2]])); let x = 0, y = 0, w = 0;
+  Q.forEach((q, i) => { if(D[i] <= r){ x += q[0]*q[2]; y += q[1]*q[2]; w += q[2]; } }); NMID[c] = [a.x, a.y, w ? [x/w, y/w] : m]; return NMID[c][2];
+}
 function computePolitical(){
   WARSET = new Set();
   if(G) for(const p of PIDS){ const c = G.ctrl[p]; if(c !== G.player && atWar(G.player, c)) WARSET.add(p); }
@@ -143,11 +151,11 @@ function computePolitical(){
   LABELS = [];
   const kf = MAPNAME === 'world' ? 0.075 : 0.085, minFs = MAPNAME === 'world' ? 2.6 : 5.5;
   for(const c in acc){
-    const a = acc[c], cx = a.x/a.w, cy = a.y/a.w;
+    const a = acc[c], [cx, cy] = naamMidden(c, a);
     let best = a.ps[0], bd = Infinity;
     for(const p of a.ps){ const d = (P[p].a[0]-cx)**2 + (P[p].a[1]-cy)**2; if(d < bd){ bd = d; best = p; } }
-    const inside = bd < 900;
-    LABELS.push({c, x: inside ? cx : P[best].a[0], y: inside ? cy : P[best].a[1], fs: clamp(Math.sqrt(a.ar)*kf, minFs, 30), t: cname(c).toUpperCase()});
+    const inside = bd < (131/KM)**2;   // 131 km
+    LABELS.push({c, x: inside ? cx : P[best].a[0], y: inside ? cy : P[best].a[1], fs: Math.min(30, Math.sqrt(a.ar)*kf), min: minFs, t: cname(c).toUpperCase()});
   }
   mapDirty = false; POLSTALE = false;
 }
@@ -716,8 +724,10 @@ function drawCities(ctx, cam, bw, bh, x0, y0, x1, y1, taken, part){
   }
 }
 // landnamen: groot, gespatieerd, met een donkere rand zodat ze op elke kleur leesbaar zijn; geeft de bezette vakken terug
-// Staat er een 3D-gebouw, een stadsnaam of een andere landnaam op de plek van de naam, dan schuift hij net genoeg omhoog of omlaag.
+// Staat er een 3D-gebouw, een stadsnaam of een andere landnaam op de plek van de naam, dan schuift hij net genoeg omhoog, omlaag of opzij.
 let LPOS = {L:null, id:'', l:[]};
+const NAAM_MIN = 15;   // een klein land krijgt altijd een leesbare naam, maar ingezoomd niet groter dan dit: anders staat LUXEMBURG over heel België
+const NAAM_OPZIJ = [0, 0.2, -0.2, 0.4, -0.4, 0.6, -0.6];   // zoveel van zijn breedte mag een naam opzij, als boven en onder alles vol staat
 const labelFont = (ctx, fs) => { ctx.font = '700 ' + fs.toFixed(1) + 'px ' + FONT_UI; if('letterSpacing' in ctx) ctx.letterSpacing = (fs*0.09).toFixed(1) + 'px'; };
 // welk deel van de naam ligt op deze plek boven een ander land? Oneindig als er niets boven het eigen land ligt: zo belandt een naam nooit bij de buren (boven zee mag wel)
 const naamVreemd = (l, x, y, w, cam, bw, bh) => { let eigen = 0, ander = 0; for(const f of [-0.4, -0.2, 0, 0.2, 0.4]){ const p = fxeProvAt((x + f*w - bw/2)*cam.k + cam.cx, (y - bh/2)*cam.k + cam.cy); if(p) ownerNow(p) === l.c ? eigen++ : ander++; } return ander && !eigen ? Infinity : ander/5; };
@@ -725,13 +735,14 @@ function labelPos(ctx, cam, bw, bh, weer){   // weer = bij het bijwerken van é�
   const id = [cam.cx, cam.cy, cam.k, bw, bh].join(); if(weer && LPOS.L === LABELS && LPOS.id === id) return LPOS.l;
   const uit = [], vak = typeof objVakken === 'function' ? objVakken(cam, bw, bh) : [];
   for(const l of LABELS){
-    const fs = Math.min(64, l.fs / cam.k), x = (l.x - cam.cx)/cam.k + bw/2, y0 = (l.y - cam.cy)/cam.k + bh/2; let y = y0, w = 0;
+    const fs = clamp(l.fs/cam.k, Math.min(NAAM_MIN*REM/16, l.min/cam.k), 64), x0 = (l.x - cam.cx)/cam.k + bw/2, y0 = (l.y - cam.cy)/cam.k + bh/2; let x = x0, y = y0, w = 0;
     if(fs < 7.5 || x < -300 || x > bw + 300 || y < -60 || y > bh + 60) continue;
     const deep = fs > 34;   // ver ingezoomd: de landnaam mag de steden en fiches niet overschreeuwen
     if(!deep){
-      labelFont(ctx, fs); w = ctx.measureText(l.t).width; const h = fs*0.84, M = clamp(fs*1.3, 22, 40), MM = M + 30*REM/16, na = vak.filter(v => v[0] < x + w/2 && v[2] > x - w/2 && v[1] < y0 + h/2 + MM && v[3] > y0 - h/2 - MM);
-      const vol = q => { let n = 0; for(const v of na){ const ox = Math.min(x + w/2, v[2]) - Math.max(x - w/2, v[0]), oy = Math.min(q + h/2, v[3]) - Math.max(q - h/2, v[1]); if(oy > 0) n += ox*oy*(v[4] || 1); } return n/(w*h); };   // welk deel van de naam bedekt is
-      let best = na.length ? vol(y0) : 0; if(best > 0.02) for(let d = 4; d <= MM; d += 4) for(const e of [d, -d]){ let c = vol(y0 + e) + d*0.0035 + Math.max(0, d - M)*0.002; if(c < best && d > 12) c += naamVreemd(l, x, y0 + e, w, cam, bw, bh)*0.15; if(c < best){ best = c; y = y0 + e; } }
+      labelFont(ctx, fs); w = ctx.measureText(l.t).width; const h = fs*0.84, M = clamp(fs*1.3, 26, 40), MM = M + 30*REM/16, na = vak.filter(v => v[0] < x0 + 1.1*w && v[2] > x0 - 1.1*w && v[1] < y0 + h/2 + MM && v[3] > y0 - h/2 - MM);
+      const vol = (a, b) => { let n = 0; for(const v of na){ const ox = Math.min(a + w/2, v[2]) - Math.max(a - w/2, v[0]), oy = Math.min(b + h/2, v[3]) - Math.max(b - h/2, v[1]); if(ox > 0 && oy > 0) n += ox*oy*(v[4] || 1); } return n/(w*h); };   // welk deel van de naam bedekt is
+      let best = na.length ? vol(x0, y0) : 0; if(best > 0.02) for(const z of NAAM_OPZIJ) for(let d = z ? 0 : 4; d <= MM; d += 4) for(const e of d ? [d, -d] : [0]){
+        const X = x0 + z*w, Y = y0 + e; let c = vol(X, Y) + Math.abs(z)*0.4 + d*0.0035 + Math.max(0, d - M)*0.002; if(c < best && (z || d > 12)) c += naamVreemd(l, X, Y, w, cam, bw, bh)*0.15; if(c < best){ best = c; x = X; y = Y; } }
       vak.push([x - w/2, y - h/2, x + w/2, y + h/2]);
     }
     uit.push({t:l.t, fs, x, y, w, deep});
