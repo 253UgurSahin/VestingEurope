@@ -160,8 +160,9 @@ function o3plaatTeken(ctx, o, hp){
 const BWLAAG = {inf:1, para:1, mar:1};   // soldaten: het plaatje mag er vlak onder
 function o3plaat(ctx, g, u1){
   const me = G.player, bond = g.c !== me && isAlly(g.c), v = (g.fig || fgAan() && g.vecht && g.st && g.st.w.l + g.st.w.b > .5) && g.st, vis = g.st ? g.st.vis : 0, e = bwE(), sil = vis < .5, s = u1*(V.k > 1.6 ? .9 : 1), w = o3plw(g, sil), hx = g.sx, hy = g.sy + g.oy;
-  const q = g.st, op = q && !sil && q.st ? clamp((-Math.sin(q.a) - .5)*2.5, 0, 1)*q.w.c*q.st*e : 0;   // rijdt een colonne omhoog, dan hangt het plaatje onder de laatste
-  const x = hx - (v ? Math.cos(v.a)*34*e : op ? Math.cos(q.a)*op : 0), y = sil ? hy - 7*s : hy - (v ? Math.sin(v.a)*26*e - 4*e : op ? Math.sin(q.a)*op : 0) + (g.T[0] in BWLAAG ? 6.5 : 10)*e;
+  const q = g.st, op = q && !sil && q.st ? clamp((-Math.sin(q.a) - .5)*2.5, 0, 1)*q.w.c : 0; let ax = 0, ay = 0;   // rijdt een colonne omhoog, dan hangt het plaatje onder de laatste, ook in een bocht
+  if(op > .01){ const h = bwAchter(q, q.st*e), A = toScreen(h[0], h[1]), B = toScreen(q.x, q.y); ax = (A[0] - B[0])*op; ay = (A[1] - B[1])*op; }
+  const x = hx + (v ? -Math.cos(v.a)*34*e : ax), y = sil ? hy - 7*s : hy + (v ? 4*e - Math.sin(v.a)*26*e : ay) + (g.T[0] in BWLAAG ? 6.5 : 10)*e;
   o3plaatje(ctx, x, y, s, {w, foe:g.c !== me && !bond, bond, kies:g.gsel, vak:g.army ? g.army.col : o3col(g.c), nr:g.army ? legNr(g.army) : null, sil:!sil ? '' : g.sea === 'kon' ? 'dd' : g.sea || g.T[0], n:g.n, hp:clamp(g.hp/g.n, 0, 100), los:g.oos});
   const b = Math.max(w*s/2 + 3, isTouch ? 17 : 0); HITS.push({kind:'ctr', key:g.key, loc:g.loc, x0:Math.min(x - b, vis > .5 ? hx - 22*e : x), x1:Math.max(x + b, vis > .5 ? hx + 22*e : x), y0:Math.min(y - 3, vis > .5 ? hy - 22*e : y), y1:Math.max(y + 17*s, v ? hy + 14*e : 0)});
 }
