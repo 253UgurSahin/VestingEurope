@@ -41,8 +41,8 @@ function controle(naam) {
   let om = 0; const lz = new Set(); for (const [k, p] of zij) { const [a, b] = k.split('>'), q = zij.get(b + '>' + a); if (q === undefined || P[q].c !== P[p].c) lz.add(k); }
   for (const r of ringen(K.outline, 10)) for (let i = 0, j = r.length - 1; i < r.length; j = i++) { om++; f(lz.has(sl(r[j], r[i])), 'omtrek wijkt af van de provincies'); }
   f(om === lz.size, `omtrek mist zijden: ${om} van ${lz.size}`);
-  // een los stukje land hoort een eiland te zijn: grenst het aan een ander, dan is het een vergeten splinter
-  let splinters = 0; for (const p of ids) { const rs = R[p].filter(r => opp(r) > 0 === opp(R[p][0]) > 0).sort((a, b) => Math.abs(opp(b)) - Math.abs(opp(a))); for (const r of rs.slice(1)) { let vast = 0; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if (zij.has(sl(r[i], r[j]))) vast++; if (vast > r.length * .5 && Math.abs(opp(r)) / 100 < klein) { splinters++; fout.push(`losse splinter van ${nm(p)}: ${(Math.abs(opp(r)) / 100).toFixed(1)}`); } } }
+  // een los stukje land hoort een eiland te zijn (of een echte enclave, zoals Likoma van Malawi in Mozambikaans water): grenst het aan een ander van hetzelfde land, dan is het een vergeten splinter
+  let splinters = 0; for (const p of ids) { const rs = R[p].filter(r => opp(r) > 0 === opp(R[p][0]) > 0).sort((a, b) => Math.abs(opp(b)) - Math.abs(opp(a))); for (const r of rs.slice(1)) { let vast = 0; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if (P[zij.get(sl(r[i], r[j]))]?.c === P[p].c) vast++; if (vast > r.length * .5 && Math.abs(opp(r)) / 100 < klein) { splinters++; fout.push(`losse splinter van ${nm(p)}: ${(Math.abs(opp(r)) / 100).toFixed(1)}`); } } }
   // --- buren en zeeroutes ---
   const zee = new Set(K.routes.map(r => paar(r[0], r[1])));
   for (const p of ids) { const l = K.adj[p] || []; f(new Set(l).size === l.length && !l.includes(p), `dubbele buur bij ${nm(p)}`); for (const q of l) { f(P[q] && K.adj[q].includes(p), `buren niet wederzijds: ${nm(p)} en ${nm(q)}`); f(gemeen.has(paar(p, q)) || zee.has(paar(p, q)), `buren zonder grens of zeeroute: ${nm(p)} en ${nm(q)}`); } f(l.length > 0, `geen enkele buur: ${nm(p)}`); }
