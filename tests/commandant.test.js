@@ -142,6 +142,14 @@ test('alle panelen van Commandant tekenen zonder fouten, op een groot scherm en 
   }
 });
 
+test('telefoon: gaat een scherm dicht, dan staan de bevelknoppen meteen goed en springen ze niet onder je vinger weg', async t => {
+  const { page, errors, ev } = await open(t, { viewport: { width: 390, height: 844 }, mobile: true });
+  await ev(begin('de', 1)); await ev(`(()=>{ UI.sheet = 'prod'; renderAll(); })()`); await page.waitForTimeout(300);   // onder een open scherm is de legerbalk verborgen, dus 0 hoog
+  const [meteen, straks] = await ev(`(async()=>{ const y = () => Math.round(document.querySelector('#armypanel [data-cmd="plan:1:def"]').getBoundingClientRect().top); UI.sheet = null; cmdDo('army:1'); renderAll(); const a = y(); for(let i = 0; i < 4; i++) await new Promise(r => requestAnimationFrame(r)); return [a, y()]; })()`);
+  assert.ok(Math.abs(meteen - straks) <= 3, `de knop staat eerst op ${meteen} en een beeldje later op ${straks}`);
+  assert.deepEqual(errors, []);
+});
+
 test('een beschadigd spelbestand wordt hersteld of geweigerd, maar laat het spel nooit vastlopen', async t => {
   const { errors, ev } = await open(t); await ev(begin('de', 2)); await ev(`(()=>{ declare('de', 'pl'); act('plan', 1, 'att', CN.pl.cap); act('rq', 'tank', 1, 3); })()`); await play(ev, 40);
   const slecht = await ev(`(()=>{ const basis = JSON.stringify({map:MAPNAME, G}), slecht = [], F = Object.keys(G).filter(k => !['v', 'map', 'ctrl', 'player', 'nations', 'units'].includes(k)), fout = [null, -1, 'constructor', '__proto__', {}, [], 1e9, '<img src=x>', true, [null], {id:1}];

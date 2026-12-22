@@ -122,7 +122,8 @@ function renderArmies(){
   AB.bar.hidden = false;
   { const kz = UI.army ? 'a' + UI.army : UI.fleet ? 'v' + UI.fleet : UI.airp ? 'l' : ''; if(kz !== AB.kz){ AB.kz = kz; const c = kz && AB.bar.querySelector('.ac.on'); if(c) AB.bar.scrollLeft = clamp(AB.bar.scrollLeft, c.offsetLeft + c.offsetWidth + 40 - AB.bar.clientWidth, Math.max(0, c.offsetLeft - 40)); } }   // de gekozen kaart in beeld
   // opmeten pas bij het volgende beeld: middenin het bijwerken moet de browser anders de hele pagina twee keer indelen
-  if(!AB.meet){ AB.meet = true; requestAnimationFrame(() => { AB.meet = false; abMeer(); const bh = AB.bar.offsetHeight; if(bh !== AB.bh){ AB.bh = bh; document.documentElement.style.setProperty('--abh', bh + 'px'); } }); }
+  // 0 telt niet: op de telefoon is de balk onder een open scherm verborgen. Zou je dat onthouden, dan springt het paneel na het sluiten omhoog, onder je vinger vandaan
+  if(!AB.meet){ AB.meet = true; requestAnimationFrame(() => { AB.meet = false; abMeer(); const bh = AB.bar.offsetHeight; if(bh && bh !== AB.bh){ AB.bh = bh; document.documentElement.style.setProperty('--abh', bh + 'px'); } }); }
   { const it = G.rq.find(x => !x.w), v = it ? Math.round(100*it.p/rqCost(it.k)) + '%' : '0%'; if(AB.pg !== v){ AB.pg = v; $('prodPg').style.setProperty('--p', v); } }   // balkje op de knop Troepen
   const fl = (G.fleets || []).find(x => x.id === UI.fleet), a = armyBy(UI.army), smal = innerWidth < 900;
   const ph = UI.sel.size || UI.selAir.size || UI.info || UI.target || UI.seaz != null || UI.off || UI.sheet && smal ? '' : UI.airp ? airPanelH() : fl ? fleetPanelH(fl) : a ? armyPanH(a) : '';
