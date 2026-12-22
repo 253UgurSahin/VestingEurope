@@ -108,14 +108,22 @@ test('telefoon: elke tik telt, ook snel achter elkaar en terwijl de tijd loopt',
   const cdp = await page.context().newCDPSession(page), wacht = ms => new Promise(r => setTimeout(r, ms));
   const tik = async sel => {
     const [x, y] = await ev(`(() => { const q = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return [q.left + q.width/2, q.top + q.height/2]; })()`);
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await wacht(70);
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await wacht(90);
+    // niet wachten op het antwoord van de pagina: op een trage computer staat de vinger er dan veel langer op, en dat is vasthouden
+    const neer = cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await wacht(70);
+    await Promise.all([neer, cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })]); await wacht(90);
   };
   const start = strat => ev(`(()=>{ SET.easy = ${!strat}; SET.strat = ${strat}; newGame('de', 1); onGameLoaded(true); if(SET.easy) ezTutOff(); G.fsHide = 1; clearToasts(); G.speed = 4; G.paused = false; })()`);
   // vijf keer snel op Infanterie is vijf bestellingen
   await start(true); await ev(`(()=>{ window.n = 0; const oud = ACT.rq; ACT.rq = (...a) => { window.n++; return oud(...a); }; UI.sheet = 'prod'; renderAll(); })()`);
   for (let i = 0; i < 5; i++) await tik('#sheet [data-cmd="rq:inf"]');
   await waitFor(page, 'window.n === 5', 3000);
+  // ook als het spel net een halve seconde hapert terwijl de vinger op de knop staat, of vlak na het loslaten
+  await ev(`(()=>{ window.hang = ''; const druk = () => { const t = performance.now(); while(performance.now() - t < 600); }; for(const k of ['pointerdown', 'pointerup']) addEventListener(k, () => { if(window.hang === k){ window.hang = ''; setTimeout(druk, 5); } }, true); })()`);
+  for (const [i, k] of ['pointerdown', 'pointerup'].entries()) { await ev(`window.hang = '${k}'`); await tik('#sheet [data-cmd="rq:inf"]'); await waitFor(page, `window.n === ${6 + i}`, 3000); }
+  // de uitleg bij een lange druk kijkt naar hoe lang de vinger er echt stond, niet naar hoe laat het spel eraan toekwam
+  const druk = ms => ev(`(async()=>{ const b = document.querySelector('#sheet [data-cmd="rq:inf"]'), v = window.n, stuur = (k, t) => { const e = new (k === 'click' ? MouseEvent : PointerEvent)(k, {bubbles:true, cancelable:true, pointerType:'touch'}); Object.defineProperty(e, 'timeStamp', {value:t}); b.dispatchEvent(e); }; G.paused = true; stuur('pointerdown', 1000); await new Promise(r => setTimeout(r, 520)); stuur('pointerup', 1000 + ${ms}); stuur('click', 1001 + ${ms}); return [window.n - v, !$('tip2').hidden]; })()`);
+  assert.deepEqual(await druk(80), [1, false], 'kort gedrukt tijdens een hapering'); assert.deepEqual(await druk(500), [0, true], 'echt vastgehouden: uitleg, geen bestelling');
+  await ev(`$('tip2').hidden = true; G.paused = false`);
   // het legerpaneel wordt elke dag opnieuw getekend: een bevel mag daardoor niet verdwijnen
   await ev(`(()=>{ UI.sheet = null; UI.army = null; declare('de', 'pl'); cmdDo('army:1'); renderAll(); })()`);
   for (let i = 0; i < 8; i++) { const k = i % 2 ? 'vrij' : 'def'; await tik(`#armypanel [data-cmd="plan:1:${k}"]`); await waitFor(page, `armyBy(1).plan.k === '${k}'`, 2000); }

@@ -728,11 +728,12 @@ if(!isTouch){
 }
 
 if(isTouch){   // aanraakscherm: een knop even vasthouden laat de uitleg zien (en drukt hem niet in)
-  let hold = null, held = false, hx = 0, hy = 0; const off = () => { clearTimeout(hold); hold = null; };
-  addEventListener('pointerdown', e => { off(); held = false; if(!$('tip2').hidden) $('tip2').hidden = true; const el = e.target.closest ? e.target.closest('[data-tip],[title]') : null; if(!el || SET.tips === false) return; hx = e.clientX; hy = e.clientY;
+  let hold = null, held = false, hx = 0, hy = 0, neer = 0; const off = () => { clearTimeout(hold); hold = null; };
+  addEventListener('pointerdown', e => { off(); held = false; neer = e.timeStamp; if(!$('tip2').hidden) $('tip2').hidden = true; const el = e.target.closest ? e.target.closest('[data-tip],[title]') : null; if(!el || SET.tips === false) return; hx = e.clientX; hy = e.clientY;
     hold = setTimeout(() => { if(!el.isConnected) return; if(el.title){ el.dataset.tip = el.title; el.removeAttribute('title'); } tipShow(el); held = true; try{ navigator.vibrate && navigator.vibrate(8); }catch(_){} }, 420); }, true);
   addEventListener('pointermove', e => { if(hold && Math.hypot(e.clientX - hx, e.clientY - hy) > 10) off(); }, {passive:true, capture:true});
-  addEventListener('pointerup', off, true); addEventListener('pointercancel', off, true);
+  addEventListener('pointerup', e => { off(); if(held && e.timeStamp - neer < 400){ held = false; $('tip2').hidden = true; } }, true);   // het spel haperde even, maar de vinger was al los: dat was gewoon een tik
+  addEventListener('pointercancel', off, true);
   addEventListener('click', e => { if(held){ held = false; e.preventDefault(); e.stopPropagation(); } }, true);
   addEventListener('contextmenu', e => { if(e.target.closest && e.target.closest('[data-tip]')) e.preventDefault(); });
 }

@@ -135,7 +135,7 @@ const drukt = el => DRUK.el && DRUK.el.contains(el) ? DRUK.mis = true : false;  
 function drukVrij(){ clearTimeout(DRUK.t); DRUK.t = 0; DRUK.el = null; }
 function drukLos(){ drukVrij(); if(DRUK.mis){ DRUK.mis = false; renderAll(); } }
 addEventListener('pointerdown', e => { drukVrij(); DRUK.el = e.target.closest ? e.target.closest(DRUKV) : null; }, true);
-addEventListener('pointerup', () => { if(DRUK.el) DRUK.t = setTimeout(drukLos, 400); }, true);
+addEventListener('pointerup', () => { if(DRUK.el) DRUK.t = setTimeout(() => { DRUK.t = setTimeout(drukLos, 120); }, 320); }, true);   // in twee stappen: na een hapering is de klik die al klaarstond eerst aan de beurt
 addEventListener('pointercancel', drukLos, true);   // een veeg om te scrollen eindigt met pointercancel, niet met pointerup
 addEventListener('pointermove', e => { if(DRUK.el && !DRUK.t && !e.buttons && e.pointerType === 'mouse') drukLos(); }, {capture:true, passive:true});   // schuifbalk losgelaten: daar geeft niet elke browser een pointerup voor
 addEventListener('click', () => { drukVrij(); if(DRUK.mis) setTimeout(drukLos); }, true);   // vóór alle andere: wat de knop doet mag meteen getekend worden
