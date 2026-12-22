@@ -280,26 +280,7 @@ function renderStrip(){
     h = '<div class="txt"><b>Kaart laden mislukt</b><span class="mut">' + esc(UI.err) + '</span></div><div class="acts"><button class="btn" data-act="retry">Opnieuw</button></div>';
   } else if(UI.loading || !DATA){
     h = '<div class="txt"><b>Kaart laden…</b></div>';
-  } else if(!G){
-    const save = saveInfo();   // de gecachete samenvatting: niet bij elke render de hele save parsen
-    const seg = '<div class="segrow">'
-      + Object.keys(MAPS).map(m => '<button class="btn sm' + (MAPNAME === m ? ' pri' : '') + '" data-map="' + m + '">' + MAPS[m].name + '</button>').join('')
-      + '<button class="btn sm" data-act="diff" title="Moeilijkheid">' + DIFF[UI.diff].name + '</button></div>';
-    if(UI.pick){
-      const c = UI.pick, cc = CN[c];
-      const divs = Math.max(1, Math.round(popE(c)/9 + cc.f*0.25)) + Math.floor(cc.f/5) + Math.floor(cc.f/6) + Math.floor(cc.f/7);
-      const best = bestOf(MAPNAME, c);
-      h = '<div class="sel"><span class="sb"><span class="cdot big" style="background:' + colorOf(c) + '"></span><b style="font:700 1.25rem var(--f-ui)">' + esc(cname(c)) + '</b></span>'
-        + '<span class="chips"><span class="chip2" title="Provincies">' + ic('prov') + CPROV[c].length + '</span><span class="chip2" title="Fabrieken">' + ic('fab') + Math.round(cc.f/FAB_ADD) + '</span><span class="chip2" title="Divisies bij de start">' + ic('leger') + divs + '</span>'
-        + (best ? '<span class="chip2" title="Je beste score met dit land">' + ic('medaille') + best + '</span>' : '') + '</span>'
-        + '<span class="hint2">' + ic('info') + DIFF[UI.diff].name + ': ' + DIFF[UI.diff].desc + '</span>' + pickInfoH(c, UI.diff) + '</div>'
-        + '<div class="acts">' + seg + '<button class="btn pri" data-act="start">' + ic('vlag') + 'Speel</button></div>';
-    } else {
-      h = '<div class="txt"><b>Kies je land</b><span class="mut">Tik een land op de kaart</span><span class="hint2">' + DIFF[UI.diff].name + ': ' + DIFF[UI.diff].desc + '</span></div><div class="acts">' + seg + '</div>';
-      { const dl = dailyOf();
-        h += '<div class="acts"><button class="btn sm' + (dailyDone() ? '' : ' pri') + '" data-act="daily" title="Elke dag hetzelfde land en niveau voor iedereen">' + ic('tijd') + 'Uitdaging van vandaag: ' + esc(dl.name) + ' (' + MAPS[dl.map].name + ') · ' + DIFF[dl.diff].name + (dailyDone() ? ' ✓' : '') + '</button></div>'; }
-      if(save) h += '<div class="acts"><button class="btn" data-act="resume">Doorgaan: ' + esc(save.name) + ', ' + fmtDate(save.day) + '</button></div>';
-    }
+  } else if(!G){ h = '';   // hoofdmenu en landkeuze: zie 11
   } else if(SET.easy){ h = '';   // eenvoudige stand: de adviseur en het landkaartje nemen de strook over
   } else if(UI.intro){
     const [t, x, icons] = INTRO[UI.intro - 1];
@@ -381,15 +362,11 @@ $('strip').addEventListener('pointerdown', () => { stripPress = true; });
 $('strip').addEventListener('click', async e => {
   const b = e.target.closest('[data-act],[data-map]'); if(!b || b.disabled) return;
   sfx('tap');
-  if(b.dataset.map){ await switchMap(b.dataset.map); return; }
   const a = b.dataset.act;
   if(armyAct(a)){ stripSig = null; renderAll(); return; }   // bevelen van het legerpaneel
-  if(a === 'start'){ const c = UI.pick; UI.pick = null; newGame(c, UI.diff); if(UI.dailyKey){ G.daily = UI.dailyKey; UI.dailyKey = null; } onGameLoaded(true); return; }
   if(a === 'daily'){ const dl = dailyOf(); if(MAPNAME !== dl.map){ await switchMap(dl.map); } UI.diff = dl.diff; UI.pick = dl.c; UI.dailyKey = dl.key; fitCountry(dl.c); stripSig = null; renderAll(); return; }
-  if(a === 'resume'){ loadSaved(); return; }
   if(a === 'retry'){ UI.err = null; await switchMap(MAPNAME || 'europe', true); return; }
   if(a === 'new'){ toPick(); return; }
-  if(a === 'diff'){ UI.diff = (UI.diff + 1) % DIFF.length; }
   else if(a === 'introNext' || a === 'introSkip'){
     if(a === 'introNext' && UI.intro < INTRO.length) UI.intro++;
     else { UI.intro = 0; G.paused = false; try{ localStorage.setItem('ve_intro_seen', '1'); }catch(e){} }

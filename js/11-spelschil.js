@@ -314,39 +314,47 @@ const KEYS = [
   ['H', 'Selectie: halt'], ['F', 'Selectie: verdeel over het front'], ['G', 'Selectie: terug naar de generaal'], ['C', 'Kaart naar de selectie'], ['V', 'Selecteer alles in beeld'],
   ['5 – 9', 'Kaartmodus: politiek, terrein, aanvoer, diplomatie, industrie'], ['M', 'Geluid aan / uit'], ['?', 'Dit overzicht']
 ];
-const keysH = () => '<div class="kcols">' + [0, 1].map(col => '<div class="khelp">' + KEYS.filter(k => k[0] !== 'D' || document.querySelector('[data-sheet="dip"]')).filter((_, i, a) => (i < Math.ceil(a.length / 2)) === (col === 0)).map(([k, t]) => '<kbd>' + k + '</kbd><span>' + t + '</span>').join('') + '</div>').join('') + '</div>';
+const KEYS_CMD = [
+  ['Spatie', 'Pauze / verder'], ['1 – 4', 'Snelheid'], ['Shift+1 … 9', 'Leger kiezen'], ['Klik op vijand', 'Gekozen leger valt aan'], ['Slepen', 'Leger naar een doel (rechtsklik kan ook)'],
+  ['T', 'Leger: aanval, kies het doel'], ['Enter', 'Leger: aanval nu starten'], ['F', 'Leger: verdedigen'], ['G', 'Leger: vrij, de generaal beslist'], ['H', 'Leger: stop'], ['C', 'Kaart naar het leger'], ['Tab', 'Volgend gevecht'],
+  ['P', 'Troepen'], ['B', 'Opbouw'], ['A', 'Acties'], ['D', 'Wereld'], ['O', 'Overzicht'], ['L', 'Logboek'],
+  ['Home', 'Naar je eigen land'], ['Pijltjes', 'Kaart schuiven'], ['5 – 9', 'Kaartmodus'], ['M', 'Geluid aan / uit'], ['Esc', 'Sluiten, of het menu'], ['?', 'Dit overzicht']
+];
+const isCmd = () => !SET.easy && SET.strat;   // speelstijl Commandant, ook als er nog geen spel loopt
+const keysH = () => '<div class="kcols">' + [0, 1].map(col => '<div class="khelp">' + (isCmd() ? KEYS_CMD : KEYS).filter(k => k[0] !== 'D' || document.querySelector('[data-sheet="dip"]')).filter((_, i, a) => (i < Math.ceil(a.length / 2)) === (col === 0)).map(([k, t]) => '<kbd>' + k + '</kbd><span>' + t + '</span>').join('') + '</div>').join('') + '</div>';
 function renderKeys(){
   const el = $('keys');
   if(!UI.keys){ el.hidden = true; el.innerHTML = ''; return; }
-  el.innerHTML = '<div class="kpanel glass">' + phead('toets', 'Sneltoetsen', '<button class="xclose" data-k="x" aria-label="Sluiten">×</button>') + keysH() + '</div>';
+  const how = UI.keys === 'how', X = '<button class="xclose" data-k="x" aria-label="Sluiten">×</button>';
+  el.innerHTML = '<div class="kpanel glass' + (how ? ' how' : '') + '">' + phead(how ? 'info' : 'toets', how ? 'Uitleg' : 'Sneltoetsen', X) + (how ? howH() + (isTouch ? '' : '<div class="foot"><button type="button" class="btn" data-k="keys">' + ic('toets') + 'Sneltoetsen</button></div>') : keysH()) + '</div>';
   el.hidden = false;
 }
-$('keys').addEventListener('click', e => { if(e.target === $('keys') || e.target.closest('[data-k]')){ sfx('tap'); UI.keys = false; renderKeys(); } });
+$('keys').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if(e.target === $('keys') || b){ sfx('tap'); UI.keys = !!b && b.dataset.k === 'keys'; renderKeys(); } });
 function fullScreen(){ try{ if(document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); }catch(e){} }
 
 /* ---- eigen vellen in het paneel: logboek en menu ---- */
 let hudK = null;
 function hudSheet(el){
   const k = UI.sheet; if(k !== 'log' && k !== 'set'){ hudK = null; return false; }
-  const X = '<button class="xclose" data-tab="" aria-label="Sluiten">×</button>';
+  const X = '<button class="xclose" data-tab="" aria-label="Sluiten">×</button>', kop = (i, t) => stratOn() ? headH(i, t) : phead(i, t, X);
   let h;
   if(k === 'log'){
     const L = G.log || [], f = UI.logF || 'all', cnt = {all:L.length}; for(const e of L) cnt[e.t] = (cnt[e.t] || 0) + 1;
-    h = phead('boek', 'Logboek', X) + '<div class="gsegs logf">' + [['all', 'Alles']].concat(Object.keys(LOG_CAT).map(c => [c, LOG_CAT[c][0]])).map(([c, l]) => '<button class="gseg' + (f === c ? ' on' : '') + '" data-lf="' + c + '">' + l + '<i>' + (cnt[c] || 0) + '</i></button>').join('') + '</div>';
+    h = kop('boek', 'Logboek') + '<div class="gsegs logf">' + [['all', 'Alles']].concat(Object.keys(LOG_CAT).map(c => [c, LOG_CAT[c][0]])).map(([c, l]) => '<button class="gseg' + (f === c ? ' on' : '') + '" data-lf="' + c + '">' + l + '<i>' + (cnt[c] || 0) + '</i></button>').join('') + '</div>';
     const rows = []; let pd = -1;
     for(let i = L.length - 1; i >= 0 && rows.length < 120; i--){ const e = L[i]; if(f !== 'all' && e.t !== f) continue; rows.push(logRowH(e, i, e.d === pd)); pd = e.d; }
     h += rows.length ? '<div class="logl">' + rows.join('') + '</div>' : '<div class="blk empty">' + ic('boek') + '<span>' + (L.length ? 'Geen meldingen van deze soort.' : 'Nog niets te melden. Oorlog en vrede, veroveringen, verliezen en productie komen hier te staan.') + '</span></div>';
-    h += '<div class="foot" style="align-items:center"><span class="mut" style="font-size:.78rem;flex:1 1 12rem">De laatste ' + LOG_MAX + ' meldingen blijven bewaard bij je spel. Klik een regel om er op de kaart heen te gaan.</span>' + (L.length ? '<button class="btn sm" data-h="logclr">' + ic('prul') + 'Wissen</button>' : '') + '</div>';
+    h += '<div class="foot" style="align-items:center"><span class="mut" style="font-size:.78rem;flex:1 1 12rem">Klik een regel om er op de kaart heen te gaan.</span>' + (L.length ? '<button class="btn sm" data-h="logclr">' + ic('prul') + 'Wissen</button>' : '') + '</div>';
   } else {
     const hb = (a, icon, t, cls) => '<button class="btn' + (cls ? ' ' + cls : '') + '" data-h="' + a + '">' + ic(icon) + t + '</button>';
-    h = phead('wiel', 'Menu', X) + '<div class="mgrid">'
+    h = kop('wiel', 'Menu') + '<div class="mgrid">'
       + hb('resume', 'speel', 'Verder') + hb('save', 'schijf', 'Opslaan') + hb('export', 'pijl', 'Als bestand')
       + hb('keys', 'toets', 'Toetsen') + hb('intro', 'info', 'Uitleg')
       + hb('home', 'huis', 'Mijn land') + hb('full', 'scherm', 'Schermvullend')
       + (UI.confirm === 'new' ? hb('new', 'vlag', 'Zeker?', 'war') : hb('new', 'vlag', 'Nieuw spel'))
       + (UI.confirm === 'menu' ? hb('menu', 'deur', 'Zeker? Spel is weg', 'war') : hb('menu', 'deur', 'Hoofdmenu')) + '</div>'
       + (saveFailed ? '<p class="help warc" style="margin:.2rem 0 0">Opslaan lukt niet (opslag vol of geblokkeerd in privémodus). Ga je naar het hoofdmenu of sluit je dit venster, dan is dit spel weg.</p>'
-        : '<p class="help" style="margin:.2rem 0 0">Het spel wordt vanzelf opgeslagen. Via het hoofdmenu kun je later verder met Doorgaan.</p>')
+        : '<p class="help" style="margin:.2rem 0 0">Je spel wordt vanzelf opgeslagen.</p>')
       + '<div class="sec">' + ic('wiel') + 'Instellingen</div>' + settingsH();
   }
   if(h === sheetSig || sheetPress) return true;
@@ -361,6 +369,7 @@ function hudAct(a){
   else if(a === 'save'){ if(autosave(true)) toast('Spel opgeslagen', 'good', 'hud'); }
   else if(a === 'export'){ exportGame(); }   // mislukt: autosave meldt het zelf, elke keer
   else if(a === 'keys'){ UI.keys = true; renderKeys(); }
+  else if(a === 'intro' && stratOn()){ UI.keys = 'how'; renderKeys(); }
   else if(a === 'intro'){ UI.intro = 1; UI.sheet = null; G.paused = true; stripSig = null; }
   else if(a === 'home'){ fitCountry(G.player); if(cw() < 900) UI.sheet = null; }
   else if(a === 'full'){ fullScreen(); }
@@ -394,9 +403,10 @@ function bestList(){
   let b = {}; try{ b = JSON.parse(localStorage.getItem('ve_best') || '{}'); }catch(e){}
   return Object.keys(b).map(k => { const [m, c] = k.split(':'); return {m, c, s:b[k], name:m === MAPNAME && CN[c] ? CN[c].name : ((CACHE[m] && CACHE[m].countries[c]) || {}).name || fxeNames()[k] || c.toUpperCase()}; }).filter(x => MAPS[x.m] && x.s > 0).sort((x, y) => y.s - x.s);
 }
-const mbtn = (k, icon, t, sub, cls) => '<button class="mb' + (cls ? ' ' + cls : '') + '" data-m="' + k + '">' + ic(icon) + '<span><b>' + t + '</b><small>' + sub + '</small></span></button>';
+const mbig = (k, pic, t, sub, cls) => '<button type="button" class="mb' + (cls ? ' ' + cls : '') + '" data-m="' + k + '">' + pic + '<span><b>' + t + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</span></button>';
+const mtil = (k, icon, t, tip, n, cls) => '<button type="button" class="mti' + (cls ? ' ' + cls : '') + '" data-m="' + k + '" title="' + esc(tip) + '">' + ic(icon) + '<small>' + t + '</small>' + (n ? '<em>' + n + '</em>' : '') + '</button>';
 const HOW = [
-  ['vlag', '<b>Kies een land</b> en een niveau. Je wint zodra je het afgesproken deel van de kaart beheerst; er is geen tijdslimiet.'],
+  ['vlag', '<b>Win</b> door het afgesproken deel van de kaart te beheersen; er is geen tijdslimiet.'],
   ['fab', '<b>Productie</b> (P): fabrieken bouwen divisies, vliegtuigen, onderzoek en nieuwe fabrieken. Een lege wachtrij is verspilling.'],
   ['leger', '<b>Leger</b>: klik een stapel en klik, rechtsklik of sleep naar een doel. Of zet de <b>auto-generaal</b> aan (Overzicht): hij regelt front en aanval, jouw bevelen gaan voor.'],
   ['vrede', '<b>Oorlog</b>: klik een buitenlandse provincie. Rechtvaardig eerst (30 dagen) voor halve agressie, of val bij verrassing aan.'],
@@ -405,12 +415,16 @@ const HOW = [
   ['bevel', '<b>Acties</b> (A): bevelpunten voor raketten, sabotage, blitz, mobilisatie en bunkers.'],
   ['boek', '<b>Logboek</b> (L): alles wat er gebeurt, per dag. Klik een regel om er op de kaart heen te gaan.']
 ];
+const EZ_HOW = [['prov', '<b>Tik op een land</b> op de kaart: aanvallen, een verdrag of een bondgenoot.'], ['gen', '<b>Je generaal</b> stuurt het leger en laat steeds de beste zet zien. Eén tik en hij voert hem uit.'],
+  ['speel', '<b>Start</b> laat de tijd lopen, Pauze zet hem stil.'], ['fab', '<b>Productie</b> loopt vanzelf. Je kunt altijd iets extra bestellen.'], ['ster', '<b>Win</b>: breid uit tot de balk bovenaan vol is.']];
+const HOW_ALL = [['vrede', '<b>Oorlog</b>: rechtvaardig hem eerst (30 dagen), dan zijn je buren half zo boos.'], ['agr', '<b>Agressie</b>: wie veel verovert maakt buren bang. Drie bange buren vormen samen een coalitie.']];
+const howH = () => '<div class="rules">' + (SET.easy ? EZ_HOW.concat(HOW_ALL) : SET.strat ? CMD_HOW.concat(HOW_ALL) : HOW).map(([i, t]) => '<p>' + ic(i) + '<span>' + t + '</span></p>').join('') + '</div>';
 function renderMenu(mode){
   const el = $('menu');
   if(mode !== 'menu'){ if(!el.hidden){ el.hidden = true; menuSig = null; menuSave = undefined; } return; }
   const pg = UI.menuPage || 'main', back = '<div class="foot"><button class="btn" data-m="main">' + ic('deur') + 'Terug</button></div>';
   const X = '<button class="xclose" data-m="main" aria-label="Terug naar het hoofdmenu" title="Terug (Esc)">×</button>';
-  let h = '<div class="mhead">' + LOGO('mlg') + '<div class="mt"><b>Vesting Europa</b><span>Grand strategy · 1936</span><small class="mpromise">Gratis · geen account · geen aankopen · geen advertenties · je spel blijft op dit apparaat</small></div></div><div class="mpanel glass">';
+  let h = '<div class="mhead">' + LOGO('mlg') + '<div class="mt"><b>Vesting Europa</b><span>Grand strategy · 1936</span><small class="mpromise" title="Geen aankopen. Je spel blijft op dit apparaat">Gratis · geen account · geen advertenties</small></div></div><div class="mpanel glass">';
   if(pg === 'rec'){
     const bests = bestList(), a = achGet(), got = ACH.filter(z => a[z.id]).length;
     let nd = 0; try{ nd = Object.keys(JSON.parse(localStorage.getItem('ve_daily') || '{}')).length; }catch(e){}
@@ -423,19 +437,17 @@ function renderMenu(mode){
   } else if(pg === 'set'){
     h += phead('wiel', 'Instellingen', X) + settingsH() + '<div class="foot"><button class="btn" data-m="main">' + ic('deur') + 'Terug</button><button class="btn" data-m="full">' + ic('scherm') + 'Volledig scherm</button></div>';
   } else if(pg === 'how'){
-    h += phead('info', 'Hoe werkt het', X) + '<div class="rules">' + HOW.map(([i, t]) => '<p>' + ic(i) + '<span>' + t + '</span></p>').join('') + '</div>'
+    h += phead('info', 'Uitleg', X) + '<div class="stls">' + STIJL.map(([v, f, t]) => '<button type="button" class="stl plat' + (styleOf() === v ? ' on' : '') + '" data-ezmode="' + v + '">' + figH(f) + '<b>' + t + '</b></button>').join('') + '</div>' + howH()
       + '<div class="foot"><button class="btn" data-m="main">' + ic('deur') + 'Terug</button><button class="btn" data-m="keys">' + ic('toets') + 'Sneltoetsen</button></div>';
   } else {
     const sv = saveInfo(), dl = dailyOf(), dd = dailyDone(), a = achGet(), got = ACH.filter(z => a[z.id]).length, bests = bestList();
+    figInit();
     h += '<nav class="mbtns" aria-label="Hoofdmenu">'
-      + (sv ? mbtn('resume', 'speel', 'Doorgaan', esc(sv.name) + ' · ' + fmtDate(sv.day) + ' · ' + MAPS[sv.map].name + ' · ' + (DIFF[sv.diff] || DIFF[1]).name, 'pri') : '')
-      + mbtn('new', 'vlag', 'Nieuw spel', 'Kies je land op de kaart van ' + (MAPNAME === 'world' ? 'de wereld' : 'Europa'), sv ? '' : 'pri')
-      + mbtn('daily', dd ? 'check' : 'tijd', 'Uitdaging van vandaag', esc(dl.name) + ' · ' + MAPS[dl.map].name + ' · ' + DIFF[dl.diff].name + (dd ? ' · voltooid' : ''), dd ? 'done' : '')
-      + mbtn('file', 'schijf', 'Spel laden uit bestand', 'Een spel dat je eerder als bestand hebt bewaard')
-      + mbtn('rec', 'beker', 'Records', got + '/' + ACH.length + ' onderscheidingen' + (bests.length ? ' · beste score ' + bests[0].s : ''))
-      + mbtn('set', 'wiel', 'Instellingen', 'Geluid, muziek en weergave')
-      + mbtn('how', 'info', 'Hoe werkt het', 'De regels in het kort en alle sneltoetsen')
-      + '</nav><p class="mfoot"><span>Of klik meteen een land aan op de kaart.</span>' + (isTouch ? '' : '<span><span class="kk">?</span> sneltoetsen</span>') + '</p>';
+      + (sv ? mbig('resume', '<span class="hflag big" style="--c:' + (sv.map === MAPNAME && CN[sv.c] ? colorOf(sv.c) : 'var(--accent)') + '"></span>', 'Doorgaan', esc(sv.name) + ' · ' + fmtDate(sv.day) + ' · ' + (DIFF[sv.diff] || DIFF[1]).name, 'pri') : '')
+      + mbig('new', figH('tank'), 'Nieuw spel', '', sv ? '' : 'pri') + mbig('online', figH('wereld'), 'Online', 'Samen spelen met een code')
+      + '</nav><div class="mtis">' + mtil('daily', dd ? 'check' : 'tijd', 'Uitdaging', 'Uitdaging van vandaag: ' + dl.name + ' · ' + MAPS[dl.map].name + ' · ' + DIFF[dl.diff].name + (dd ? ' · voltooid' : ''), '', dd ? 'done' : '')
+      + mtil('rec', 'beker', 'Records', got + ' van ' + ACH.length + ' onderscheidingen' + (bests.length ? ' · beste score ' + bests[0].s : ''), got || '')
+      + mtil('file', 'schijf', 'Laden', 'Een spel laden dat je als bestand hebt bewaard') + mtil('set', 'wiel', 'Opties', 'Geluid, muziek, weergave en speelstijl') + mtil('how', 'info', 'Uitleg', 'De regels in het kort en alle sneltoetsen') + '</div>';
   }
   h += '</div>';
   if(h === menuSig) return;
@@ -465,16 +477,12 @@ $('menu').addEventListener('click', async e => {
 $('menu').addEventListener('change', e => { const i = e.target.closest('[data-set],[data-set2]'); if(i){ setChange(i, true); menuSig = null; } });
 
 /* ---- landkeuze: de landkaart met sterkte, buren, niveau en kaart, en de grote Speel-knop ---- */
-// startjaar (alleen Europa) en eigen spel: jouw voordeel en de sterkte van de computerlanden; in beide stijlen van de landkeuze
-function pickExtraH(ez){
-  const [row, lbl, segs, seg] = ez ? ['ez-row', 'ez-rl', 'ez-segs', 'ez-seg'] : ['gord', 'gl', 'gsegs', 'gseg'];
-  const R = (t, tip, items) => '<div class="' + row + '"><span class="' + lbl + '" title="' + tip + '">' + t + '</span><span class="' + segs + '">' + items + '</span></div>';
-  const B = (on, attr, t) => '<button type="button" class="' + seg + (on ? ' on' : '') + '" ' + attr + '>' + t + '</button>';
+// eigen spel: jouw voordeel en de sterkte van de computerlanden
+function pickExtraH(){
   if(UI.dailyKey) return '';
-  return (MAPNAME === 'europe' ? R('Startjaar', '1939: na de Anschluss, München en de inname van Albanië (grenzen bij benadering)', [1936, 1939].map(y => B(UI.year === y, 'data-py="' + y + '"', y)).join('')) : '')
-    + R('Voordeel', 'Bovenop het niveau: jouw productie, legerlimiet en gevechtskracht', [-1, 0, 1].map(v => B(UI.opt.help === v, 'data-po="help:' + v + '"', OPT_HELP[v])).join(''))
-    + R('Tegenstand', 'Productie van de computerlanden', [-1, 0, 1].map(v => B(UI.opt.ai === v, 'data-po="ai:' + v + '"', OPT_AI[v])).join(''))
-    + (UI.opt.help > 0 || UI.opt.ai < 0 ? '<p class="help mut">Met groot voordeel of zwakkere tegenstand telt je score niet voor de records.</p>' : '');
+  const R = (t, tip, k, L) => '<div class="gord"><span class="gl" title="' + tip + '">' + t + '</span><span class="gsegs">' + [-1, 0, 1].map(v => '<button type="button" class="gseg' + (UI.opt[k] === v ? ' on' : '') + '" data-po="' + k + ':' + v + '">' + L[v] + '</button>').join('') + '</span></div>';
+  return R('Voordeel', 'Bovenop het niveau: jouw productie, legerlimiet en gevechtskracht', 'help', OPT_HELP) + R('Tegenstand', 'Productie van de computerlanden', 'ai', OPT_AI)
+    + (UI.opt.help > 0 || UI.opt.ai < 0 ? '<p class="help mut">Zo telt je score niet voor de records.</p>' : '');
 }
 let pickSig = null, RANKC = null, pickFitted = null;
 function powRank(){
@@ -488,49 +496,44 @@ function powRank(){
 function startDivs(c){ const f = CN[c].f, pe = popE(c), ex = Math.floor(f/6) + Math.floor(f/5) + Math.floor(f/7); return Math.max(1, Math.round(pe/9 + f*0.25), Math.round(0.6 * (manCap(pe) + 0.3 * f / FAB_ADD)) - ex) + ex; }
 const startWings = c => { const f = CN[c].f; return Math.min(6, Math.floor(f/3)) + Math.min(4, Math.floor(f/7)) + Math.min(4, Math.floor(f/6)); };
 function pickNbrs(c){ const s = new Set(); for(const p of PIDS) if(ownerNow(p) === c) for(const n of ADJ[p]){ const o = ownerNow(n); if(o !== c && !LONG.has(ek(p, n))) s.add(o); } return [...s].sort((a, b) => CN[b].f - CN[a].f); }
+// rangstrepen: niveau 1 tot 4
+const CHV = n => '<svg class="chv" viewBox="0 0 24 24" aria-hidden="true">' + Array.from({length:n}, (_, i) => '<path d="M4.5 ' + (12 + 2.6 + (n - 1)*2.6 - i*5.2) + 'l7.5-5 7.5 5"/>').join('') + '</svg>';
+const LV_CMD = ['De generaal wint bijna alles zelf', 'Kleine oorlogen wint de generaal, grote win jij', 'Sterkere vijanden: jouw plannen maken het verschil', 'De generaal houdt alleen stand: aanvallen doe jij'];
+const LV_EZ = ['Rustig beginnen', 'Een eerlijke strijd', 'Sterkere vijanden', 'Alleen voor kenners'];
+const STIJL = [[1, 'inf', 'Eenvoudig', 'Jij kiest, de generaal doet de rest'], [2, 'tank', 'Commandant', 'Jij maakt de plannen voor je legers']];
+/* één landkaart voor alle speelstijlen: land, speelstijl, niveau, Speel. De rest zit onder Meer */
 function renderPick(mode){
   const el = $('pickcard');
   if(mode !== 'pick'){ if(!el.hidden){ el.hidden = true; pickSig = null; } return; }
-  renderStrip();   // de (hier verborgen) strook levert de uitlegregel van het landkeuzescherm
-  if(SET.easy){ ezPick(el); return; }   // eenvoudige stand: drie aanraders en de uitleg ingeklapt
-  const R = powRank(), c = UI.pick && CN[UI.pick] ? UI.pick : null, dl = dailyOf(), hint = $('strip').querySelector('.hint2');
-  const seg = '<div class="gord"><span class="gl">Kaart</span><span class="gsegs">' + Object.keys(MAPS).map(m => '<button class="gseg' + (MAPNAME === m ? ' on' : '') + '" data-pm="' + m + '">' + MAPS[m].name + '</button>').join('') + '</span></div>'
-    + '<div class="gord"><span class="gl">Niveau</span><span class="gsegs">' + DIFF.map((d, i) => '<button class="gseg' + (UI.diff === i ? ' on' : '') + '" data-pd="' + i + '">' + d.name + '</button>').join('') + '</span></div>'
-    + pickExtraH(false)
-    + '<p class="help pdesc">' + (hint ? hint.innerHTML : esc(DIFF[UI.diff].name + ': ' + DIFF[UI.diff].desc)) + '</p>';
-  const fabs = x => Math.round(CN[x].f / FAB_ADD);
+  if(SET.easy && !UI.ezDiff){ UI.ezDiff = 1; if(!UI.dailyKey) UI.diff = 0; }   // Eenvoudig begint op Makkelijk
+  figInit();
+  const R = powRank(), c = UI.pick && CN[UI.pick] ? UI.pick : null, dl = dailyOf(), daily = UI.dailyKey === dl.key && dl.map === MAPNAME && dl.c === c, st = styleOf(), fabs = x => Math.round(CN[x].f / FAB_ADD), kl = k => ['g', 'y', 'r', 'r'][k];
+  const X = (k, t) => '<button type="button" class="xclose" data-pk="' + k + '" aria-label="' + t + '" title="' + t + ' (Esc)">×</button>', dot = k => '<i class="ldot ' + kl(k) + '"></i>';
+  const S = (icon, v, tip) => '<span title="' + tip + '">' + ic(icon) + '<b>' + v + '</b></span>', sg = (on, attr, t, tip) => '<button type="button" class="gseg' + (on ? ' on' : '') + '" aria-pressed="' + on + '" ' + attr + (tip ? ' title="' + tip + '"' : '') + '>' + t + '</button>';
   let h;
   if(!c){
-    h = phead('vlag', 'Kies je land', '<button class="xclose" data-pk="back" aria-label="Terug naar het hoofdmenu" title="Terug naar het hoofdmenu (Esc)">×</button>')
-      + '<p class="help" style="margin:0 0 .5rem">Klik een land aan op de kaart, of neem een van de grote mogendheden:</p>'
-      + '<div class="pkl">' + R.o.slice(0, 10).map(x => '<button class="pkc" data-pc="' + x + '"><span class="cdot" style="background:' + colorOf(x) + '"></span><span class="wn">' + esc(cname(x)) + '</span><i title="Fabrieken">' + ic('fab') + fabs(x) + '</i></button>').join('') + '</div>'
-      + seg + '<div class="foot"><button class="btn sm" data-pk="back">' + ic('deur') + 'Hoofdmenu</button><button class="btn sm" data-pk="rnd" title="Een willekeurig land">' + ic('doel') + 'Verras me</button><button class="btn sm" data-pk="daily" title="Elke dag hetzelfde land en niveau voor iedereen">' + ic('tijd') + 'Uitdaging</button></div>';
+    h = '<div class="pkh">' + ic('vlag') + '<span class="hn"><b>Kies je land</b><small>Tik op de kaart, of kies er een</small></span>' + X('back', 'Terug naar het hoofdmenu') + '</div><div class="recs">'
+      + ezRecs().map((x, i) => x ? '<button type="button" class="rec" data-pc="' + x + '"><span class="hflag big" style="--c:' + colorOf(x) + '"></span><b>' + esc(cname(x)) + '</b><small>' + dot(i) + ['Makkelijk', 'Gemiddeld', 'Uitdaging'][i] + '</small></button>' : '').join('') + '</div>';
   } else {
-    const cc = CN[c], rk = R.i[c] + 1, N = CIDS.length, nb = pickNbrs(c), big = nb.filter(x => CN[x].f > cc.f * 1.5).length;
-    const tier = rk <= Math.max(5, Math.round(N * 0.12)) ? 'Grootmacht' : rk <= Math.round(N * 0.4) ? 'Regionale macht' : 'Kleine staat';
-    const chn = chanceOf(c, UI.diff), pos = [chn.lab, ['ok', 'warn', 'hot', 'hot'][chn.k]];
-    const best = bestOf(MAPNAME, c, UI.dailyKey ? 1936 : UI.year), daily = UI.dailyKey === dl.key && dl.c === c && dl.map === MAPNAME, dv = startDivs(c), wg = startWings(c);
-    const stat = (icon, lbl, val, frac, tip) => '<div class="kt" title="' + tip + '"><span class="kti">' + ic(icon) + '</span><b>' + val + '</b><small>' + lbl + '</small>' + meter(frac, 1) + '</div>';
-    const rel = x => CN[x].f > cc.f * 1.25 ? ['warc', '▲', 'sterker dan jij'] : CN[x].f < cc.f * 0.8 ? ['okc', '▼', 'zwakker dan jij'] : ['mut', '=', 'ongeveer even sterk'];
-    h = '<div class="pkh"><span class="hflag big" style="--c:' + colorOf(c) + '"></span><span class="hn"><b>' + esc(cname(c)) + '</b><small>' + tier + ' · nr. ' + rk + ' van ' + N + '</small></span><button class="xclose" data-pk="none" aria-label="Ander land kiezen" title="Ander land kiezen (Esc)">×</button></div>'
-      + (daily ? '<div class="alert own" style="margin:0 0 .5rem">' + ic('tijd') + '<span><b>Uitdaging van vandaag</b> · niveau ' + DIFF[dl.diff].name + '</span></div>' : '')
-      + '<div class="tiles">' + stat('prov', 'provincies', CPROV[c].length, CPROV[c].length / R.maxP, 'Provincies bij de start')
-      + stat('fab', 'fabrieken', fabs(c), cc.f / CN[R.o[0]].f, 'Fabrieken: je industrie bepaalt hoe snel je bouwt')
-      + stat('inf', 'mln inwoners', NF.format(Math.round(cc.pop)), cc.pop / R.maxPop, 'Bevolking: mankracht voor je legerlimiet')
-      + stat('leger', 'divisies', dv, dv / Math.max(1, startDivs(R.o[0])), 'Divisies bij de start')
-      + stat('fi', 'eskaders', wg, wg / 14, 'Eskaders bij de start: jagers, grondaanval en bommenwerpers')
-      + '<div class="kt" title="Hoe zwaar deze start is: je eigen rang en hoeveel buren duidelijk sterker zijn"><span class="kti">' + ic('schild') + '</span><b class="pos-' + pos[1] + '">' + pos[0] + '</b><small>kans</small></div></div>'
-      + (best ? '<div class="alert own">' + ic('medaille') + '<span>Je record met dit land</span><span class="num">' + best + ' · ' + rankOf(best).split(' ')[0] + '</span></div>' : '')
-      + '<div class="sec">' + ic('prov') + 'Buren<span class="sr">' + (nb.length ? nb.length + ' · ▲ sterker ▼ zwakker' : 'geen') + '</span></div>'
-      + (nb.length ? '<div class="pkn">' + nb.slice(0, 10).map(x => { const r = rel(x); return '<button class="pkc" data-pc="' + x + '" title="' + esc(cname(x)) + ': ' + fabs(x) + ' fabrieken, ' + r[2] + ' · klik om dit land te bekijken"><span class="cdot" style="background:' + colorOf(x) + '"></span><span class="wn">' + esc(cname(x)) + '</span><i class="' + r[0] + '">' + r[1] + '</i></button>'; }).join('') + '</div>' + (nb.length > 10 ? '<p class="help">en nog ' + (nb.length - 10) + ' kleinere buren</p>' : '')
-        : '<div class="empty">' + ic('mar') + '<span>Geen landgrenzen: alleen over zee bereikbaar.</span></div>')
-      + '<div class="pkinfo">' + pickInfoH(c, UI.diff) + '</div>'
-      + seg + '<button class="btn pri wide pgo" data-pk="start">' + ic('vlag') + 'Speel</button>';
+    const rk = R.i[c] + 1, N = CIDS.length, chn = chanceOf(c, UI.diff), best = bestOf(MAPNAME, c, UI.dailyKey ? 1936 : UI.year), tier = rk <= Math.max(5, Math.round(N * 0.12)) ? 'Grootmacht' : rk <= Math.round(N * 0.4) ? 'Middelgroot' : 'Klein land';
+    h = '<div class="pkh"><span class="hflag big" style="--c:' + colorOf(c) + '"></span><span class="hn"><b>' + esc(cname(c)) + '</b><small title="' + esc('Kans: ' + chn.lab + '. ' + chn.why) + '">' + dot(chn.k) + chn.lab + ' · ' + tier + '</small></span>' + X('none', 'Ander land kiezen') + '</div>'
+      + '<div class="pst">' + S('prov', CPROV[c].length, 'Provincies') + S('fab', fabs(c), 'Fabrieken') + S('leger', startDivs(c), 'Divisies') + S('fi', startWings(c), 'Eskaders') + (best ? S('medaille', best, 'Je record met dit land: ' + rankOf(best)) : '') + '</div>'
+      + (daily ? '<div class="alert own">' + ic('tijd') + '<span><b>Uitdaging van vandaag</b> · ' + DIFF[dl.diff].name + '</span></div>' : '');
   }
-  h = ezPickFull(h);   // de keuze Eenvoudig / Volledig
+  h += '<div class="stls" role="group" aria-label="Speelstijl">' + STIJL.map(([v, f, t, d]) => '<button type="button" class="stl' + (st === v ? ' on' : '') + '" data-ezmode="' + v + '" aria-pressed="' + (st === v) + '">' + figH(f) + '<b>' + t + '</b><small>' + d + '</small></button>').join('') + '</div>'
+    + '<div class="nvs" role="group" aria-label="Niveau">' + DIFF.map((d, i) => '<button type="button" class="nv l' + i + (UI.diff === i ? ' on' : '') + '" data-pd="' + i + '" aria-pressed="' + (UI.diff === i) + '" title="' + esc(d.desc) + '">' + CHV(i + 1) + '<small>' + d.name + '</small></button>').join('') + '</div>'
+    + '<p class="nvt">' + (st === 1 ? LV_EZ : LV_CMD)[UI.diff] + '</p>'
+    + '<div class="pmap"><span class="gsegs">' + Object.keys(MAPS).map(m => sg(MAPNAME === m, 'data-pm="' + m + '"', MAPS[m].name)).join('') + '</span>' + (MAPNAME === 'europe' && !UI.dailyKey ? '<span class="gsegs">' + [1936, 1939].map(y => sg(UI.year === y, 'data-py="' + y + '"', y, y === 1939 ? 'Na de Anschluss, München en de inname van Albanië (grenzen bij benadering)' : '')).join('') + '</span>' : '')
+    + '<button type="button" class="gseg more' + (UI.pkMore ? ' on' : '') + '" data-pk="meer" aria-expanded="' + !!UI.pkMore + '">' + ic('wiel') + 'Meer</button></div>';
+  if(UI.pkMore){
+    const nb = c ? pickNbrs(c) : [], f0 = c ? CN[c].f : 0, rel = x => CN[x].f > f0 * 1.25 ? 2 : CN[x].f < f0 * 0.8 ? 0 : 1;
+    h += '<div class="pmo">' + pickExtraH() + '<div class="gord"><span class="gl" title="De oude panelen: je regelt alles zelf in lijsten, de generaal stuurt het leger">Klassiek</span><span class="gsegs">' + sg(st === 0, 'data-ezmode="' + (st === 0 ? 2 : 0) + '"', st === 0 ? 'Aan' : 'Uit') + '</span></div>'
+      + (nb.length ? '<div class="pnb" title="Groen: zwakker dan jij. Rood: sterker">' + nb.slice(0, 12).map(x => '<button type="button" class="pkc" data-pc="' + x + '">' + dot(rel(x)) + '<span class="wn">' + esc(cname(x)) + '</span></button>').join('') + '</div>' : '') + (c ? '<div class="pkinfo">' + pickInfoH(c, UI.diff) + '</div>' : '') + '<p class="help pdesc">' + esc(DIFF[UI.diff].name + ': ' + DIFF[UI.diff].desc) + '</p></div>';
+  }
+  h += c ? '<button type="button" class="btn pri wide pgo" data-pk="start">' + ic('speel') + 'Speel</button>' : '<div class="foot"><button type="button" class="btn sm" data-pk="rnd" title="Een willekeurig land">' + ic('doel') + 'Verras me</button><button type="button" class="btn sm" data-pk="daily" title="Elke dag hetzelfde land en niveau voor iedereen">' + ic('tijd') + 'Uitdaging</button></div>';
   if(h === pickSig) return;
   const keep = pickSig !== null && el.dataset.c === (c || '');
-  pickSig = h; const st = el.scrollTop; el.innerHTML = h; el.hidden = false; el.dataset.c = c || ''; el.scrollTop = keep ? st : 0;
+  pickSig = h; const top = el.scrollTop; el.innerHTML = h; el.hidden = false; el.dataset.c = c || ''; el.scrollTop = keep ? top : 0;
   // nieuw land gekozen op de kaart: zorg dat het niet achter de landkaart ligt
   if(c && !keep && c !== pickFitted && (cw() < 900 || toScreen(P[CN[c].cap].a[0], P[CN[c].cap].a[1])[0] > cw() - el.offsetWidth - 40)) pickFit(c);
   pickFitted = c;
@@ -563,6 +566,7 @@ $('pickcard').addEventListener('click', async e => {
   else if(d.pk === 'start'){ startGame(); return; }
   else if(d.pk === 'back'){ UI.pick = null; UI.dailyKey = null; UI.menuPage = 'main'; }
   else if(d.pk === 'none'){ UI.pick = null; UI.dailyKey = null; }
+  else if(d.pk === 'meer') UI.pkMore = !UI.pkMore;
   else if(d.pk === 'rnd'){ const c = CIDS[Math.floor(Math.random() * CIDS.length)]; UI.pick = c; pickFit(c); pickFitted = c; }
   else if(d.pk === 'daily'){ await pickDaily(); return; }
   pickSig = null; stripSig = null; renderAll();

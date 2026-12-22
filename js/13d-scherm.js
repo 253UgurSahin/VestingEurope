@@ -4,7 +4,7 @@
    Alles wat het spel verandert loopt via act(naam, …) met gewone waarden (nummers en tekst), zodat een bevel online naar de gastheer
    gestuurd kan worden. Alles wat alleen dít scherm verandert (kiezen, openen) staat in cmdDo.
    Knoppen dragen data-cmd="naam:waarde:waarde"; één luisteraar handelt ze af. */
-const ORD = {vrij:['gen', 'Vrij', 'De generaal beslist zelf. Geen bonus; op hogere niveaus is hij voorzichtig'], def:['schild', 'Verdedig', 'Verdeelt zich over de grens en graaft zich dubbel zo snel in (tot +35%)'], att:['zwaard', 'Aanval', 'Kies een doel: het leger verzamelt, bereidt zich voor (tot +40%) en stoot door']};
+const ORD = {vrij:['gen', 'Vrij', 'De generaal beslist zelf, zonder bonus. Op Moeilijk pakt hij alleen wat voor het grijpen ligt, op Zwaar houdt hij alleen stand'], def:['schild', 'Verdedig', '+25% verdediging, dubbel zo snel ingraven (tot +35%) en op tijd terugtrekken. Valt alleen aan om eigen grond terug te pakken'], att:['zwaard', 'Aanval', 'Kies een doel: het leger verzamelt, bereidt zich voor (tot +40%) en stoot door']};
 const AMODE = {auto:['gen', 'Generaal', 'De generaal verdeelt de eskaders'], leger:['leger', 'Front', 'Eskaders steunen je legers'], zee:['vloot', 'Zee', 'Telt dubbel voor het overwicht op zee']};
 /* ---- bevelen die het spel veranderen ---- */
 const actIds = ids => ids.map(unitById).filter(u => u && u.c === G.player && !u.air);
@@ -16,7 +16,7 @@ const ACT = {
       if(o.k === 'att'){ if(o.goal === p) return true; o.goal = p; o.sk = 0; if(o.st === 'prep') o.rt = o.rt || null; }   // bijsturen: voorbereiding en vaart blijven
       else planSet(a, {k:'att', goal:p, st:'prep', pr:(a.mom || 0) > G.day ? 0.5 : 0});   // net gewonnen: half voorbereid verder
       if(a.ids.length){ buildIdx(); attRun(a, armyU(a), false); }
-    } else { planSet(a, k === 'def' ? {k:'def', at:p || null} : {k:'vrij'}); if(k === 'def' && a.ids.length){ buildIdx(); defRun(a, armyU(a)); } }
+    } else { planSet(a, k === 'def' ? {k:'def', at:p || null} : {k:'vrij'}); if(k === 'def' && a.ids.length) defGo(a); }
     return true;
   },
   opt(id, k, v){ const a = armyBy(id); if(!a || a.plan.k !== 'att') return false; if(k === 'bz' && a.plan.bz === 2) return false; a.plan[k] = v ? 1 : 0; return true; },
@@ -49,7 +49,11 @@ const ACT = {
   }
 };
 let ACTNET = null;   // online: een gast stuurt zijn bevel naar de gastheer (zie 15b)
-function act(k, ...v){ if(!G || G.over) return false; if(ACTNET) return ACTNET(k, v); const r = ACT[k](...v); overDirty = true; return r; }
+function act(k, ...v){
+  if(!G || G.over) return false; if(ACTNET) return ACTNET(k, v);
+  const r = ACT[k](...v); overDirty = true; if(r && (k === 'rq' || k === 'plan')) (G.fs ||= {})[k === 'rq' ? 'rq' : v[1]] = 1;   // voor de eerste stappen
+  return r;
+}
 
 /* ---- kleine bouwstenen ---- */
 const ringH = (p, inner, cls) => '<span class="rg' + (cls ? ' ' + cls : '') + '" style="--p:' + Math.round(100*clamp(p || 0, 0, 1)) + '"><i>' + inner + '</i></span>';
@@ -62,7 +66,7 @@ let FIGC = '';
 const FIGK = ['inf', 'mot', 'tank', 'art', 'mar', 'para', 'aa', 'fi', 'cas', 'bo', 'dd', 'cr', 'bb', 'sub', 'fabriek', 'bunker2', 'radar', 'vliegveld', 'hoofdstad', 'raket', 'bom', 'dyn', 'weg'], FIGA = {rocket:'raket', nuke:'bom', atom:'bom'};
 const RQ_NM = {dd:'Torpedoboot', sub:'Onderzeeër', cr:'Kruiser', bb:'Slagschip', bo:'Bommenwerper', fi:'Jager', cas:'Grondaanval', para:'Para’s'};   // korte namen voor op de tegels
 const unitFig = (t, n) => '<span data-tip="' + esc(rqName(t)) + '">' + figH(t, 'mini') + n + '</span>';
-function figInit(){ if(!G || !O3A.ok) return; const col = o3col(G.player), id = col + devicePixelRatio; if(FIGC === id) return; FIGC = id; const st = document.documentElement.style; O3A.nieuw = -99; for(const k of FIGK){ const s = o3spr(k, col, 112); if(s) st.setProperty('--f-' + k, 'url(' + s.toDataURL('image/png') + ')'); } }
+function figInit(){ if(!O3A.ok) return; const col = G ? o3col(G.player) : '#8C9657', id = (G ? '' : 'start') + col + devicePixelRatio; if(FIGC === id) return; FIGC = id; const st = document.documentElement.style; O3A.nieuw = -99; for(const k of G ? FIGK : ['inf', 'tank']){ const s = o3spr(k, col, 112); if(s) st.setProperty('--f-' + k, 'url(' + s.toDataURL('image/png') + ')'); } }
 const figH = (k, cls) => O3A.ok && FIGK.includes(k) ? '<i class="fig' + (cls ? ' ' + cls : '') + '" style="background-image:var(--f-' + k + ')"></i>' : '<i class="fig fi0' + (cls ? ' ' + cls : '') + '">' + ic(BLD[k] ? BLD[k].ic : k) + '</i>';
 const genPort = (a, sz) => '<svg class="gport" viewBox="0 0 40 46" width="' + sz + '" height="' + Math.round(sz*1.15) + '" aria-hidden="true"><rect width="40" height="46" rx="2" fill="#2A2C22"/><rect x="1.5" y="1.5" width="37" height="43" rx="1" fill="none" stroke="' + a.col + '" stroke-width="1.6"/>'
   + '<path d="M8 44c1-8 5-12 12-12s11 4 12 12z" fill="' + (a.navy ? '#22304A' : '#55583F') + '"/><path d="M15 33l5 5 5-5" fill="none" stroke="#C9A44A" stroke-width="1.4"/><circle cx="20" cy="22" r="7" fill="#C9B79A"/>'
@@ -101,7 +105,7 @@ function renderArmies(){
   if(!AB.bar){ const mk = (tag, id, l) => { const e = document.createElement(tag); e.id = id; e.setAttribute('aria-label', l); document.body.appendChild(e); return e; }; AB.bar = mk('nav', 'armybar', 'Legers'); AB.pan = mk('section', 'armypanel', 'Bevelen'); AB.pan.className = 'glass'; }
   document.body.classList.toggle('strat', on);
   if(!on){ AB.bar.hidden = AB.pan.hidden = true; return; }
-  figInit(); ecoInit(); if(UI.army && !armyBy(UI.army)) UI.army = null;
+  figInit(); ecoInit(); fscTick(); if(UI.army && !armyBy(UI.army)) UI.army = null;
   const h = G.armies.map(armyCard).join('') + '<button type="button" class="ac plus" data-cmd="newarmy"' + tipA('Nieuw leger') + '>+</button><span class="acsep"></span>' + (G.fleets || []).map(fleetCard).join('') + airCard();
   if(h !== AB.sig){ const sl = AB.bar.scrollLeft; AB.sig = h; AB.bar.innerHTML = h; AB.bar.scrollLeft = sl; }
   AB.bar.hidden = false;
@@ -207,7 +211,28 @@ function cmdStripH(){   // null = de gewone strook van het spel
   if(T === 'aim:def' && a) return '<div class="ih" style="--ac:' + a.col + '"><i class="acn">' + a.id + '</i><span class="ihn"><b>Waar verdedigen?</b><small>tik op je eigen gebied</small></span><button class="xclose" data-cmd="notarget" aria-label="Annuleer">×</button></div>';
   if(T || UI.selAir.size) return null; if(UI.sel.size) return selH(); if(UI.seaz != null && G.navy) return null;
   if(UI.off){ const o = (G.off || []).find(x => x.id === UI.off); if(o && offSeen(o)) return offH(o); UI.off = null; }
-  return UI.info ? infoH(UI.info) : '';
+  return UI.info ? infoH(UI.info) : fscH();
+}
+/* ---- eerste stappen: steeds één ding, door het te doen. De plek waar je moet tikken krijgt een lichtring (body.fsc-…) ---- */
+const FSC = [
+  ['prod', 'inf', 'Maak een divisie', 'open Troepen en tik op een figuur', 'leger', () => !!G.fs.rq],
+  ['war', 'hoofdstad', 'Kies een vijand', 'tik op een zwak buurland, dan Oorlogsdoel', 'vrede', () => !!G.just || enemiesOf(G.player).length > 0 || Object.keys(G.wg || {}).some(x => G.wg[x] >= G.day)],
+  ['plan', 'tank', 'Stuur een leger', 'kies een leger en tik op hun provincie', 'zwaard', () => !!G.fs.att]
+];
+const fscAt = () => { if(!G || !stratOn() || G.over || G.fsHide || G.fsRew || G.day > 400) return null; G.fs ||= {}; return FSC.find(f => !f[5]()) || null; };
+function fscH(){
+  const f = fscAt(); if(!f || UI.army || UI.fleet || UI.airp || cardBlock()) return '';
+  return '<div class="ih fsc">' + figH(f[1]) + '<span class="ihn"><b>' + f[2] + '</b><small>' + f[3] + '</small></span><span class="dots" aria-hidden="true">' + FSC.map(x => '<i class="' + (x === f ? 'on' : x[5]() ? 'ok' : '') + '"></i>').join('') + '</span><button type="button" class="btn pri" data-cmd="fsc:' + f[0] + '">' + ic(f[4]) + 'Toon</button><button class="xclose" data-cmd="fsc:x" aria-label="Verbergen">×</button></div>';
+}
+function fscDo(k){
+  if(k === 'x') G.fsHide = 1;
+  else if(k === 'prod') UI.sheet = 'prod';
+  else if(k === 'war'){ const me = G.player, nb = neighbors(me).filter(x => !atWar(me, x) && !friendly(me, x) && !dipBound(x)).sort((x, y) => armyPow(x) - armyPow(y))[0], p = nb && (owned(nb).find(q => ADJ[q].some(n => G.ctrl[n] === me)) || CN[nb].cap); if(p){ UI.info = p; UI.confirm = null; UI.sheet = null; fitCountry(nb); } }
+  else { const a = G.armies.filter(x => x.ids.length).sort((x, y) => y.ids.length - x.ids.length)[0]; if(a){ selArmy(a.id); UI.target = 'aim:att'; armyShow(a); } }
+}
+function fscTick(){   // lichtring op de juiste plek, en één keer een beloning als alles gelukt is
+  const f = fscAt(), b = document.body.classList; for(const x of FSC) b.toggle('fsc-' + x[0], x === f);
+  if(G && stratOn() && !G.fsRew && !G.fsHide && G.fs && G.fs.rq && G.fs.att && !f && G.day <= 400){ G.fsRew = 1; nat(G.player).cp = Math.min(100, nat(G.player).cp + 15); toast('Je bent op weg: +15 bevelpunten', 'good', 'fs'); }
 }
 
 /* ---- scherm Troepen ---- */
@@ -302,6 +327,7 @@ function cmdDo(v){
   else if(k === 'am') act('lucht', s[1]); else if(k === 'fm') act('vloot', n, 'm', s[2]); else if(k === 'fs'){ const id = act('vloot', n, 's'); if(id) UI.fleet = id; } else if(k === 'fb'){ const id = act('vloot', n, 'b'); if(id) UI.fleet = id; }
   else if(k === 'mode'){ setMode(mapMode() === s[1] ? 'pol' : s[1]); } else if(k === 'sheet'){ UI.sheet = UI.sheet === s[1] ? null : s[1]; }
   else if(k === 'info'){ UI.info = s[1]; jumpTo(s[1]); } else if(k === 'off'){ UI.off = n; UI.info = null; UI.sel = new Set(); const o = (G.off || []).find(x => x.id === n); if(o) jumpTo(o.rt && o.rt[0] || o.goal); }
+  else if(k === 'fsc') fscDo(s[1]);
   else if(k === 'land'){ UI.sheet = 'dip'; UI.dipC = s[1]; UI.info = null; }
   else return false;
   return true;
@@ -387,7 +413,7 @@ function cmdStatusH(cell, o){   // vijf getallen; agressie en overgave alleen al
     + (mM >= 0.2 ? cell('info', 'low', ic('vlag'), pct(mM) + '%', '', 'Zo dicht ben je bij overgave') : '');
 }
 const CMD_HOW = [['leger', '<b>Kies een leger</b>: tik op een legerkaart of een figuur op de kaart.'], ['zwaard', '<b>Tik op een vijandelijke provincie</b>: het leger verzamelt, bereidt zich voor en valt aan. Volle voorbereiding = <b>+40%</b>.'],
-  ['schild', '<b>Verdedig</b>: het leger verdeelt zich over de grens en graaft zich in, tot <b>+35%</b>.'], ['gen', '<b>Vrij</b>: de generaal beslist. Makkelijk, maar zonder bonus.'],
+  ['schild', '<b>Verdedig</b>: <b>+25%</b> verdediging, sneller ingraven en op tijd terugtrekken.'], ['gen', '<b>Vrij</b>: de generaal beslist, zonder bonus. Hoe hoger het niveau, hoe voorzichtiger hij is.'],
   ['alarm', '<b>Rode pijl</b>: vijandelijk offensief op komst. Stuur een leger, bouw een bunker of gooi een raket. Houd je stand, dan is de vijand uitgeput: sla terug.'],
   ['inf', '<b>Troepen</b>: tik op een figuur om er een te maken.'], ['fab', '<b>Opbouw</b>: kies de verdeling, bouw en onderzoek.'], ['ster', '<b>Sterren</b>: neem grote steden in tot de vijand opgeeft.']];
 const cmdRulesH = () => '<div class="rules">' + CMD_HOW.map(([i, t]) => '<p>' + ic(i) + '<span>' + t + '</span></p>').join('') + '</div>';

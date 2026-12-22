@@ -12,7 +12,7 @@ const O3FT = {inf:[.5, .8], mot:[.48, .67], tank:[.48, .66], art:[.46, .68], mar
   stad:[.5, .72], grootstad:[.5, .76], hoofdstad:[.5, .76], fabriek:[.5, .78], bunker:[.5, .7], bunker2:[.5, .7], bunker3:[.5, .7], haven:[.5, .7], vliegveld:[.5, .62], radar:[.5, .82], doel:[.42, .84], alarm:[.5, .86], egels:[.5, .66], loopgraaf:[.5, .66], raket:[.48, .84], bom:[.5, .74], dyn:[.5, .7], weg:[.5, .6]};
 const o3on = () => O3A.ok && SET.o3 !== false;
 const O3A = {img:new Image(), ok:false, x:null, full:new Map(), px:new Map(), nieuw:0};
-O3A.img.onload = () => { O3A.ok = true; const c = document.createElement('canvas'); c.width = O3S; c.height = O3S*2; O3A.x = c.getContext('2d', {willReadFrequently:true}); baseDirty = true; overDirty = true; };
+O3A.img.onload = () => { O3A.ok = true; const c = document.createElement('canvas'); c.width = O3S; c.height = O3S*2; O3A.x = c.getContext('2d', {willReadFrequently:true}); baseDirty = true; overDirty = true; if(window.__VE) renderAll(); };
 O3A.img.src = 'img/objecten.webp';
 const O3LIN = Float32Array.from({length:256}, (_, i) => Math.pow(i/255, 2.2)), O3SRG = Uint8ClampedArray.from({length:2049}, (_, i) => Math.round(255*Math.pow(i/2048, 1/2.2)));
 // figuur k in kleur col, op volle grootte

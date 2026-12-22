@@ -6,8 +6,8 @@
    tegels (#ezSheet), een adviseur met tekstballon (#ezAdv) en een korte speelbare uitleg (#ezRing wijst aan).
    Bewaard: SET.easy en SET.ezTut (uitleg gezien); in het spel G.ez = {atk: het land dat je wilt aanvallen}.
    Interface-toestand: UI.ezSheet (open blad: atk, fr, build, help of land:<id>), UI.ezTut (stap van de uitleg),
-   UI.ezFold (ballon ingeklapt), UI.ezFull (conferentie zelf invullen), UI.ezMore (landkeuze: meer uitleg open).
-   De rest van het spel roept alleen de haakjes aan: ezHud, ezTick, ezLoaded, ezProvince, ezCardH, ezPick, ezPickFull,
+   UI.ezFold (ballon ingeklapt), UI.ezFull (conferentie zelf invullen).
+   De rest van het spel roept alleen de haakjes aan: ezHud, ezTick, ezLoaded, ezProvince, ezCardH, ezRecs,
    ezSetH, ezSay en ezKey. Staat SET.easy uit, dan doet dit blok niets. */
 if(SET.easy == null) SET.easy = true;
 const ezMk = (id, tag, host) => { const el = document.createElement(tag); el.id = id; el.hidden = true; host.appendChild(el); return el; };
@@ -657,7 +657,6 @@ document.addEventListener('click', e => {
   const c = t.closest('[data-ezc]');
   if(c && G && cardOpen()) ezCardAct(c.dataset.ezc);
 });
-$('pickcard').addEventListener('toggle', e => { if(e.target.classList && e.target.classList.contains('ez-more')){ UI.ezMore = e.target.open; pickSig = null; } }, true);
 
 /* ---- beslissingskaarten in gewone taal: één zin, twee grote knoppen en het advies van de generaal ---- */
 // wat een vrede betekent, in gewone zinnen
@@ -859,10 +858,8 @@ function ezSay(msg, kind, key){
 
 /* ---- instellingen en landkeuze ---- */
 const styleOf = () => SET.easy ? 1 : SET.strat ? 2 : 0;   // 1 eenvoudig · 0 volledig · 2 strategisch (legers, productielijnen, marine)
-const ezModeH = cls => [[1, 'Eenvoudig', 'Leger en productie lopen automatisch; jij kiest de grote zetten'], [0, 'Volledig', 'Alle panelen, de generaal stuurt het leger'], [2, 'Strategisch', 'Zoals Hearts of Iron: legers met generaals, fronten en slagplannen, productielijnen, marine']].map(([v, l, t]) => '<button type="button" class="' + cls + (styleOf() === v ? ' on' : '') + '" data-ezmode="' + v + '" aria-pressed="' + (styleOf() === v) + '" title="' + t + '">' + l + '</button>').join('');
-const ezSetH = () => '<div class="gord"><span class="gl">Speelstijl</span><span class="gsegs">' + ezModeH('gseg') + '</span></div><p class="help" style="margin:.1rem 0 0">Eenvoudig: leger en productie lopen automatisch, met advies. Volledig: je regelt alles zelf.</p>';
-// in de volledige stand: dezelfde keuze bovenaan de rij met kaart en niveau
-const ezPickFull = h => h.replace('<div class="gord"><span class="gl">Kaart</span>', '<div class="gord"><span class="gl">Speelstijl</span><span class="gsegs">' + ezModeH('gseg') + '</span></div>$&');
+const ezModeH = cls => [[1, 'Eenvoudig', 'Leger en productie lopen automatisch; jij kiest de grote zetten'], [2, 'Commandant', 'Jij maakt de plannen voor je legers: aanvallen, verdedigen, bouwen'], [0, 'Klassiek', 'De oude panelen: alles zelf in lijsten, de generaal stuurt het leger']].map(([v, l, t]) => '<button type="button" class="' + cls + (styleOf() === v ? ' on' : '') + '" data-ezmode="' + v + '" aria-pressed="' + (styleOf() === v) + '" title="' + t + '">' + l + '</button>').join('');
+const ezSetH = () => '<div class="gord"><span class="gl">Speelstijl</span><span class="gsegs">' + ezModeH('gseg') + '</span></div>';
 // drie aanraders: het sterkste land dat op dit niveau makkelijk, gemiddeld en moeilijk is
 function ezRecs(){
   const k = MAPNAME + ':' + UI.diff;
@@ -871,42 +868,4 @@ function ezRecs(){
   for(const c of powRank().o){ const i = Math.min(2, chanceOf(c, UI.diff).k); if(!v[i]) v[i] = c; if(v[0] && v[1] && v[2]) break; }
   EZ.rec = {k, v};
   return v;
-}
-function ezPick(el){
-  if(!UI.ezDiff){ UI.ezDiff = 1; if(!UI.dailyKey) UI.diff = 0; }
-  const c = UI.pick && CN[UI.pick] ? UI.pick : null, fabs = x => Math.round(CN[x].f / FAB_ADD), dl = dailyOf();
-  const X = (k, t) => '<button type="button" class="ez-x" data-pk="' + k + '" aria-label="' + t + '">' + ezIc('kruis') + '</button>';
-  const rows = '<div class="ez-row"><span class="ez-rl">Speelstijl</span><span class="ez-segs">' + ezModeH('ez-seg') + '</span></div>'
-    + '<div class="ez-row"><span class="ez-rl">Kaart</span><span class="ez-segs">' + Object.keys(MAPS).map(m => '<button type="button" class="ez-seg' + (MAPNAME === m ? ' on' : '') + '" data-pm="' + m + '">' + MAPS[m].name + '</button>').join('') + '</span></div>'
-    + '<div class="ez-row"><span class="ez-rl">Niveau</span><span class="ez-segs">' + DIFF.map((d, i) => '<button type="button" class="ez-seg' + (UI.diff === i ? ' on' : '') + '" data-pd="' + i + '">' + d.name + '</button>').join('') + '</span></div>'
-    + pickExtraH(true);
-  const more = body => '<details class="ez-more"' + (UI.ezMore ? ' open' : '') + '><summary>Meer uitleg</summary><div class="ez-moreb">' + body + '</div></details>';
-  const lvl = '<p class="help">' + esc(DIFF[UI.diff].name + ': ' + DIFF[UI.diff].desc) + '</p>';
-  let h;
-  if(!c){
-    const R = ezRecs(), lab = [['g', 'Makkelijk', 'Grootmacht met zwakkere buren.'], ['y', 'Gemiddeld', 'Evenwichtige uitgangspositie.'], ['r', 'Uitdaging', 'Klein land tussen sterke buren.']];
-    h = '<div class="ez-sh">' + ezIc('vlag') + '<b>Kies je land</b>' + X('back', 'Terug naar het hoofdmenu') + '</div>'
-      + '<div class="ez-tip">' + EZ_GEN + '<span>Kies een land op de kaart of een van deze drie.</span></div>'
-      + '<div class="ez-list">' + R.map((x, i) => x ? '<button type="button" class="ez-rec" data-pc="' + x + '">' + ezFlag(x, 1) + '<span class="ez-lt"><span class="ez-light ' + lab[i][0] + '"><i></i>' + lab[i][1] + '</span><b>' + ezNm(x) + '</b><small>' + lab[i][2] + '</small></span></button>' : '').join('') + '</div>'
-      + rows + more(lvl + '<div class="ez-acts"><button type="button" class="kbtn ghost" data-pk="rnd">Willekeurig</button><button type="button" class="kbtn ghost" data-pk="daily">Uitdaging van vandaag</button></div>');
-  } else {
-    const cc = CN[c], R = powRank(), rk = R.i[c] + 1, N = CIDS.length, nb = pickNbrs(c), chn = chanceOf(c, UI.diff), dv = startDivs(c);
-    const size = rk <= Math.max(5, Math.round(N * 0.12)) ? 'Grootmacht.' : rk <= Math.round(N * 0.4) ? 'Middelgroot land.' : 'Klein land.';
-    const L = [['g', 'Gunstige uitgangspositie.'], ['y', 'Lastig: sterke buren.'], ['r', 'Zeer moeilijk.'], ['r', 'Vrijwel kansloos.']][chn.k];
-    const rel = x => CN[x].f > cc.f * 1.25 ? 'r' : CN[x].f < cc.f * 0.8 ? 'g' : 'y';
-    const daily = UI.dailyKey === dl.key && dl.c === c && dl.map === MAPNAME;
-    h = '<div class="ez-sh">' + ezFlag(c, 1) + '<b>' + ezNm(c) + '</b>' + X('none', 'Ander land kiezen') + '</div>'
-      + '<p class="ez-p">' + size + (daily ? ' Dit is de uitdaging van vandaag.' : '') + '</p>'
-      + '<div class="ez-land ' + L[0] + '"><span class="ez-light big ' + L[0] + '"><i></i></span><div class="ez-lt"><b>' + L[1] + '</b></div></div>'
-      + '<div class="ez-pstats"><span class="ez-stat">' + ezIc('leger') + '<b>' + dv + '</b><small>divisies</small></span><span class="ez-stat">' + ezIc('fab') + '<b>' + fabs(c) + '</b><small>' + (fabs(c) === 1 ? 'fabriek' : 'fabrieken') + '</small></span><span class="ez-stat">' + ezIc('prov') + '<b>' + CPROV[c].length + '</b><small>' + (CPROV[c].length === 1 ? 'provincie' : 'provincies') + '</small></span></div>'
-      + (nb.length ? '<div class="ez-nb"><b>Je buren</b><small>groen = zwakker dan jij, rood = sterker</small><div class="ez-nbl">' + nb.slice(0, 8).map(x => '<button type="button" class="ez-chip" data-pc="' + x + '"><span class="ez-light ' + rel(x) + '"><i></i></span>' + ezNm(x) + '</button>').join('') + (nb.length > 8 ? '<span class="ez-chip">en nog ' + (nb.length - 8) + '</span>' : '') + '</div></div>'
-        : '<p class="ez-p">Dit land heeft geen buren op het land. Je kunt alleen over zee aanvallen.</p>')
-      + rows + more(lvl + '<div class="pkinfo">' + pickInfoH(c, UI.diff) + '</div>')
-      + '<div class="ez-pgo"><button type="button" class="kbtn go big wide" data-pk="start">' + ezIc('speel') + 'Speel</button></div>';
-  }
-  if(h === pickSig) return;
-  const keep = pickSig !== null && el.dataset.c === (c || '');
-  pickSig = h; const st = el.scrollTop; el.innerHTML = h; el.hidden = false; el.dataset.c = c || ''; el.scrollTop = keep ? st : 0;
-  if(c && !keep && c !== pickFitted && (cw() < 900 || toScreen(P[CN[c].cap].a[0], P[CN[c].cap].a[1])[0] > cw() - el.offsetWidth - 40)) pickFit(c);
-  pickFitted = c;
 }

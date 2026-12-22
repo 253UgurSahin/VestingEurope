@@ -125,7 +125,7 @@ function onGameLoaded(focus){
   if(SET.strat && !SET.easy) stratInit();   // vóór het tekenen: de schermen lezen de legers en de rij
   renderAll();
   if(ezLoaded()) return;   // eenvoudige stand: generaal aan, uitleg bij het eerste spel
-  if(G.day === 0) toast('Welkom in ' + cname(G.player) + '. Begin met de eerste stappen onderaan', '');
+  if(G.day === 0 && !stratOn()) toast('Welkom in ' + cname(G.player) + '. Begin met de eerste stappen onderaan', '');
 }
 addEventListener('visibilitychange', () => { if(document.hidden) autosave(); });
 addEventListener('pagehide', () => autosave());
