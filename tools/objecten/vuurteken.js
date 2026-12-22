@@ -11,7 +11,7 @@ function vuGl(){
 }
 const vuTijd = (v, i) => v.duur*Math.pow((i + .45)/v.n, 1.25);   // in het begin gaat het snel: daar de meeste beeldjes
 function vuurBeeld(k, i){
-  const v = VUUR[k] || ATOOM[k], W = v.cel, H = v.hoog || v.cel, {c, g, u} = vuGl(), ss = VU_SS, t = v.lus ? i/v.n : vuTijd(v, i), R = vuRnd((v.zaad || 11)*7919 + 5), B = v.bol(t, R, i), o = v.o(t, i);
+  const v = ATOOM[k], W = v.cel, H = v.hoog || v.cel, {c, g, u} = vuGl(), ss = VU_SS, t = v.lus ? i/v.n : vuTijd(v, i), R = vuRnd((v.zaad || 11)*7919 + 5), B = v.bol(t, R, i), o = v.o(t, i);
   c.width = W*ss; c.height = H*ss; g.viewport(0, 0, W*ss, H*ss); g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT);
   const n = Math.min(48, B.length), p4 = new Float32Array(192), q4 = new Float32Array(192); for(let j = 0; j < n; j++){ p4.set(B[j].slice(0, 4), j*4); q4.set([B[j][4], B[j][5], B[j][6], 0], j*4); }
   g.uniform2f(u.uCel, W*ss, H*ss); g.uniform2f(u.uVoet, ...v.voet); g.uniform1f(u.uS, v.s*ss); g.uniform1i(u.uN, n); g.uniform4fv(u['uP[0]'], p4); g.uniform4fv(u['uQ[0]'], q4);

@@ -3,7 +3,7 @@
 /* Rekent de 3D-modellen (modellen.js) uit tot plaatjes: dieptebuffer, zon van linksboven (net als het reliëf op de kaart), hemellicht,
    echte schaduw, en verf met vlekken, stof en sleet. Dit draait niet in het spel maar in maak.js; het spel laadt alleen het resultaat, img/objecten.webp.
    Assen van een model: x naar rechts, y omhoog, z naar de kijker toe; het staat op de grond op y = 0. */
-const O3 = {S:192, SS:4, PITCH:0.66, L:null, lut:null, unlut:null};
+const O3 = {S:192, SS:4, PITCH:0.66, L:null, lut:null, unlut:null, spel:false};   // spel: true = het model wordt gemaakt om live te tekenen (maak3d.js): minder hoeken aan ronde vormen
 { const l = [-0.6, 1.24, 0.46], n = Math.hypot(...l); O3.L = l.map(v => v/n); }
 { O3.lut = new Uint8ClampedArray(4097); for(let i = 0; i <= 4096; i++) O3.lut[i] = Math.round(255*Math.pow(i/4096, 1/2.2)); }   // lineair licht → schermkleur
 const o3lin = h => [1, 3, 5].map(i => Math.pow(parseInt(h.slice(i, i + 2), 16)/255, 2.2));
@@ -13,7 +13,7 @@ const O3MAT = {};
 const o3mat = (k, col, o) => { O3MAT[k] = Object.assign({k, col:col ? o3lin(col) : [0, 0, 0], c:0, s:0.06, g:14, a:1, e:0}, o, o && o.col2 ? {col2:o3lin(o.col2)} : {}); };
 
 class O3Mesh{
-  constructor(){ this.p = []; this.n = []; this.m = []; this.M = [1,0,0,0, 0,1,0,0, 0,0,1,0]; this.st = []; }
+  constructor(){ this.p = []; this.n = []; this.m = []; this.q = []; this.e = []; this.d = ''; this.delen = {}; this.M = [1,0,0,0, 0,1,0,0, 0,0,1,0]; this.st = []; }
   push(){ this.st.push(this.M); return this; }
   pop(){ this.M = this.st.pop(); return this; }
   mul(a){ const b = this.M, r = new Array(12); for(let i = 0; i < 3; i++) for(let j = 0; j < 4; j++) r[i*4+j] = b[i*4]*a[j] + b[i*4+1]*a[4+j] + b[i*4+2]*a[8+j] + (j === 3 ? b[i*4+3] : 0); this.M = r; return this; }
@@ -24,6 +24,8 @@ class O3Mesh{
   sc(x, y, z){ return this.mul([x,0,0,0, 0,y ?? x,0,0, 0,0,z ?? x,0]); }
   // een groep met een eigen plaats en stand
   grp(x, y, z, f, ry, rz, rx){ this.push().at(x, y, z); if(ry) this.ry(ry); if(rz) this.rz(rz); if(rx) this.rx(rx); f(this); return this.pop(); }
+  // een deel dat in het spel los beweegt (toren, loop): p = draaipunt, ry en rz = hoe het in rust staat. Voor een plaatje maakt het niets uit
+  deel(naam, p, f, ry = 0, rz = 0){ const o = this.d; this.push().at(...p).ry(ry).rz(rz); this.delen[naam] = {M:this.M, in:o}; this.pop(); this.d = naam; f(this); this.d = o; return this; }
   _pt(v){ const M = this.M; this.p.push(M[0]*v[0] + M[1]*v[1] + M[2]*v[2] + M[3], M[4]*v[0] + M[5]*v[1] + M[6]*v[2] + M[7], M[8]*v[0] + M[9]*v[1] + M[10]*v[2] + M[11]); }
   _nm(v){   // normaal: met de cofactoren, dan klopt hij ook bij ongelijk schalen
     const [a,b,c,,d,e,f,,g,h,i] = this.M;
@@ -32,7 +34,7 @@ class O3Mesh{
   }
   tri(a, b, c, m, na, nb, nc){
     if(!na){ const ux = b[0]-a[0], uy = b[1]-a[1], uz = b[2]-a[2], vx = c[0]-a[0], vy = c[1]-a[1], vz = c[2]-a[2]; na = nb = nc = [uy*vz - uz*vy, uz*vx - ux*vz, ux*vy - uy*vx]; }
-    this._pt(a); this._pt(b); this._pt(c); this._nm(na); this._nm(nb); this._nm(nc); this.m.push(m); return this;
+    this._pt(a); this._pt(b); this._pt(c); this._nm(na); this._nm(nb); this._nm(nc); this.m.push(m); this.q.push(this.d); this.e.push(a[3] || 0, b[3] || 0, c[3] || 0); return this;
   }
   quad(a, b, c, d, m, na, nb, nc, nd){ this.tri(a, b, c, m, na, nb, nc); return this.tri(a, c, d, m, na, nc, nd); }
   // blok met schuine randjes (b): die vangen het licht, zodat het niet op een doos lijkt
@@ -55,7 +57,7 @@ class O3Mesh{
   }
   // draailichaam om de y-as: profiel [[straal, hoogte], ...]; sm = vloeiend (bol, koepel), anders met knikken
   lathe(pr, n, m, sm){
-    const N = pr.length, nr = [];
+    if(O3.spel) n = Math.max(5, Math.round(n*.58)); const N = pr.length, nr = [];
     for(let i = 0; i < N - 1; i++){ const dr = pr[i+1][0] - pr[i][0], dy = pr[i+1][1] - pr[i][1], l = Math.hypot(dr, dy) || 1; nr.push([dy/l, -dr/l]); }
     const at = (i, e) => { if(!sm) return nr[e]; const a = nr[Math.max(0, i - 1)], b = nr[Math.min(N - 2, i)], l = Math.hypot(a[0]+b[0], a[1]+b[1]) || 1; return [(a[0]+b[0])/l, (a[1]+b[1])/l]; };
     for(let j = 0; j < n; j++){

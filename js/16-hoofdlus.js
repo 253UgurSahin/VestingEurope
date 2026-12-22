@@ -21,13 +21,14 @@ function frameBody(t){
   const dt = Math.min(0.25, (t - lastT)/1000); FT = FT*0.9 + Math.min(250, t - lastT)*0.1; lastT = t;
   if(G && !G.paused && !G.over){ NET.rol === 'gast' ? netGlij(dt) : advance(dt * DPS[G.speed]); overDirty = true; }
   if(DATA && CW){
-    const tweening = tweenStep(t);
+    const tweening = tweenStep(t); let vers = false;
     mapFrame(t, tweening);
     if(FX.length || NET.rol && NET.pings.length) overDirty = true;
     // de tekenlaag schuift met de kaart mee (transform) en wordt minder vaak opnieuw getekend: fiches en kaart blijven zo altijd gelijk lopen
     const slow = overCost > 8 || FT > 45 ? (FT > 70 ? 2.5 : 1.6) : 1, overMs = (G && !G.paused) ? Math.max((isTouch ? 50 : 33) * slow, overCost*5) : t - lastMove < 130 ? (isTouch ? 60 : 24) * slow : 0;   // ze krijgt nooit meer dan een vijfde van de tijd
-    if((overDirty || viewDirty) && t - lastOver >= overMs){ const t1 = performance.now(); renderOver(); overCost = overCost*0.8 + (performance.now() - t1)*0.2; lastOver = t; viewDirty = false; OV = {cx:V.cx, cy:V.cy, k:V.k}; if(drwC.style.transform) drwC.style.transform = ''; }
-    else if(viewDirty && OV) camTransform(drwC, OV);
+    if((overDirty || viewDirty) && t - lastOver >= overMs){ const t1 = performance.now(); renderOver(); overCost = overCost*0.8 + (performance.now() - t1)*0.2; lastOver = t; viewDirty = false; OV = {cx:V.cx, cy:V.cy, k:V.k}; vers = true; if(drwC.style.transform) drwC.style.transform = FG.top.style.transform = ''; }
+    else if(viewDirty && OV){ camTransform(drwC, OV); FG.top.style.transform = drwC.style.transform; }
+    fgBeeld(t, vers);   // de 3D-figuren: die bewegen op volle snelheid
   }
   if(t - lastUI > 300){ renderBar(); renderStrip(); renderSheet(); renderEnd(); renderCard(); renderArmies(); renderOl(); lastUI = t; }
   mapTick(t);   // kaartmodi en minimap

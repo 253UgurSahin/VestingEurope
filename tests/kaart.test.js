@@ -18,9 +18,9 @@ test('kaart: legers rijden echt en gevechten ontploffen, in elke speelstijl', as
   await klaar(page); await ev(TEL);
   for (const stijl of Object.keys(STIJL)) {
     assert.ok(await ev(front(stijl)) > 0, stijl + ': er wordt gevochten');
-    // twee seconden kijken: hoeveel verschillende plekken heeft de divisie die het verst rijdt gehad, en hoeveel vuur zie je?
-    const r = await ev(`(async () => { tel.fig = tel.vuur = 0; const spoor = new Map(), eind = performance.now() + 2000;
-      while(performance.now() < eind){ await new Promise(q => requestAnimationFrame(q)); G.cards = []; for(const [id, s] of BWS){ const p = Math.round(s.x/V.k) + ',' + Math.round(s.y/V.k); if(!spoor.has(id)) spoor.set(id, new Set()); spoor.get(id).add(p); } }
+    // twee seconden kijken (en op een drukke computer door tot er vijftien beelden getekend zijn): hoeveel verschillende plekken heeft de divisie die het verst rijdt gehad, en hoeveel vuur zie je?
+    const r = await ev(`(async () => { tel.fig = tel.vuur = 0; const spoor = new Map(), eind = performance.now() + 2000, n0 = bwN;
+      while(performance.now() < eind || bwN - n0 < 15 && performance.now() < eind + 9000){ await new Promise(q => requestAnimationFrame(q)); G.cards = []; for(const [id, s] of BWS){ const p = Math.round(s.x/V.k) + ',' + Math.round(s.y/V.k); if(!spoor.has(id)) spoor.set(id, new Set()); spoor.get(id).add(p); } }
       return {stappen:Math.max(...[...spoor.values()].map(s => s.size)), fig:tel.fig, vuur:tel.vuur}; })()`);
     assert.ok(r.stappen >= 5, stijl + ': de legers rijden in kleine stappen over de kaart ' + JSON.stringify(r)); assert.ok(r.fig > 0 && r.vuur > 0, stijl + ': figuren en explosies in beeld ' + JSON.stringify(r));
   }

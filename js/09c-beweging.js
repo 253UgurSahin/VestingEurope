@@ -40,8 +40,8 @@ const BW2 = Math.PI*2, bwMod = (a, n) => ((a % n) + n) % n, bwZacht = (ms, dt) =
 // hoek op het scherm → nummer van het plaatje; v = het vorige nummer (pas wisselen als het echt nodig is, anders trilt hij tussen twee richtingen)
 const bwRi = (a, n, v) => { const q = bwMod(a*n/BW2, n); if(v >= 0){ const d = Math.abs(q - v); if(Math.min(d, n - d) < .7) return v; } return Math.round(q) % n; };
 const bwDraai = (a, b, f) => a + (bwMod(b - a + Math.PI, BW2) - Math.PI)*f;
-// punt van de loop: mx vooruit en my omhoog (modeleenheden), bij richting a op het scherm
-const bwMond = (x, y, u, a, mx, my) => { const c = Math.cos(a), s = Math.sin(a), h = Math.hypot(c, s/.613); return [x + c*mx/h*u, y + s*mx/h*u - my*.79*u]; };
+// punt van de loop: mx vooruit en my omhoog (modeleenheden), bij richting a op het scherm. Geeft de plek op de grond eronder, en hoe hoog hij is
+const bwMond = (x, y, u, a, mx, my) => { const c = Math.cos(a), s = Math.sin(a), h = Math.hypot(c, s/BWSP); return [x + c*mx/h*u, y + s*mx/h*u, my*u]; };
 const bwPlek = (x, y) => [V.cx + (x - CW/2)*V.k, V.cy + (y - CH/2)*V.k];   // schermpixel → plek op de kaart
 
 /* ---- waar is een groep in beeld? ---- */
@@ -54,10 +54,10 @@ const bwGrens = k => k < .34 ? 1 : k < .46 ? 2 : k < .62 ? 4 : k < .8 ? 7 : 1e9,
 let BWS = new Map(), bwKlok = 0, bwT = 0, bwDt = 0, bwDr = 0, bwN = 0, bwSpel = null, bwKaart = null, bwStil = false;
 function bwBegin(now){   // bij elk beeld van de bovenlaag; waar = de figuren kunnen getekend worden
   if(bwSpel !== G || bwKaart !== DATA){ bwSpel = G; bwKaart = DATA; BWS = new Map(); BWF.clear(); BWZ.clear(); strijdLeeg(); }
-  bwStil = fxjRM.matches || !fxjOn(); bwDr = clamp(now - bwT, 0, 250); bwT = now; bwDt = G.paused || G.over || bwStil ? 0 : Math.min(bwDr, 120); bwKlok += bwDt*(1 + .3*(G.speed - 1));
+  bwStil = fxjRM.matches || !fxjOn(); bwDr = clamp(now - bwT, 0, 250); bwT = now; bwDt = G.paused || G.over || bwStil ? 0 : bwDr; bwKlok += bwDt*(1 + .2*(G.speed - 1));   // ook op een traag apparaat op echte snelheid: anders gaan de explosies in slow motion
   if(++bwN % 600 === 0) for(const [id, s] of BWS) if(s.f < bwN - 5) BWS.delete(id);
-  if(BWA.ok && bwN > 40 && !bwStil) strijdLaad();   // de explosies alvast ophalen: de eerste inslag moet er meteen staan
-  return o3on() && bwLaad(BWA);
+  if((BWA.ok || fgAan()) && bwN > 40 && !bwStil) strijdLaad();   // de explosies alvast ophalen: de eerste inslag moet er meteen staan
+  if(!FG.stand && o3on()) fgLaad(); return o3on() && (fgAan() || FG.stand !== 1 && bwLaad(BWA));   // tekent de grafische kaart ze (of is dat nog aan het laden), dan zijn de plaatjes niet nodig
 }
 function bwStap(g, BT){
   const k = V.k, e = bwE(); let tx = g.x/g.n, ty = g.y/g.n, s = null, best = 1e18, hk = null;
@@ -146,7 +146,7 @@ function bwGroep(ctx, g, sz){
     const mens = f.k === 'man', N = mens ? 8 : 16, r = s.d[f.i] = bwRi(f.a, N, s.d[f.i] ?? -1), ra = r*BW2/N; let x = f.x, y = f.y, p = r;
     if(f.vuur && g.vecht){ const t = strijdSinds(f.vuur, f.zd, g.vecht.t), kr = t < 300 ? (mens ? .7 : f.vuur === 'kanon' ? 4 : 2.6)*e*Math.exp(-t/90) : 0; x -= Math.cos(ra)*kr; y -= Math.sin(ra)*kr*.8; }   // terugslag
     if(mens){ const h = Math.floor(s.ph/(3.6*e) + f.i*1.3) & 3; p += (loopt && w.l < .85 ? h : f.h || 6)*8; if(loopt && h & 1) y -= .5*e; } else if(loopt && w.c > .5) y -= Math.abs(Math.sin(s.ph*.42/e + f.i*1.9))*.8*e;
-    if(F){ const q = BWMOND[f.h] || BWMOND[f.k], z = q ? bwMond(x, y, f.u, ra, q[0], q[1]) : [x, y]; F.push({x, y, k:f.k, r, v:f.vuur, z:f.zd, mx:z[0], my:z[1], a:ra}); }
+    if(F){ const q = BWMOND[f.h] || BWMOND[f.k], z = q ? bwMond(x, y, f.u, ra, q[0], q[1]) : [x, y]; F.push({x, y, k:f.k, v:f.vuur, nat:f.k === 'boot', z:f.zd, mx:z[0], my:z[1], mh:z[2] || 0, a:ra}); }
     ctx.globalAlpha = Math.min(1, f.al)*s.vis; ok = bwDraw(ctx, f.k, p, col, x, y, f.u) && ok;
   }
   ctx.globalAlpha = 1; return ok;
@@ -157,7 +157,7 @@ function bwStof(ctx, s, ox, oy, e, D){
   for(let i = n - 1; i >= 0 && l < D + 84*e; i--){ const p = toScreen(s.sp[i][0], s.sp[i][1]), dx = x - p[0], dy = y - p[1], d = Math.hypot(dx, dy); if(d < .3) continue; l += d; L.push([p[0] + ox, p[1] + oy, -dy/d, dx/d, l, s.sp[i]]); x = p[0]; y = p[1]; }
   ctx.lineCap = 'butt'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#2A1D0E'; ctx.lineWidth = 1.5*e;
   for(const [van, tot, al] of [[0, .5, .34], [.42, .75, .2], [.7, 1, .1]]){ ctx.globalAlpha = al; ctx.beginPath(); for(const z of [-3, 3]){ let v = false; for(const q of L){ const f = q[4]/(D + 84*e); if(f < van || f > tot) continue; const X = q[0] + q[2]*z*e, Y = q[1] + q[3]*z*e*.8; v ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y); v = true; } } ctx.stroke(); }
-  const kr = Math.min(1, s.v/16); if(kr > .06 && strijdLaad()) for(const q of L){ const a = (q[4] - D)/(52*e); if(q[5][3] || a < -.12 || a >= 1) continue; const z = q[5][0]*7 + q[5][1]*3, b = Math.max(0, a); vuurRook(ctx, bwMod(Math.floor(z), 8), 'stof', q[0] + Math.sin(z)*4*e, q[1] - (2 + 9*b)*e, (12 + 23*b)*e, .8*(1 - b)*kr); }
+  const kr = Math.min(1, s.v/16); if(kr > .06 && strijdLaad()){ const pen = PEN2.op(ctx); for(let i = L.length - 1; i >= 0; i--){ const q = L[i], p = (bwKlok - q[5][2])/1900, z = q[5][0]*7 + q[5][1]*3; if(q[5][3] || p >= 1) continue; vuPluk(pen, 'stof', p, q[0] + Math.sin(z)*3*e, q[1], (2 + 8*p)*e, .34 + .3*p, .75*kr, z); } }
   ctx.globalAlpha = 1;
 }
 function bwKielzog(ctx, s, ox, oy, b, L){   // twee schuimlijnen die achter het schip uit elkaar lopen
@@ -191,8 +191,8 @@ function bwVluchten(){   // rekent uit wat er vliegt; tekenen gebeurt later (de 
     const N = Math.min(3, 1 + (f.n > 2) + (f.n > 5)); f.p = [];
     for(let j = 0; j < N && over > 0; j++){
       const s = f.s - (j ? 15*e*k : 0), p = bwBaan(f, s), zij = (j === 1 ? -11 : j === 2 ? 11 : 0)*e, [X, Y] = toScreen(p[0], p[1]), x = X - Math.sin(p[2])*zij, y = Y + Math.cos(p[2])*zij*.8; if(x < -40 || x > CW + 40 || y < -40 || y > CH + 60) continue;
-      const r = bwMod(s, f.L), wegA = Math.min(r, f.L - r)/(46*e*k), op = Math.min(1, wegA), duik = f.t === 'cas' ? Math.max(0, 1 - Math.abs(r - f.D + 5*e*k)/(40*e*k)) : 0, h = (9 + 18*op*op*(3 - 2*op) - 13*duik)*e;
-      f.p.push([x, y - h, p[2], r]); BWVL.push({k:f.t, x, y, h, a:p[2], col:o3col(f.c), u:bwU()*(f.t === 'bo' ? .84 : .8)}); over--;
+      const r = bwMod(s, f.L), hoog = r => { const op = Math.min(1, Math.min(r, f.L - r)/(46*e*k)), duik = f.t === 'cas' ? Math.max(0, 1 - Math.abs(r - f.D + 5*e*k)/(40*e*k)) : 0; return (9 + 18*op*op*(3 - 2*op) - 13*duik*duik*(3 - 2*duik))*e; }, h = hoog(r);
+      f.p.push([x, y - h, p[2], r, y, h]); BWVL.push({k:f.t, x, y, h, a:p[2], col:o3col(f.c), u:bwU()*(f.t === 'bo' ? .84 : .8), rol:clamp(fgBuig(f, s)*(f.t === 'bo' ? .55 : .95), -1, 1) + .07*Math.sin(bwKlok/800 + j*2 + z*9), duik:clamp((hoog(bwMod(s + 5*e*k, f.L)) - hoog(bwMod(s - 5*e*k, f.L)))/(10*e), -.75, .75)}); over--;
     }
   }
   return F;
@@ -203,14 +203,17 @@ function bwVliegers(ctx){ for(const v of BWVL) bwDraw(ctx, v.k, bwRi(v.a, 16, -1
 /* ---- vloten (Commandant): varen rondjes in hun zeegebied, en echt naar een ander zeegebied toe ---- */
 const BWZ = new Map();
 // (tx, ty) = ligplaats op de kaart, fase = waar in het rondje. Geeft het schip: z = plek in beeld, a = richting
+function bwRuim(x, y, R, rand){   // hoeveel van een cirkel met straal R rond (x, y) past er op zee? Dan vaart er geen schip het strand op
+  const N = NZG; if(!N || N.d !== DATA) return 1; for(const f of [1, .8, .6, .42, .25]){ let ok = true; for(let i = 0; i < 12 && ok; i++){ const a = i*BW2/12, X = Math.floor((x + Math.cos(a)*(R*f + rand))*N.sc), Y = Math.floor((y + Math.sin(a)*(R*f + rand)*BWSP)*N.sc); if(X >= 0 && Y >= 0 && X < N.gw && Y < N.gh && N.id[Y*N.gw + X] < 0) ok = false; } if(ok) return f; } return .14;
+}
 function bwVaar(id, tx, ty, fase){
   const k = V.k, e = bwE(); let s = BWZ.get(id); if(!s || s.f < bwN - 120){ s = {bx:tx, by:ty, x:tx, y:ty, a:null, sp:[], d:[], rust:1}; BWZ.set(id, s); } s.f = bwN;
   const dx = tx - s.bx, dy = ty - s.by, d = Math.hypot(dx, dy); if(bwStil || d > 900*k){ s.bx = tx; s.by = ty; s.sp.length = 0; }
   else if(bwDt && d > 0){ const st = Math.min(d, 62*k*bwDt/1000*(1 + .25*(G.speed - 1))); s.bx += dx/d*st; s.by += dy/d*st; }
-  const vaart = d > 3*k, f = bwKlok/12000*BW2 + fase; s.rust += ((vaart ? 0 : 1) - s.rust)*bwZacht(900, bwDt);
-  const x = s.bx + Math.cos(f)*22*e*k*s.rust, y = s.by + Math.sin(f)*9*e*k*s.rust, mx = x - s.x, my = y - s.y;
-  if(s.a == null) s.a = Math.atan2(Math.cos(f)*9, -Math.sin(f)*22); else if(bwDt && Math.hypot(mx, my) > .02*k) s.a = bwDraai(s.a, Math.atan2(my, mx), bwZacht(260, bwDt));
-  s.x = x; s.y = y; const q = s.sp[s.sp.length - 1]; if(bwDt && (!q || Math.hypot(x - q[0], y - q[1]) >= 3*k)){ s.sp.push([x, y, bwKlok]); if(s.sp.length > 30) s.sp.shift(); }
+  const vaart = d > 3*k, f = bwKlok/20000*BW2 + fase, ruim = bwRuim(tx, ty, 26*e*k, 20*e*k); s.ru = s.ru == null ? ruim : s.ru + (ruim - s.ru)*bwZacht(1500, bwDt); const R = 26*e*k*s.rust*s.ru; s.rust += ((vaart ? 0 : 1) - s.rust)*bwZacht(900, bwDt);
+  const x = s.bx + Math.cos(f)*R, y = s.by + Math.sin(f)*R*BWSP, mx = x - s.x, my = y - s.y;   // een ruime cirkel: een schip draait niet om zijn as
+  if(s.a == null) s.a = s.a0 = Math.atan2(Math.cos(f)*BWSP, -Math.sin(f)); else if(bwDt && Math.hypot(mx, my) > .02*k) s.a = bwDraai(s.a, Math.atan2(my, mx), bwZacht(260, bwDt));
+  s.x = x; s.y = y; const q = s.sp[s.sp.length - 1]; if(bwDt && (!q || Math.hypot(x - q[0], y - q[1]) >= 3*k)){ s.sp.push([x, y, bwKlok]); if(s.sp.length > 40) s.sp.shift(); }
   s.z = toScreen(x, y); return s;
 }
 const BWSCH = {bb:[1.14, 9], cr:[1.05, 6.5], dd:[1, 5], sub:[.95, 3.5]};   // [maat, breedte van het kielzog]

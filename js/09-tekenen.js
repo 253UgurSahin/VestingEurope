@@ -84,7 +84,7 @@ function luchtPlek(g, leger, e, u1){
 }
 function renderOver(){
   overDirty = false;
-  const ctx = octx;
+  let ctx = octx;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, drwC.width, drwC.height);
   HITS = [];
@@ -217,7 +217,7 @@ function renderOver(){
       if(!hit) break;
       g.sy = hit.sy + (hit.hh + g.hh)/2;
     }
-    place(g); if(bw) bwSchuif(g); if(!g.mars && !g.att) (stap[g.loc] ||= g);
+    place(g); if(bw){ g.dv = g.sy - toScreen(g.px, g.py)[1]; g.doy = g.oy; bwSchuif(g); } if(!g.mars && !g.att) (stap[g.loc] ||= g);
   }
   if(o3) for(const g of alist) luchtPlek(g, stap[g.loc], be, u1);
   // --- luchtzones ---
@@ -308,13 +308,16 @@ function renderOver(){
   }
   // --- divisies als 3D-figuren: van achter naar voren ---
   if(o3){
-    const lst = list.filter(g => onScreen(g.sx, g.sy, 80)).sort((a, b) => a.sy - b.sy), VL = bw ? bwVluchten() : null;
-    if(bw){ strijdVliegerKwijt(VL); strijdGrond(ctx); }
+    const lst = list.filter(g => onScreen(g.sx, g.sy, 80)).sort((a, b) => a.sy - b.sy), gl = bw && fgAan(), VL = bw && !gl ? bwVluchten() : null;
+    if(gl){   // de grafische kaart tekent de figuren (fgBeeld in 09d-figuren.js): hier alleen de gouden ringen eronder, en vanaf nu alles op de laag erboven
+      ctx = fgTop(); FG.lijst = list.filter(g => g.dv != null); FG.lucht = []; FG.vloot = []; for(const g of alist) if(onScreen(g.sx, g.sy, 60)) o3wing(ctx, g, u1); for(const g of lst) o3group(ctx, g, u1, usz);
+    } else {
+    const pen = PEN2.op(ctx); if(bw){ strijdVliegerKwijt(VL); strijdGrond(pen); bwSchaduw(ctx); }
     for(const g of alist) if(onScreen(g.sx, g.sy, 60) && !o3wing(ctx, g, u1)) overDirty = true;
     for(const g of lst) if(!o3group(ctx, g, u1, usz)) overDirty = true;
-    strijdTeken(ctx, now, VL);
+    strijdTeken(pen, now, VL);
     for(const g of lst) if(g.fig) o3plaat(ctx, g, u1);   // wie vecht: het plaatje boven de rook
-    if(bw) bwVliegers(ctx);
+    if(bw) bwVliegers(ctx); }
   }
   // --- divisiefiches (instelling: vlakke fiches) ---
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -396,7 +399,7 @@ function renderOver(){
       ctx.textBaseline = 'middle';
     }
   }
-  if(!o3) strijdTeken(ctx, now, null);
+  if(!o3) strijdTeken(PEN2.op(ctx), now, null);
   strijdBalken(ctx, u1);   // hoe staan je eigen gevechten ervoor?
   drawMarks(ctx, u1);   // kerndreiging en besmetting
   if(stratOn()){ drawPlanTop(ctx, u1); drawFleets(ctx, u1); }   // Commandant: doelen, aftellers en vloten

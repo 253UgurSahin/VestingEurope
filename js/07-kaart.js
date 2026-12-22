@@ -3,7 +3,7 @@
 // De kaart wordt één keer naar een buffer getekend; schuiven en zoomen gaan via een CSS-transform (GPU). Een nieuwe buffer
 // wordt in stukken op de achtergrond opgebouwd (baseJob), één stuk per beeld, en pas gewisseld als hij klaar is: slepen en
 // zoomen hoeven er dus nooit op te wachten. Wat even buiten de buffer valt, toont het overzicht (#und): de hele kaart, minder scherp.
-// Lagen van onder naar boven: overzicht, kaartbuffer, tekenlaag (fiches, pijlen), effecten, en #over dat alleen de invoer opvangt.
+// Lagen van onder naar boven: overzicht, kaartbuffer, tekenlaag (pijlen, routes), #gl met de 3D-figuren, #top met de plaatjes erboven (09d-figuren.js), effecten, en #over dat alleen de invoer opvangt.
 const stage = $('stage'), overC = $('over'), undC = $('und'), drwC = $('drw');
 let baseC = $('base'), baseB = $('base2');
 let bctx = baseC.getContext('2d', {alpha:false}), bctxB = baseB.getContext('2d', {alpha:false});
@@ -202,7 +202,7 @@ function sizeCanvases(){
   CW = stage.clientWidth || innerWidth; CH = stage.clientHeight || innerHeight;
   const dpr = Math.min(devicePixelRatio || 1, 3);
   Q2 = clamp(Math.sqrt(6e6 / (CW*CH)), 0.85, Math.min(dpr, isTouch ? 2 : 3));     // de bovenlaag (wordt steeds opnieuw getekend)
-  drwC.width = Math.round(CW*Q2); drwC.height = Math.round(CH*Q2);
+  drwC.width = Math.round(CW*Q2); drwC.height = Math.round(CH*Q2); fgMaat();
   overDirty = true;
   // past het scherm nog in de buffer (adresbalk van een telefoon schuift weg, zijpaneel open)? Dan blijft de tekening staan.
   if(CV && dpr === BDPR && CW*1.06 <= BW && CH*1.06 <= BH && CW > BW*0.55 && CH > BH*0.55){ placeBase(); baseDirty = true; return; }

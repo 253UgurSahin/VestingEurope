@@ -25,7 +25,7 @@
 </head>
 <body>
 <input type="file" id="importFile" accept=".json,application/json" hidden aria-label="Spelbestand kiezen">
-<div id="stage"><canvas id="und" aria-hidden="true"></canvas><canvas id="base" aria-hidden="true"></canvas><canvas id="base2" aria-hidden="true"></canvas><canvas id="drw" aria-hidden="true"></canvas><canvas id="over" tabindex="0" role="application" aria-label="Speelkaart met provincies. Pijltjestoetsen kiezen een provincie, Enter selecteert of geeft een bevel, plus en min zoomen, Escape annuleert"></canvas></div>
+<div id="stage"><canvas id="und" aria-hidden="true"></canvas><canvas id="base" aria-hidden="true"></canvas><canvas id="base2" aria-hidden="true"></canvas><canvas id="drw" aria-hidden="true"></canvas><canvas id="gl" aria-hidden="true"></canvas><canvas id="top" aria-hidden="true"></canvas><canvas id="over" tabindex="0" role="application" aria-label="Speelkaart met provincies. Pijltjestoetsen kiezen een provincie, Enter selecteert of geeft een bevel, plus en min zoomen, Escape annuleert"></canvas></div>
 <div id="mapLive" class="sr" aria-live="polite"></div>
 <div id="toasts" aria-live="polite"></div>
 <div id="flash" aria-hidden="true"></div>
@@ -78,6 +78,8 @@
 <script src="js/09-tekenen.js"></script>
 <script src="js/09b-objecten.js"></script>
 <script src="js/09c-beweging.js"></script>
+<script src="js/09d-figuren.js"></script>
+<script src="js/09e-houding.js"></script>
 <script src="js/10-interface.js"></script>
 <script src="js/11-spelschil.js"></script>
 <script src="js/12-eenvoudig.js"></script>
