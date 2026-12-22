@@ -25,6 +25,15 @@ test('een nieuw spel: de divisies staan rondom langs de grens, niet allemaal aan
   assert.deepEqual(errors, []);
 });
 
+test('een oorlog duurt op de fijnere kaart ongeveer even lang als op de kaart waarvoor de regels zijn afgesteld', async t => {
+  const { errors, ev } = await open(t);   // daar: 31, 34 en 25 dagen. Zonder het snellere marcheren (TM in setSizes) hier 42, 58 en 81
+  const r = await ev(`(()=>{ const uit = {}, dag = y => { while(G.cards.length){ const k = G.cards[0]; if(k.k === 'surr' && k.e === y) return true; resolveCard(k.k === 'surr' ? 'conf' : k.k === 'conf' ? 'sign' : 'no'); } moveUnits(1); G.day++; dailyTick(); return false; };
+    for(const [x, y] of [['de', 'pl'], ['de', 'fr'], ['se', 'no']]){ ${zaad(1)}; SET.easy = true; SET.strat = false; SET.sound = SET.music = false; newGame(x, 1); onGameLoaded(true); ezTutOff(); nat(x).auto = true; G.paused = true; genCfg().prep = y;
+      for(let i = 0; i < 40; i++) dag(y); if(!atWar(x, y)) declare(x, y); let d = 0; while(d < 200 && atWar(x, y) && !dag(y)) d++; uit[x + ' tegen ' + y] = d; } return uit; })()`);
+  const L = Object.values(r), gem = L.reduce((a, b) => a + b, 0)/L.length; t.diagnostic(JSON.stringify(r)); assert.ok(gem > 10 && gem < 52, 'gemiddeld ' + gem.toFixed(0) + ' dagen: ' + JSON.stringify(r));
+  assert.deepEqual(errors, []);
+});
+
 test('een spel van de oude kaart verhuist mee: land, fabrieken, legers en opdrachten', async t => {
   const { page, errors, ev } = await open(t); const T = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'europe-oud.json'), 'utf8')).p;
   await ev(begin('de', 1, false, true)); await play(ev, 12);

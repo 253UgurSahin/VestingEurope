@@ -28,6 +28,7 @@ function setSizes(){
     const s0 = CN[c].s0 || st; n0 += n; for(const p of L){ SW[p] = STER_W[STAR[p]]*s0/w; PW[p] = STER_W[STAR[p]]*n/w; }
   }
   const f = PIDS.length/Math.max(1, n0); FFAC = Math.sqrt(f); DIVF = Math.round(10*Math.pow(f, 0.36))/10;
+  TM = MAPS[MAPNAME].tm*Math.pow(FFAC, 0.7);   // elke stap kost ook wachttijd (aankomen, hergroeperen, opnieuw aanvallen). Met meer stappen naar dezelfde plek marcheert iedereen sneller, anders duurt dezelfde oorlog bijna twee keer zo lang
 }
 let PPOP = {}, TER = {}, RIV = {}, CAPS = new Set(), SEA = new Set(), JIT = {}, MAJORS = new Set(), ROUTES = [], RTOUCH = {};
 const CACHE = {};
@@ -90,7 +91,7 @@ function hdOutline(ctx, x0, y0, x1, y1){
 }
 function setMap(name, d){
   MAPNAME = name; DATA = d; HD = null; HDP = {}; HDO = {}; P = d.provinces; ADJ = d.adj; CN = d.countries;
-  PIDS = Object.keys(P); CIDS = Object.keys(CN); W = d.w; H = d.h; KM = d.kmpx; TM = MAPS[name].tm; ROUTES = d.routes;
+  PIDS = Object.keys(P); CIDS = Object.keys(CN); W = d.w; H = d.h; KM = d.kmpx; ROUTES = d.routes;
   CPROV = {}; CIDS.forEach(c => CPROV[c] = []); PIDS.forEach(p => CPROV[P[p].c].push(p));
   TER = d.ter || {}; RIV = {}; for(const [a, b, sz] of (d.riv || [])) RIV[ek(a, b)] = sz;   // terrein en rivierovergangen
   CAPS = new Set(CIDS.map(c => CN[c].cap));                                                   // hoofdsteden = stad

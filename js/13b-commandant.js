@@ -10,7 +10,7 @@
    De rest van het spel roept alleen aan: cmdDay, offDay, genMul (13), entMax, drawPlans en de knoppen in 13d. */
 const OP_B = 0.4, OP_D = 18, OP_R = 1/10;      // volle voorbereiding: +40% aanval · een offensief van de vijand duurt 18 dagen · per dag 1/10 voorbereid
 const OP_VAART = [10, 14, 8];                  // zo lang houdt jouw aanval vaart: 10 dagen, +14 bij volle voorbereiding, +8 bij een blitz (dan komt hij ook verder)
-const OP_RAIL = 2, OP_MOM = 12, OP_NU = 2.6; // met een opdracht per spoor: twee keer zo snel door eigen gebied · na een zege 12 dagen lang half voorbereid beginnen · bij zoveel overmacht meteen gaan
+const OP_RAIL = 1.6, OP_MOM = 12, OP_NU = 2.6; // met een opdracht per spoor: 1,6 keer zo snel door eigen gebied · na een zege 12 dagen lang half voorbereid beginnen · bij zoveel overmacht meteen gaan
 const OP_DEF = 0.25;                           // een leger met de opdracht verdedigen: +25% verdediging, los van het ingraven
 const DEF_GEN = {mode:'def', need:1.6};       // verdedigen zonder eigen plek: de generaal houdt het hele front en pakt alleen eigen grond terug
 const OP_BZ = 0.2, OP_BZV = 1.5, OP_BZCP = 25; // blitz voor één leger: +20% aanval en anderhalf keer zo snel, kost 25 bevelpunten
@@ -27,10 +27,12 @@ const opFree = u => !u.att && !u.path.length && !u.man && !u.hold && !u.gst && u
 const opAt = us => { let x = 0, y = 0; for(const u of us){ const a = P[u.loc].a; x += a[0]; y += a[1]; } return us.length ? [x/us.length, y/us.length] : null; };
 const hpush = (h, k, v) => { h.push([k, v]); let i = h.length - 1; while(i > 0){ const j = (i - 1) >> 1; if(h[j][0] <= h[i][0]) break; [h[i], h[j]] = [h[j], h[i]]; i = j; } };
 const hpop = h => { const t = h[0], l = h.pop(); if(h.length){ h[0] = l; let i = 0; for(;;){ const a = 2*i + 1, b = a + 1; let m = i; if(a < h.length && h[a][0] < h[m][0]) m = a; if(b < h.length && h[b][0] < h[m][0]) m = b; if(m === i) break; [h[i], h[m]] = [h[m], h[i]]; i = m; } } return t; };
-/* Kans dat een aanval zijn doel haalt voordat de vaart eruit is. Gemeten in 2055 uitgespeelde aanvallen op alle niveaus, dus zegt de kaart 70%, dan
+/* Kans dat een aanval zijn doel haalt voordat de vaart eruit is. Gemeten in 1607 uitgespeelde aanvallen op alle niveaus en nagekeken met 761 andere: zegt de kaart 70%, dan
    lukt het ook ongeveer 7 van de 10 keer. r = kracht tegen de eerste provincie, q = kracht tegen alles wat de vijand op en rond de route heeft,
-   n = provincies te gaan, pr = voorbereiding (0..1), bz = blitz. Verander je de regels van een aanval, meet dan opnieuw (tests/commandant.test.js bewaakt het). */
-const opKans = (r, q, n, pr, bz) => 1/(1 + Math.exp(-(0.89 + 1.76*Math.log(clamp(1.4*r, 0.165, 3)) + 0.91*Math.log(clamp(1.4*q, 0.165, 6.05)) - 0.89*(n - 1) - 0.97*(1 - pr) + (bz ? 0.33 : 0))));
+   n = provincies te gaan, pr = voorbereiding (0..1), bz = blitz, zee = zo vaak moet het leger een zee over (opZee). Verander je de regels van een
+   aanval of het tempo van de legers, meet dan opnieuw (tests/commandant.test.js bewaakt het). */
+const opKans = (r, q, n, pr, bz, zee) => 1/(1 + Math.exp(-(2.07 + 0.82*Math.log(clamp(1.4*r, 0.165, 4)) + 1.37*Math.log(clamp(1.4*q, 0.1, 4)) - (n - 1)/FFAC - 1.2*(1 - pr) + (bz ? 0.9 : 0) - 1.3*(zee || 0))));
+const opZee = (van, rt) => { let z = van.length && van.every(p => SEA.has(ek(p, rt[0]))) ? 1 : 0; for(let i = 1; i < rt.length; i++) if(SEA.has(ek(rt[i - 1], rt[i]))) z++; return z; };   // van = de verzamelplaats
 const OP_RING = [1, 0.7, 0.4, 0.2];   // wat 0, 1, 2 of 3 provincies van de route af staat, telt zo zwaar mee
 function opRond(us, rt){
   if(!us.length) return 0;
@@ -441,8 +443,8 @@ function opOdds(a){
   const bo = V => battleOdds(V.map(u => ({...u, path:[], loc:S.includes(u.loc) ? u.loc : S[0] || u.loc})), T);
   const b = bo(L), go = o.st === 'go', x = go ? 1 + opBonus(o) : 1, q = opRond(us, o.rt)/x, n = o.rt.length;
   // onderweg telt de vaart die er nog in zit: 10 dagen staat gelijk aan een aanval zonder voorbereiding, 24 aan een volledig voorbereide
-  const pr = go ? clamp((o.m*opDuur(o) - OP_VAART[0])/OP_VAART[1], -0.7, 1.3) : o.pr || 0, bz = !go && o.bz;
-  return {T, r:go ? b.r : b.r*(1 + OP_B*pr + (bz ? OP_BZ : 0)), k:opKans(b.r/x, q, n, pr, bz), kv:go ? 0 : opKans(L.length < us.length ? bo(us).r : b.r, q, n, 1, bz), n:b.n, tags:b.tags};
+  const pr = go ? clamp((o.m*opDuur(o) - OP_VAART[0])/OP_VAART[1], -0.7, 1.3) : o.pr || 0, bz = !go && o.bz, zee = opZee(S, o.rt);
+  return {T, r:go ? b.r : b.r*(1 + OP_B*pr + (bz ? OP_BZ : 0)), k:opKans(b.r/x, q, n, pr, bz, zee), kv:go ? 0 : opKans(L.length < us.length ? bo(us).r : b.r, q, n, 1, bz, zee), n:b.n, tags:b.tags};
 }
 
 /* ---- offensieven van de vijand: aangekondigd, met een teller, en daarna uitgeput ---- */

@@ -82,7 +82,7 @@ const holdCls = m => m >= 1.25 ? 'g' : m >= 0.8 ? 'y' : 'r';
 let OCC = {d:-1, m:new Map()};
 function planOdds(a, p){
   if(OCC.d !== G.day || OCC.g !== G) OCC = {d:G.day, g:G, m:new Map()}; const id = a.id + '|' + p + '|' + a.ids.length; if(OCC.m.has(id)) return OCC.m.get(id);
-  let r = null; const us = opFit(armyU(a)).filter(u => u.hp >= 40); if(us.length){ const R = opRoute(G.player, p, us, null); if(R){ const T = R.path[0], S = opStage(G.player, T, us); const b = battleOdds(us.map(u => ({...u, path:[], loc:S.A.includes(u.loc) ? u.loc : S.A[0] || R.from})), T), x = a.plan.k === 'att' ? 1 + opBonus(a.plan) : 1; r = {T, n:R.path.length, k:opKans(b.r/x, opRond(us, R.path)/x, R.path.length, 1), sea:SEA.has(ek(R.from, T)), why:SEA.has(ek(R.from, T)) && G.navy && navBlock(G.player, R.from, T) ? 'zee' : ''}; } }
+  let r = null; const us = opFit(armyU(a)).filter(u => u.hp >= 40); if(us.length){ const R = opRoute(G.player, p, us, null); if(R){ const T = R.path[0], S = opStage(G.player, T, us); const b = battleOdds(us.map(u => ({...u, path:[], loc:S.A.includes(u.loc) ? u.loc : S.A[0] || R.from})), T), x = a.plan.k === 'att' ? 1 + opBonus(a.plan) : 1; r = {T, n:R.path.length, k:opKans(b.r/x, opRond(us, R.path)/x, R.path.length, 1, 0, opZee(S.A, R.path)), sea:SEA.has(ek(R.from, T)), why:SEA.has(ek(R.from, T)) && G.navy && navBlock(G.player, R.from, T) ? 'zee' : ''}; } }
   OCC.m.set(id, r); return r;
 }
 // goede doelen voor dit leger: steden dichtbij, met de beste kans op het meeste gewin voorop
