@@ -41,7 +41,11 @@ Upload de inhoud van de repo naar een map op je website (de hoofdmap of een subm
 | `js/07-kaart.js` · `js/08-invoer.js` · `js/09-tekenen.js` | kaart opbouwen, camera · muis/aanraken/toetsen · bovenlaag tekenen, kaartmodi |
 | `js/09b-objecten.js` · `img/objecten.webp` | 3D-figuren op de kaart: troepen, vliegtuigen, schepen, steden, bunkers. De modellen staan in `tools/objecten` (`node tools/objecten/maak.js` maakt het plaatje opnieuw) |
 | `js/10-interface.js` · `js/11-spelschil.js` | geluid, meldingen, balk, panelen · topbalk, hoofdmenu, logboek |
-| `js/12-eenvoudig.js` · `js/13-strategisch.js` | de eenvoudige stand · de strategische stand (legers, productie, marine, lucht, onderzoek) |
+| `js/12-eenvoudig.js` | de speelstijl Eenvoudig |
+| `js/13-strategisch.js` | Commandant, basis: legers, vloten, vliegvelden en luchtoorlog |
+| `js/13b-commandant.js` | Commandant, opdrachten: vrij, verdedigen of aanvallen per leger, voorbereiden en doorstoten, aangekondigde offensieven van de vijand |
+| `js/13c-opbouw.js` | Commandant, opbouw: troepen bestellen, bouwen, onderzoek, aanvoer |
+| `js/13d-scherm.js` · `js/13e-wereld.js` · `css/commandant.css` | Commandant, schermen: legerkaarten, opdrachtenbalk, Troepen, Opbouw en de kaart · Acties, Wereld en Overzicht |
 | `js/14-laden.js` · `js/15-effecten.js` · `js/16-hoofdlus.js` | laden en opslaan · effecten · start en hoofdlus |
 
 De scripts zijn gewone (geen module-)scripts die in deze volgorde laden en elkaars functies en variabelen delen.

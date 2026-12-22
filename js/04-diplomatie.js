@@ -944,6 +944,7 @@ function dipAct(a){
 }
 function dipClick(e){
   const b = e.target.closest('[data-dip]'); if(!b || b.disabled || !G || G.over) return;
+  if(b.getAttribute('aria-disabled') === 'true'){ const t = (b.dataset.tip || '').split('\n')[0]; if(t) toast(t, 'war', 'bad'); return; }   // tegel in Commandant: zeg waarom het niet kan
   sfx('tap'); dipAct(b.dataset.dip);
   stripSig = null; sheetSig = ''; sheetPress = false; stripPress = false; renderAll();
 }

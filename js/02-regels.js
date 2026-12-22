@@ -121,7 +121,7 @@ let FTC = {day:-1, m:{}};
 function facTot(c){ if(FTC.day !== G.day || FTC.g !== G) FTC = {day:G.day, g:G, m:{}}; const v = FTC.m[c]; if(v != null) return v; let t = 0; for(const p of owned(c)) t += facN(p) * yieldOf(p); return FTC.m[c] = t; }
 function slotTot(c){ let u = 0, t = 0; for(const p of owned(c)){ u += facN(p); t += SLOTS[p] || 0; } return [u, t]; }
 // luchtmacht: vliegtuigen hebben fabrieken nodig
-function airCap(c){ return Math.round((4 + facTot(c)*0.8) * (c === G.player ? (D().meCap || 1) : 1) * ((nat(c).demil || 0) > G.day ? 0.5 : 1)); }
+function airCap(c){ return Math.round((4 + facTot(c)*0.8) * (c === G.player ? (D().meCap || 1) : 1) * ((nat(c).demil || 0) > G.day ? 0.5 : 1)) + (stratOn() ? 3*veldN(c) : 0); }
 ITEMS.t_inf = {name:'Wapens', pp:250, kind:'tech', tech:'inf'};
 ITEMS.t_arm = {name:'Pantserstaal', pp:300, kind:'tech', tech:'arm'};
 ITEMS.t_air = {name:'Luchtvaart', pp:280, kind:'tech', tech:'air'};
@@ -257,7 +257,7 @@ function unitById(id){
 }
 function airById(id){ for(const w of G.air) if(w.id === id) return w; return null; }
 // nieuwe troepen: in de hoofdstad zolang daar aanvoer is, anders in de dichtstbijzijnde eigen provincie met ruimte
-function stackAt(c){ const m = {}; for(const u of UBY[c] || G.units.filter(v => v.c === c)){ const k = u.path.length ? u.path[u.path.length - 1] : u.loc; m[k] = (m[k] || 0) + 1; } return m; }
+function stackAt(c){ const m = {}; for(const u of (UFULL && UFULL.c === c ? UFULL.l : UBY[c]) || G.units.filter(v => v.c === c)){ const k = u.path.length ? u.path[u.path.length - 1] : u.loc; m[k] = (m[k] || 0) + 1; } return m; }
 function spawnLoc(c, kind){
   const cap = CN[c].cap;
   const start = G.ctrl[cap] === c ? cap : (CPROV[c].find(p => G.ctrl[p] === c) || PIDS.find(p => G.ctrl[p] === c) || null);
@@ -304,6 +304,7 @@ function decongest(c){
 }
 let UCNT = {}, ACNT = {};
 let UBY = {}, UT = {}, AT = {}, POWC = null, AIRBY = null;
+let UFULL = null;   // {c, l}: het hele leger van c, terwijl UBY[c] even maar een deel is (zie 13b): de ruimte per provincie telt iedereen
 function buildIdx(){
   IDX = {}; UCNT = {}; UBY = {}; UT = {}; AT = {}; ACNT = {}; POWC = null; AIRBY = {};
   computeSupply();
@@ -442,8 +443,9 @@ function battleOdds(us, t){
   }
   const fa = frontPick(al, W);
   for(const x of fa){ a += x[1]; base += x[3]; }
-  const ds = defNow(t);
-  const fd = frontPick(ds.map(v => [v, defPlain(v, t), 1]), W);
+  if(us.length && nat(us[0].c).blitz > G.day) a *= 1.35;   // telt net als in het echte gevecht mee
+  const ds = defNow(t), shk = G.shock && G.shock[t] > G.day;
+  const fd = frontPick(ds.map(v => [v, defPlain(v, t) * (shk ? 0.75 : 1), 1]), W);
   let d = fd.reduce((s2, x) => s2 + x[1], 0);
   const tags = [], aT = a;
   // luchtsteun en luchtafweer tellen mee, net als in het echte gevecht
@@ -458,6 +460,7 @@ function battleOdds(us, t){
   if(al.length > fa.length || ds.length > W) tags.push('breedte ' + W + (al.length > fa.length ? ' (' + (al.length - fa.length) + ' reserve)' : ''));
   if(artB) tags.push('artillerie +');
   if(us.length && nat(us[0].c).blitz > G.day) tags.push('blitz +35%');
+  if(shk && ds.length) tags.push('uitgeput −25%');
   if(tankB) tags.push('pantser +');
   if(base > 0 && aT < base*0.97 && (TER[t] && TER[t] !== 'd' || CAPS.has(t) || us.some(u => { const i = u.path.indexOf(t), f = i > 0 ? u.path[i-1] : u.loc; return RIV[ek(f, t)]; }))){
     const tr = TER[t]; if(tr && tr !== 'd') tags.push(TER_NM[tr]);
@@ -497,7 +500,7 @@ function cover(c, p, t){
   let s = 0;
   const list = AIRBY ? (AIRBY[c] || []) : G.air;
   for(const w of list) if(w.c === c && w.t === t && !w.dead && w.hp > 0 && dist(w.z, p) <= RZ) s += Math.min(100, w.hp)/100;
-  return s * (1 + 0.15*nat(c).tech.air);
+  return s * (1 + 0.15*nat(c).tech.air) * (s && t === 'fi' && c === G.player && stratOn() && radarAt(p) ? 1.15 : 1);   // radarpost: jagers zijn eerder in de lucht
 }
 function airMul(a, b, p, aaEnemy){
   const fa = cover(a, p, 'fi'), fb = cover(b, p, 'fi');

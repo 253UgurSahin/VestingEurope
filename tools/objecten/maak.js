@@ -1,7 +1,7 @@
 'use strict';
 /* Maakt img/objecten.webp uit de 3D-modellen. Draaien: node tools/objecten/maak.js (Playwright nodig, net als voor de tests).
    Het plaatje heeft twee helften: boven de vaste kleuren met de schaduw, onder hoeveel landkleur elk beeldpunt krijgt. Het spel
-   telt die twee bij elkaar op voor elk land (o3paint in js/09b-objecten.js). Met --vel komt er ook een contactvel in kleur bij. */
+   telt die twee bij elkaar op voor elk land (o3paint in js/09b-objecten.js). */
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 const dir = __dirname, S = 176, COLS = 7;
 (async () => {

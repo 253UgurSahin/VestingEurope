@@ -118,12 +118,12 @@ function toPick(menu){
 }
 function onGameLoaded(focus){
   clearToasts(); warsChanged(); ownDirty = true; POWC = null; AIRBY = null;
-  clearSel(); UI.info = null; UI.target = null; UI.sheet = null; UI.confirm = null; UI.winShown = false;
+  clearSel(); UI.info = null; UI.target = null; UI.sheet = null; UI.confirm = null; UI.winShown = false; UI.army = UI.fleet = UI.off = UI.rqA = UI.seaz = null; UI.airp = false;
   RZ = ZONE_KM / KM; computeSupply(true); polInit(); buildIdx();   // eenheid-indexen meteen opbouwen: limieten en tellers kloppen ook vóór de eerste dagtik
   allFills(); stripSig = null; sheetSig = '';
   if(focus) fitCountry(G.player);
+  if(SET.strat && !SET.easy) stratInit();   // vóór het tekenen: de schermen lezen de legers en de rij
   renderAll();
-  if(SET.strat && !SET.easy) stratInit();
   if(ezLoaded()) return;   // eenvoudige stand: generaal aan, uitleg bij het eerste spel
   if(G.day === 0) toast('Welkom in ' + cname(G.player) + '. Begin met de eerste stappen onderaan', '');
 }

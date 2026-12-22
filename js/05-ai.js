@@ -70,6 +70,8 @@ function airTarget(c, divs, war, eAir, f){
   const tot = fi + cas + bo, k = tot > cap ? cap / tot : 1;
   return {fi: Math.floor(fi*k), cas: Math.floor(cas*k), bo: Math.floor(bo*k)};
 }
+// van wie de legerleiding afblijft: jouw eigen bevelen, en divisies die nu bij een ander bevel horen (GRP: alleen deze groep doet mee, zie 13b)
+const busy = u => !!(GRP && !GRP.has(u.id)) || (u.c === G.player && !!(u.man || u.hold || u.gst));
 // legerleiding: het hele leger doet mee. Eerst aanvallen waar het kan, dan wordt de rest over het front verdeeld
 // (naar dreiging, breedte en kansen); pantser gaat naar de zwakke plekken van de vijand.
 function aiArmy(c){
@@ -147,10 +149,10 @@ function aiArmy(c){
       const donors = [];
       for(const f of front){
         if(need.has(f)) continue;
-        const pool = (IDX[f] || []).filter(u => u.c === c && !u.att && !u.path.length && u.hp > 50 && u.t !== 'para' && u.t !== 'aa' && !(auto && (u.man || u.hold || u.gst)) && (u.gd || 0) <= G.day).sort((x, y) => (x.ent || 0) - (y.ent || 0));
+        const pool = (IDX[f] || []).filter(u => u.c === c && !u.att && !u.path.length && u.hp > 50 && u.t !== 'para' && u.t !== 'aa' && !busy(u) && (u.gd || 0) <= G.day).sort((x, y) => (x.ent || 0) - (y.ent || 0));
         const n = Math.floor(pool.length * 0.4); for(let i = 0; i < n; i++) donors.push(pool[i]);
       }
-      for(const u of mine) if(!frontSet.has(u.loc) && !u.att && !u.path.length && u.hp >= 60 && u.t !== 'para' && !(auto && (u.man || u.hold || u.gst))) donors.push(u);
+      for(const u of mine) if(!frontSet.has(u.loc) && !u.att && !u.path.length && u.hp >= 60 && u.t !== 'para' && !busy(u)) donors.push(u);
       if(donors.length){
         const from = donors.map(u => u.loc);
         sendTo(c, donors, need);
@@ -164,17 +166,16 @@ function aiArmy(c){
   for(const u of mine) if(u.att) engaged[u.att] = (engaged[u.att] || 0) + atkPlain(u);
   const gc = auto ? genCfg() : null;
   const focus = gc && gc.focus && atWar(c, gc.focus) ? gc.focus : null;
-  const need = (auto ? (gc.mode === 'att' ? 1.15 : gc.mode === 'def' ? 1.8 : 1.3) : D().need) * 0.7;   // ×0,7: de verdediging blokkeert, maar schiet terug met minder
+  const need = (auto ? gc.need || (gc.mode === 'att' ? 1.15 : gc.mode === 'def' ? 1.8 : 1.3) : D().need) * 0.7;   // ×0,7: de verdediging blokkeert, maar schiet terug met minder
   // in de verdediging (vijand duidelijk sterker, of jouw opdracht): eerst het front houden, alleen aanvallen met duidelijke overmacht
   let enP = 0; for(const e of ens) enP += armyPow(e);
   const defensive = gc && gc.mode === 'def' ? true : gc && gc.mode === 'att' ? false : armyPow(c) < enP * 0.9;
   const pwr = armyPow(c) / Math.max(1, enP);   // krachtsverhouding met alle vijanden samen: wie het front houdt valt alleen mee aan als je duidelijk sterker bent (1,2x)
   if(focus) for(const f of front) if(ADJ[f].some(n => G.ctrl[n] === focus)) opp[f] = opp[f] * 3 + 1;   // hoofddoel: daar de kansen
-  if(gc && gc.goal && P[gc.goal]) for(const f of front) opp[f] = (opp[f] + 0.2) * (1 + 3 * 300 / (300 + distKm(f, gc.goal)));   // slagplan: de aanval gaat richting het doel
   const avail = new Map();   // frontstuk -> vrije troepen en wie blijft staan
   for(const f of front){
     const here = [];
-    for(const u of IDX[f] || []) if(u.c === c && !u.att && !u.path.length && u.hp > 50 && u.t !== 'para' && !(auto && (u.man || u.hold || u.gst))) here.push(u);
+    for(const u of IDX[f] || []) if(u.c === c && !u.att && !u.path.length && u.hp > 50 && u.t !== 'para' && !busy(u)) here.push(u);
     if(!here.length){ avail.set(f, {here, keep:new Set()}); continue; }   // ook zonder gezonde troepen: een lege vijandelijke provincie ernaast kan nog bezet worden
     // houders blijven staan: genoeg verdediging tegen wat er tegenover ligt
     const keep = new Set(); let kd = 0;
@@ -193,7 +194,7 @@ function aiArmy(c){
   // lege provincies: snel bezetten, pantser eerst; vanaf een grote stapel met twee man
   for(const pl of plans){
     if(pl.ti.cnt) continue;
-    const fs = pl.fs.map(f => { const h = avail.get(f).here; return [f, (h.length ? h : (IDX[f] || []).filter(u => u.c === c && !u.att && !u.path.length && u.hp > 15 && u.t !== 'art' && !(auto && (u.man || u.hold || u.gst)))).filter(x => !used.has(x))]; }).sort((a,b) => b[1].length - a[1].length);   // een lege provincie mag ook een verzwakte divisie bezetten
+    const fs = pl.fs.map(f => { const h = avail.get(f).here; return [f, (h.length ? h : (IDX[f] || []).filter(u => u.c === c && !u.att && !u.path.length && u.hp > 15 && u.t !== 'art' && !busy(u))).filter(x => !used.has(x))]; }).sort((a,b) => b[1].length - a[1].length);   // een lege provincie mag ook een verzwakte divisie bezetten
     const k = fs.length && fs[0][1].length >= 16 ? 2 : 1;
     let sent = 0;
     for(const [f, pool0] of fs){
@@ -382,7 +383,7 @@ function aiArmy(c){
     let bestO = 0; for(const f of front) if(tS[f] > 0 && opp[f] > bestO) bestO = opp[f];
     for(const f of front){
       if(tS[f] > 0 || opp[f] >= bestO*0.67) continue;
-      for(const u of IDX[f] || []) if(u.c === c && ROLE[u.t] === 'shock' && !u.att && !u.path.length && u.hp >= 60 && !(auto && (u.man || u.hold || u.gst))) movers.push(u);
+      for(const u of IDX[f] || []) if(u.c === c && ROLE[u.t] === 'shock' && !u.att && !u.path.length && u.hp >= 60 && !busy(u)) movers.push(u);
     }
   }
   // overvolle frontstukken geven troepen af aan stukken die tekortkomen
@@ -394,7 +395,7 @@ function aiArmy(c){
     if(!frontSet.has(f)){ rh = Math.max(rh, Math.round(hH) - Math.ceil(tH[f])); rs = Math.max(rs, Math.floor(hS - tS[f])); }   // bewaakte grens (geen front): overschot gaat meteen naar het front
     if(rh < 1 && rs < 1) continue;
     for(const u of IDX[f] || []){
-      if(u.c !== c || u.att || u.path.length || u.hp < 60 || u.t === 'para' || u.t === 'aa' || (auto && (u.man || u.hold || u.gst))) continue;
+      if(u.c !== c || u.att || u.path.length || u.hp < 60 || u.t === 'para' || u.t === 'aa' || busy(u)) continue;
       if(ROLE[u.t] === 'shock'){ if(rs > 0){ movers.push(u); rs--; } }
       else if(rh > 0){ movers.push(u); rh--; }
       if(rh < 1 && rs < 1) break;
@@ -497,7 +498,7 @@ function frontOf(c){
     else for(const x of [me]) if(x !== c && G.nations[x] && alive(x) && friendly(c, x) && !atWar(c, x) && ens.some(e => atWar(x, e))) hosts.add(x);
   }
   let front = owned(c).filter(p => ADJ[p].some(n => atWar(c, G.ctrl[n])));
-  if(FRONT_ONLY && c === G.player){ const f2 = front.filter(p => ADJ[p].some(n => G.ctrl[n] === FRONT_ONLY)); if(f2.length) front = f2; }   // strategische stand: elk leger houdt zijn eigen front
+  if(FRONT_SKIP && c === G.player){ const f2 = front.filter(p => !FRONT_SKIP.has(p)); if(f2.length) front = f2; }   // Commandant: dit stuk houdt al een leger met een eigen opdracht
   for(const h of hosts) for(const p of owned(h)) if(ADJ[p].some(n => atWar(c, G.ctrl[n]))) front.push(p);
   return {front, hosts};
 }

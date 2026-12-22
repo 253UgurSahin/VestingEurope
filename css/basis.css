@@ -913,8 +913,9 @@ body.has-card #stage::after{background:rgba(4,5,7,.5)}
 .lrow.go{cursor:pointer}
 .lrow.go:hover{background:rgba(255,196,58,.1)}
 .lrow.go:hover em{color:var(--accent)}
-.mgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35rem;margin:.1rem 0 .2rem}
-.mgrid .btn{justify-content:flex-start;padding:.5rem .65rem}
+.mgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.35rem;margin:.1rem 0 .4rem}
+.mgrid .btn{flex-direction:column;justify-content:center;gap:.3rem;min-height:3.9rem;padding:.45rem .3rem;font-size:.8rem;line-height:1.1;text-align:center}
+.mgrid .btn .ic{width:1.45rem;height:1.45rem}
 
 /* --- hoofdmenu --- */
 #menu{position:fixed;z-index:24;left:max(5vw, var(--pl));top:50%;transform:translateY(-50%);width:min(26rem, calc(100vw - var(--pl) - var(--pr)));max-height:calc(100vh - 1.6rem - var(--sat) - var(--sab));display:flex;flex-direction:column;gap:1rem;animation:menuin .45s ease-out}
@@ -1055,7 +1056,6 @@ body.has-card #stage::after{background:rgba(4,5,7,.5)}
   .apl{max-height:7.4rem}
   #strip .aph{gap:.5rem} #strip .aps .meter{width:2.4rem}
   #strip .apt em{display:none}
-  .mgrid{grid-template-columns:1fr 1fr}
 }
 @media (max-width:899px) and (max-height:520px){   /* telefoon liggend: weinig hoogte */
   #bar .ib{flex-direction:row;height:2.4rem;gap:.4rem;padding-top:0}

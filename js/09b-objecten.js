@@ -5,11 +5,11 @@
    keer in de kleur van een land en op de goede maat; daarna is tekenen niet meer dan een plaatje neerzetten.
    Gebouwen gaan in de kaartbuffer (objDrawBase, vanuit 07-kaart.js), troepen in de bovenlaag (09-tekenen.js). */
 const O3S = 176, O3COLS = 7;
-const O3K2 = ['inf', 'mot', 'tank', 'art', 'mar', 'para', 'aa', 'fi', 'cas', 'bo', 'dd', 'cr', 'bb', 'sub'], O3K1 = ['stad', 'grootstad', 'hoofdstad', 'fabriek', 'bunker', 'bunker2', 'bunker3', 'haven', 'vliegveld', 'radar', 'doel', 'alarm', 'egels', 'loopgraaf'];
+const O3K2 = ['inf', 'mot', 'tank', 'art', 'mar', 'para', 'aa', 'fi', 'cas', 'bo', 'dd', 'cr', 'bb', 'sub', 'kon'], O3K1 = ['stad', 'grootstad', 'hoofdstad', 'fabriek', 'bunker', 'bunker2', 'bunker3', 'haven', 'vliegveld', 'radar', 'doel', 'alarm', 'egels', 'loopgraaf', 'raket', 'bom', 'dyn', 'weg'];
 const O3IX = {}; [...O3K2.flatMap(k => [k, k + '<']), ...O3K1].forEach((k, i) => { O3IX[k] = i; });
 // waar de voet van het figuur in het plaatje staat (deel van de breedte en hoogte)
-const O3FT = {inf:[.5, .8], mot:[.48, .67], tank:[.48, .66], art:[.46, .68], mar:[.46, .68], para:[.47, .81], aa:[.47, .72], fi:[.5, .8], cas:[.5, .8], bo:[.5, .8], dd:[.5, .6], cr:[.5, .63], bb:[.5, .67], sub:[.5, .58],
-  stad:[.5, .72], grootstad:[.5, .76], hoofdstad:[.5, .76], fabriek:[.5, .78], bunker:[.5, .7], bunker2:[.5, .7], bunker3:[.5, .7], haven:[.5, .7], vliegveld:[.5, .62], radar:[.5, .82], doel:[.42, .84], alarm:[.5, .86], egels:[.5, .66], loopgraaf:[.5, .66]};
+const O3FT = {inf:[.5, .8], mot:[.48, .67], tank:[.48, .66], art:[.46, .68], mar:[.46, .68], para:[.47, .81], aa:[.47, .72], fi:[.5, .8], cas:[.5, .8], bo:[.5, .8], dd:[.5, .6], cr:[.5, .63], bb:[.5, .67], sub:[.5, .58], kon:[.5, .62],
+  stad:[.5, .72], grootstad:[.5, .76], hoofdstad:[.5, .76], fabriek:[.5, .78], bunker:[.5, .7], bunker2:[.5, .7], bunker3:[.5, .7], haven:[.5, .7], vliegveld:[.5, .62], radar:[.5, .82], doel:[.42, .84], alarm:[.5, .86], egels:[.5, .66], loopgraaf:[.5, .66], raket:[.48, .84], bom:[.5, .74], dyn:[.5, .7], weg:[.5, .6]};
 const o3on = () => O3A.ok && SET.o3 !== false;
 const O3A = {img:new Image(), ok:false, x:null, full:new Map(), px:new Map(), nieuw:0};
 O3A.img.onload = () => { O3A.ok = true; const c = document.createElement('canvas'); c.width = O3S; c.height = O3S*2; O3A.x = c.getContext('2d', {willReadFrequently:true}); baseDirty = true; overDirty = true; };
@@ -78,6 +78,7 @@ function objDrawBase(ctx, cam, bw, bh, x0, y0, x1, y1){
     const f = G.fac[p] || 0, w = G.forts && G.forts[p] || 0;
     if(f >= 2.5 && k < 0.62 && pw > 70) out.push(['fabriek', col, X + (ct ? B*0.62*s : 0), Y + (ct ? -B*0.2*s : 2), B*0.7*s]);
     if(w) out.push(['bunker' + (w > 2 ? 3 : w > 1 ? 2 : ''), col, X - B*(ct ? 0.6 : 0.3)*s, Y + B*0.14*s, B*0.66*Math.max(.8, s)]);
+    const bl = G.bld && G.bld[p]; if(bl && k < 0.75){ if(bl.rad) out.push(['radar', col, X + B*0.52*s, Y - B*0.3*s, B*0.62*s]); if(bl.veld) out.push(['vliegveld', col, X - B*0.08*s, Y + B*0.52*s, B*0.78*s]); }   // gebouwd in de stand Commandant
     if(k < 0.42){ const h = o3haven(p); if(h) out.push(['haven', col, (h[0] - cam.cx)/k + bw/2, (h[1] - cam.cy)/k + bh/2, B*0.62]); }
   }
   out.sort((a, b) => a[3] - b[3]);
@@ -97,10 +98,24 @@ function o3dir(c){
   const a = P[CN[c].cap].a[0], en = c === G.player ? enemiesOf(c) : [G.player]; let s = 0; for(const e of en) if(CN[e]) s += P[CN[e].cap].a[0] - a;
   return O3DIR.d[c] = (s || W/2 - a) >= 0 ? '' : '<';
 }
+// oversteek: op zee is een divisie een transportschip dat de vaste route volgt; een landing gaat met boten
+let SLG = {m:null, l:new Map()};
+function seaLeg(a, b){
+  if(SLG.m !== DATA) SLG = {m:DATA, l:new Map()};
+  const id = a + '>' + b; let r = SLG.l.get(id); if(r !== undefined) return r;
+  r = null; const geo = routeGeo(); for(const i of RTOUCH[a] || []){ const g = geo[i]; if(!g.land && (g.a === b || g.b === b) && g.len*KM > 24){ r = g.a === a ? [g.x1, g.y1, g.cx, g.cy, g.x2, g.y2] : [g.x2, g.y2, g.cx, g.cy, g.x1, g.y1]; break; } }
+  SLG.l.set(id, r); return r;
+}
+function seaPos(a, b, t){   // plek op deel t van de tocht: eerst naar de haven, dan varen, dan weer aan land. [x, y, op zee]
+  const r = SEA.has(ek(a, b)) && seaLeg(a, b); if(!r) return null;
+  const A = P[a].a, B = P[b].a, H = 0.18, mix = (x0, y0, x1, y1, f) => [x0 + (x1 - x0)*f, y0 + (y1 - y0)*f, false];
+  if(t < H) return mix(A[0], A[1], r[0], r[1], t/H); if(t > 1 - H) return mix(r[4], r[5], B[0], B[1], (t - 1 + H)/H);
+  const s = (t - H)/(1 - 2*H), u = 1 - s; return [u*u*r[0] + 2*u*s*r[2] + s*s*r[4], u*u*r[1] + 2*u*s*r[3] + s*s*r[5], true];
+}
 function o3group(ctx, g, u1, sz, now){
   const me = G.player, foe = g.c !== me && !isAlly(g.c), col = o3col(g.c), x = g.sx, y = g.sy + g.oy, gsel = g.sel || g.army && UI.army === g.army.id;
   const u0 = unitById(g.ids[0]), to = u0 && (u0.att || u0.path[0]), dir = to && P[to] ? (P[to].a[0] >= P[u0.loc].a[0] ? '' : '<') : o3dir(g.c);
-  const T = g.types.slice().sort((a, b) => (g.ty[b]*2 + O3VOOR[b]) - (g.ty[a]*2 + O3VOOR[a]));
+  const T = g.sea ? [g.sea] : g.types.slice().sort((a, b) => (g.ty[b]*2 + O3VOOR[b]) - (g.ty[a]*2 + O3VOOR[a]));
   if(gsel || g.army && UI.ahov === g.army.id){   // gekozen: een gouden ring om de voet
     ctx.beginPath(); ctx.ellipse(x, y, sz*0.44, sz*0.28, 0, 0, Math.PI*2); ctx.fillStyle = 'rgba(255,214,102,.28)'; ctx.fill(); ctx.lineWidth = 2.6; ctx.strokeStyle = '#FFD666'; ctx.stroke();
   }

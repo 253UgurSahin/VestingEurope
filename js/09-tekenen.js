@@ -42,10 +42,11 @@ const hpCol = hp => hp > 60 ? '#6DDB7B' : hp > 30 ? '#FFC43A' : '#FF5E57';
 let tgtCache = {key:'', list:[]};
 function targetSet(){
   if(!G || !UI.target || UI.target === 'blitz' || UI.target === 'mobil') return [];
-  const key = UI.target + ':' + G.day + ':' + [...UI.sel].join(',');
+  if(UI.target.startsWith('aim:')) return [];
+  const bld = UI.target.startsWith('b:'), key = UI.target + ':' + G.day + ':' + (bld ? G.bq.length : [...UI.sel].join(','));   // b:… = een bouwplek kiezen (Commandant)
   if(tgtCache.key !== key){
     if(UI.target === 'drop') buildIdx();
-    tgtCache = {key, list: PIDS.filter(p => validTarget(G.player, UI.target, p))};
+    tgtCache = {key, list: PIDS.filter(p => bld ? bldOk(UI.target.slice(2), p) : validTarget(G.player, UI.target, p))};
   }
   return tgtCache.list;
 }
@@ -121,14 +122,14 @@ function renderOver(){
   for(const u of G.units){
     if(!vis(u.c) && !isAlly(u.c)) continue;   // ook de divisies van je bondgenoten zijn zichtbaar
     const a = P[u.loc].a;
-    let key, x = a[0], y = a[1];
+    let key, x = a[0], y = a[1], sea = '';
     if(u.att && u.air){ const b = P[u.att].a; key = u.loc + '^' + u.att; x = b[0]; y = b[1] - 10*u1*V.k; }
-    else if(u.att){ const b = P[u.att].a; key = u.loc + '!' + u.att; x += (b[0]-a[0])*0.3; y += (b[1]-a[1])*0.3; }
-    else if(u.path.length){ const b = P[u.path[0]].a; key = u.loc + '>' + u.path[0]; x += (b[0]-a[0])*u.prog; y += (b[1]-a[1])*u.prog; }
+    else if(u.att){ const b = P[u.att].a, s = o3on() && seaPos(u.loc, u.att, 0.78); key = u.loc + '!' + u.att; if(s){ x = s[0]; y = s[1]; sea = 'mar'; } else { x += (b[0]-a[0])*0.3; y += (b[1]-a[1])*0.3; } }
+    else if(u.path.length){ const b = P[u.path[0]].a, s = o3on() && seaPos(u.loc, u.path[0], u.prog); key = u.loc + '>' + u.path[0]; if(s){ x = s[0]; y = s[1]; if(s[2]) sea = 'kon'; } else { x += (b[0]-a[0])*u.prog; y += (b[1]-a[1])*u.prog; } }
     else key = u.loc;
     key = u.c + ':' + key;
     const g = groups[key] ||= {key, c:u.c, loc:u.loc, n:0, ty:{}, hp:0, x:0, y:0, ids:[], sel:false, path:null, drop:u.air ? u.att : null};
-    g.n++; g.hp += u.hp; g.x += x; g.y += y; g.ids.push(u.id);
+    g.n++; g.hp += u.hp; g.x += x; g.y += y; g.ids.push(u.id); if(sea) g.sea = sea;
     g.ty[u.t] = (g.ty[u.t]||0) + 1;
     if(SUP[u.loc] === 0) g.oos = (g.oos || 0) + 1;
     if(u.man) g.man = true;
@@ -221,6 +222,7 @@ function renderOver(){
       ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 1.4; ctx.setLineDash([4, 6]); ctx.stroke(); ctx.setLineDash([]);
     }
   }
+  if(stratOn()) drawPlans(ctx, u1);   // Commandant: grenslijnen en aanvalspijlen, onder de figuren
   // --- marsroutes: jouw bevelen vol en gestreept; die van de generaal gedimd, in één keer getekend ---
   const arrowCol = shade(colorOf(me), 0.5);
   const destSeen = {}, strongL = [];
@@ -339,7 +341,7 @@ function renderOver(){
   if(UI.dragTo){
     const D = UI.dragTo, srcs = [];
     if(UI.selAir.size){ for(const g of alist) if(g.ids.some(id => UI.selAir.has(id))) srcs.push(g); }
-    else for(const g of list) if(g.ids.some(id => UI.sel.has(id))) srcs.push(g);
+    else for(const g of list) if(D.army ? g.army && g.army.id === D.army : g.ids.some(id => UI.sel.has(id))) srcs.push(g);
     let tx = D.x, ty = D.y;
     if(D.p){ [tx, ty] = toScreen(P[D.p].a[0], P[D.p].a[1]); }
     ctx.lineCap = 'round'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.6; ctx.setLineDash([8, 5]);
@@ -349,7 +351,8 @@ function renderOver(){
     if(D.p){
       let lab = P[D.p].n;
       const c = G.ctrl[D.p];
-      if(c !== me && !atWar(me, c)) lab += ' · geen oorlog';
+      if(D.army){ const t = c === me ? 'verdedigen' : cmdHover(D.p); if(t) lab += ' · ' + t; }
+      else if(c !== me && !atWar(me, c)) lab += ' · geen oorlog';
       else if(c !== me && !UI.selAir.size){
         lab += ' · ' + oddsTxt(selOdds(D.p));
       }
@@ -377,7 +380,7 @@ function renderOver(){
     ctx.restore();
   }
   drawMarks(ctx, u1);   // kerndreiging en besmetting
-  if(stratOn()){ drawArmies(ctx, u1); drawFleets(ctx, u1); }   // strategische stand: slagplannen
+  if(stratOn()){ drawPlanTop(ctx, u1); drawFleets(ctx, u1); }   // Commandant: doelen, aftellers en vloten
   drawFx();
 }
 /* ================= kaartmodi, minimap en kaart-extra's in de bovenlaag ================= */
@@ -411,7 +414,7 @@ function modeFill(m, p, c){
   if(m === 'ter') return shade(TER_COL[TER[p] || ''], j*0.8);
   if(m === 'zee') return shade(mixHex(colorOf(c), '#34362F', 0.7), j*0.4);
   if(m === 'air') return G && G.player ? airFill(p, c, j) : shade(colorOf(c), j);
-  if(m === 'inf') return shade(INF_COL[infLv(p)], j*0.5 + (G && c === G.player ? 0.04 : -0.2) + (G && (G.ib || []).some(b => b.p === p) ? 0.18 : 0));
+  if(m === 'inf') return shade(INF_COL[infLv(p)], j*0.5 + (G && c === G.player ? 0.04 : -0.2) + (G && (G.bq || []).some(b => b.p === p && b.k === 'weg') ? 0.18 : 0));
   const me = G.player, occ = P[p].c !== c;
   if(m === 'dip') return shade(DIP_COL[mapRel(c)], j*0.6 + (occ ? -0.14 : 0));
   if(m === 'ind'){
@@ -441,7 +444,7 @@ function legendH(m){
   if(m === 'dip') return ['me', 'war', 'ally', 'access', 'pact', 'truce', 'fear', 'neu'].map(k => sw(DIP_COL[k], DIP_NM[k])).join('');
   if(m === 'zee') return sw('#7FB060', 'jouw overwicht') + sw('#C25A44', 'vijand sterker') + '<span class="mleg">tik op zee: vloot sturen · landen kan vanaf 50%</span>';
   if(m === 'air') return sw('#9BD06A', 'jouw jagers sterker') + sw('#E2735E', 'vijand sterker') + '<span class="mleg">groen: parachutisten kunnen springen</span>';
-  if(m === 'inf') return [5, 4, 3, 2, 1].map(l => sw(INF_COL[l], 'niveau ' + l)).join('') + '<span class="mleg">tik op een eigen provincie: wegen aanleggen</span>';
+  if(m === 'inf') return [5, 4, 3, 2, 1].map(l => sw(INF_COL[l], 'niveau ' + l)).join('') + '';
   if(m === 'ind') return sw('#F5B93F', 'veel fabrieken') + sw('#5A4827', 'weinig') + sw('#324988', 'vrije bouwplek') + '<span class="mleg">getal = fabrieken/plekken</span>';
   return '<span class="mleg"><i class="hat"></i>vijand</span><span class="mleg"><i class="rte"></i>oversteek</span><span class="mleg"><i class="riv"></i>rivier</span>';
 }

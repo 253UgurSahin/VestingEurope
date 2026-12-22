@@ -10,7 +10,7 @@ function advance(d){
   while(G.frac >= 1 && !G.over){ G.frac -= 1; G.day++; dailyTick(); if(performance.now() - t0 > TICK_MS) break; }
 }
 function uSpeed(u, nx){
-  let sp = tstat(u.c, u.tp).s / KM * TM * (u.hp < 50 ? 0.8 : 1) * (G.ctrl[nx] === u.c ? 1 : friendly(u.c, G.ctrl[nx]) ? 0.85 : 0.45) * (SUP[u.loc] === 0 ? 0.8 : 1) * infMove(nx);
+  let sp = tstat(u.c, u.tp).s / KM * TM * (u.hp < 50 ? 0.8 : 1) * (G.ctrl[nx] === u.c ? 1 : friendly(u.c, G.ctrl[nx]) ? 0.85 : 0.45) * (SUP[u.loc] === 0 ? 0.8 : 1) * infMove(nx) * opMove(u, nx);
   if(SEA.has(ek(u.loc, nx))) sp *= (u.t === 'mar' ? 1 : 0.6);
   return sp;
 }
@@ -101,18 +101,20 @@ function dailyTick(){
   if(G.over) return;
   peaceTick();   // lopende verdragen (ontwapening, herstel, grensstrook), atoomprojecten en kerndreiging
   buildIdx();
+  offDay();   // Commandant: aangekondigde offensieven van de vijand
   CIDS.forEach((c, i) => {
     if(!alive(c)) return;
     const n = nat(c);
     if(c === G.player){
       const gc = genCfg();
-      if(n.auto && (G.day + i) % 2 === 0){ if(stratOn()){ if(G.prodAuto !== false) stratAutoProd(); stratArmies(); } else { if(gc.prod && n.q.length < 2) aiProduce(c); aiArmy(c); } }
+      if(stratOn()) cmdDay();   // Commandant: elk leger voert zijn opdracht uit
+      else if(n.auto && (G.day + i) % 2 === 0){ if(gc.prod && n.q.length < 2) aiProduce(c); aiArmy(c); }
       if((G.day + i) % 4 === 0) decongest(c);   // zonder generaal alleen troepen zonder bevel van jou (net gebouwd)
       if(n.auto && gc.act && (G.day + i) % 3 === 0 && n.cp >= 55) aiSpecials(c);   // houdt 25+ bevel over voor oorlogsdoelen
       if(n.auto && gc.air && (G.day + i) % 2 === 0) aiAir(c);
       return;
     }
-    if((G.day + i) % 2 === 0){ if(!n.total && ((G.day + i) % 4 === 0 || enemiesOf(c).length)) aiProduce(c); if(MAPNAME !== 'world' || (G.day + i) % 8 === 0 || enemiesOf(c).length) aiArmy(c); if((G.day + i) % 6 === 0) decongest(c); }
+    if((G.day + i) % 2 === 0){ if(!n.total && ((G.day + i) % 4 === 0 || enemiesOf(c).length)) aiProduce(c); if(MAPNAME !== 'world' || (G.day + i) % 8 === 0 || enemiesOf(c).length) offRest(c); if((G.day + i) % 6 === 0) decongest(c); }
     if((G.day + i) % 2 === 0) aiAir(c);
     if((G.day + i) % 3 === 0) aiSpecials(c);
     if((G.day + i*5) % 20 === 0) aiDeclare(c);
@@ -201,8 +203,8 @@ function economy(initOnly){
   for(const u of G.units){
     if(!(u.hp <= 100)) u.hp = 100;
     const ov = over[u.loc];
-    if(ov && G.ctrl[u.loc] === u.c){ if(u.hp > 35) u.hp = Math.max(35, u.hp - ov); if(!u.path.length && !u.att) u.ent = Math.min(20, (u.ent || 0) + 1); continue; }   // te veel troepen: slijtage, geen herstel
-    if(!u.path.length && !u.att){ if(!contested.has(u.loc)) u.ent = Math.min(20, (u.ent || 0) + 1); } else u.ent = 0;   // ingraven: +1% verdediging per dag stilstaan (niet onder vuur)
+    if(ov && G.ctrl[u.loc] === u.c){ if(u.hp > 35) u.hp = Math.max(35, u.hp - ov); if(!u.path.length && !u.att) entUp(u); continue; }   // te veel troepen: slijtage, geen herstel
+    if(!u.path.length && !u.att){ if(!contested.has(u.loc)) entUp(u); } else u.ent = 0;   // ingraven: +1% verdediging per dag stilstaan (niet onder vuur)
     if(SUP[u.loc] === 0){ if(u.hp > 30) u.hp = Math.max(30, u.hp - 1.5); continue; }   // afgesneden: slijtage
     if(u.att || u.hp >= 100 || contested.has(u.loc)) continue;
     if(G.ctrl[u.loc] !== u.c){ if(!ov && friendly(u.c, G.ctrl[u.loc])) u.hp = Math.min(100, u.hp + 1.5); continue; }   // te gast in bevriend land: traag herstel
