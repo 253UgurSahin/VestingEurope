@@ -86,6 +86,7 @@ function disarm(c, until, du, da){
     G.air = G.air.filter(w => !drop.has(w.id)); for(const id of [...UI.selAir]) if(drop.has(id)) UI.selAir.delete(id); AIRBY = null;
   }
   n.q = n.q.filter(q => { const k = (ITEMS[q.k] || {}).kind; return k !== 'unit' && k !== 'air'; });   // geen nieuwe troepen in aanbouw
+  if(c === G.player && G.rq) G.rq = G.rq.filter(x => !BAT[x.k] && !AIR[x.k]);   // ook niet in de rij van Commandant
   POWC = null;
 }
 // industrie ontmantelen: hooguit een kwart van wat de verliezer nog heeft; de rest betaalt hij af

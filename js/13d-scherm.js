@@ -5,6 +5,9 @@
    gestuurd kan worden. Alles wat alleen dít scherm verandert (kiezen, openen) staat in cmdDo.
    Knoppen dragen data-cmd="naam:waarde:waarde"; één luisteraar handelt ze af. */
 const ORD = {vrij:['gen', 'Vrij', 'De generaal beslist zelf, zonder bonus. Op Moeilijk pakt hij alleen wat voor het grijpen ligt, op Zwaar houdt hij alleen stand'], def:['schild', 'Verdedig', '+25% verdediging, dubbel zo snel ingraven (tot +35%) en op tijd terugtrekken. Valt alleen aan om eigen grond terug te pakken'], att:['zwaard', 'Aanval', 'Kies een doel: het leger verzamelt, bereidt zich voor (tot +40%) en stoot door']};
+// waarom een opdracht nu niet kan: icoon, kort in het paneel, uitgelegd
+const WHYT = {zee:['vloot', 'zee', 'eerst de zee winnen', 'Stuur een vloot of bouw schepen'], weg:['stop', 'geen weg', 'geen weg erheen', 'Kies een andere plek'], para:['para', 'alleen para’s', 'alleen parachutisten', 'Zet er infanterie of tanks bij']};
+const whyH = o => { const w = WHYT[o.why]; return w ? '<span class="cpt warc"' + tipA(w[2][0].toUpperCase() + w[2].slice(1) + '\n' + w[3]) + '>' + ic(w[0]) + w[1] + '</span>' : ''; };
 const AMODE = {auto:['gen', 'Generaal', 'De generaal verdeelt de eskaders'], leger:['leger', 'Front', 'Eskaders steunen je legers'], zee:['vloot', 'Zee', 'Telt dubbel voor het overwicht op zee']};
 /* ---- bevelen die het spel veranderen ---- */
 const actIds = ids => ids.map(unitById).filter(u => u && u.c === G.player && !u.air);
@@ -13,24 +16,24 @@ const ACT = {
     const a = armyBy(id); if(!a) return false; const o = a.plan;
     if(k === 'att'){
       if(!P[p] || G.ctrl[p] === G.player || friendly(G.player, G.ctrl[p])) return false;
-      if(o.k === 'att'){ if(o.goal === p) return true; o.goal = p; o.sk = 0; if(o.st === 'prep') o.rt = o.rt || null; }   // bijsturen: voorbereiding en vaart blijven
+      if(o.k === 'att'){ if(o.goal === p) return true; o.goal = p; o.sk = 0; o.w = 0; }   // bijsturen: voorbereiding en vaart blijven
       else planSet(a, {k:'att', goal:p, st:'prep', pr:(a.mom || 0) > G.day ? 0.5 : 0});   // net gewonnen: half voorbereid verder
-      if(a.ids.length){ buildIdx(); attRun(a, armyU(a), false); }
+      if(a.ids.length){ buildIdx(); attNu(a); }
     } else { planSet(a, k === 'def' ? {k:'def', at:p || null} : {k:'vrij'}); if(k === 'def' && a.ids.length) defGo(a); }
     return true;
   },
   opt(id, k, v){ const a = armyBy(id); if(!a || a.plan.k !== 'att') return false; if(k === 'bz' && a.plan.bz === 2) return false; a.plan[k] = v ? 1 : 0; return true; },
   go(id){ const a = armyBy(id), o = a && a.plan; if(!o || o.k !== 'att' || o.st !== 'prep' || !o.rt || !atWar(G.player, G.ctrl[o.rt[0]])) return false; buildIdx(); opGo(a); return true; },
-  halt(id){ const a = armyBy(id); if(!a) return false; for(const u of armyU(a)){ u.att = null; u.path = []; u.prog = 0; } planSet(a, {k:'def', at:null}); return true; },
-  neu(ids){ ids = actIds(ids || []).map(u => u.id); for(const x of G.armies) x.ids = x.ids.filter(i => !ids.includes(i)); const a = stratNewArmy(ids); G.armies.push(a); ACT.vrij(ids); stratSync(); return a.id; },
-  naar(id, ids){ const a = armyBy(id); if(!a) return false; ids = actIds(ids).map(u => u.id); for(const x of G.armies) x.ids = x.ids.filter(i => !ids.includes(i)); a.ids.push(...ids); ACT.vrij(ids); stratSync(); opIndex(); return true; },
+  halt(id){ const a = armyBy(id); if(!a) return false; for(const u of armyU(a)){ u.att = null; u.air = false; u.path = []; u.prog = 0; } planSet(a, {k:'def', at:null}); return true; },
+  neu(ids){ if(G.armies.length >= LEGERS_MAX) return false; ids = actIds(ids || []).map(u => u.id); for(const x of G.armies) x.ids = x.ids.filter(i => !ids.includes(i)); const a = stratNewArmy(ids, true); G.armies.push(a); ACT.vrij(ids); stratSync(); opIndex(); return a.id; },
+  naar(id, ids){ const a = armyBy(id); if(!a) return false; ids = actIds(ids).map(u => u.id); const nu = ids.filter(i => !a.ids.includes(i)), som = nu.reduce((s, i) => s + opPr(i), 0); for(const x of G.armies) x.ids = x.ids.filter(i => !ids.includes(i)); a.ids.push(...ids); opMeng(a, nu.length, som); ACT.vrij(ids); stratSync(); opIndex(); return true; },
   split(id){
-    const a = armyBy(id); if(!a || a.ids.length < 2) return false; const us = armyU(a), q = opAt(us), o = {}; for(const u of us) (o[u.t] ||= []).push(u);   // van elke soort de helft, de oostelijke helft bij elkaar
+    const a = armyBy(id); if(!a || G.armies.length >= LEGERS_MAX) return false; const us = armyU(a), q = opAt(us), o = {}; if(us.length < 2) return false; for(const u of us) (o[u.t] ||= []).push(u);   // van elke soort de helft, de oostelijke helft bij elkaar
     let dx = 0, dy = 0; for(const u of us){ dx += Math.abs(P[u.loc].a[0] - q[0]); dy += Math.abs(P[u.loc].a[1] - q[1]); } const ax = dx >= dy ? 0 : 1, h = [];
     let r = 0; for(const t in o){ o[t].sort((x, y) => P[y.loc].a[ax] - P[x.loc].a[ax]); const n = (o[t].length + (r++ % 2)) >> 1; h.push(...o[t].slice(0, n).map(u => u.id)); }
-    a.ids = a.ids.filter(i => !h.includes(i)); const b = stratNewArmy(h); b.plan = a.plan.k === 'def' ? {k:'def', at:null} : {k:'vrij'}; G.armies.push(b); stratSync(); opIndex(); return b.id;
+    a.ids = a.ids.filter(i => !h.includes(i)); const b = stratNewArmy(h, true); b.plan = a.plan.k === 'def' ? {k:'def', at:null} : {k:'vrij'}; G.armies.push(b); stratSync(); opIndex(); return b.id;
   },
-  bij(id){ const a = armyBy(id); if(!a || G.armies.length < 2) return false; const q = a.ids.length ? opAt(armyU(a)) : [0, 0]; let b = null, bd = Infinity; for(const x of G.armies){ if(x === a) continue; const z = x.ids.length ? opAt(armyU(x)) : [1e6, 1e6], d = Math.hypot(z[0] - q[0], z[1] - q[1]); if(d < bd){ bd = d; b = x; } } b.ids.push(...a.ids); for(const it of G.rq || []) if(it.a === a.id) it.a = b.id; G.armies = G.armies.filter(x => x !== a); stratSync(); opIndex(); return b.id; },
+  bij(id){ const a = armyBy(id); if(!a || G.armies.length < 2) return false; const q = opAt(armyU(a)) || [0, 0]; let b = null, bd = Infinity; for(const x of G.armies){ if(x === a) continue; const z = opAt(armyU(x)) || [1e6, 1e6], d = Math.hypot(z[0] - q[0], z[1] - q[1]); if(d < bd){ bd = d; b = x; } } const n = a.ids.length, som = a.ids.reduce((s, i) => s + opPr(i), 0), mom = n > b.ids.length ? a.mom || 0 : b.mom || 0; b.ids.push(...a.ids); opMeng(b, n, som); b.mom = mom; for(const it of G.rq || []) if(it.a === a.id) it.a = b.id; G.armies = G.armies.filter(x => x !== a); stratSync(); opIndex(); return b.id; },
   baas(id){ const a = armyBy(id), n = nat(G.player); if(!a || n.cp < 5) return false; n.cp -= 5; a.gen = stratGen(); return true; },
   vrij(ids){ for(const u of actIds(ids)){ u.man = false; u.hold = false; u.g = null; u.gst = false; } return true; },
   rq(k, id, n){ return rqAdd(k, id, n); }, rqd(i, k){ if(k && (!G.rq[i] || G.rq[i].k !== k)) i = G.rq.findIndex(x => x.k === k); if(!G.rq[i]) return false; rqDel(i); return true; },   // k en p: de rij kan online net zijn opgeschoven
@@ -43,15 +46,15 @@ const ACT = {
     const f = (G.fleets || []).find(x => x.id === id); if(!f) return false; ZP = null;
     if(k === 'm'){ f.mode = v; if((v === 'sup' || v === 'raid') && f.zone == null){ navCalc(); f.zone = ZP.zw[G.player] ? [...ZP.zw[G.player]][0] ?? null : null; } if(v !== 'auto') f.task = v; }
     else if(k === 'z'){ f.zone = v; const sub = (f.ships.sub || 0) >= shipN(f.ships)*0.6; if(f.mode === 'auto' || f.mode === 'esc') f.mode = sub ? 'raid' : 'sup'; f.task = f.mode; }
-    else if(k === 's'){ const h = {}; for(const t in f.ships){ h[t] = Math.floor((f.ships[t] || 0)/2); f.ships[t] -= h[t]; } const n = navNewFleet(h, f.mode); n.zone = f.zone; G.fleets.push(n); return n.id; }
+    else if(k === 's'){ if(G.fleets.length >= LEGERS_MAX) return false; const h = {}; let r = 0, s = 0; for(const t in f.ships){ const v = f.ships[t] || 0; s += h[t] = Math.floor((v + (Math.floor(v) % 2 ? r++ % 2 : 0))/2); } if(!s) return false; for(const t in h) f.ships[t] -= h[t]; const n = navNewFleet(h, f.mode); n.zone = f.zone; G.fleets.push(n); return n.id; }
     else if(k === 'b' && G.fleets.length > 1){ const o = G.fleets.find(x => x !== f); for(const t in f.ships) o.ships[t] = (o.ships[t] || 0) + (f.ships[t] || 0); G.fleets = G.fleets.filter(x => x !== f); return o.id; }
     return true;
   }
 };
-let ACTNET = null;   // online: een gast stuurt zijn bevel naar de gastheer (zie 15b)
+let ODV = 0, ACTNET = null;   // online: een gast stuurt zijn bevel naar de gastheer (zie 15b)
 function act(k, ...v){
   if(!G || G.over) return false; if(ACTNET) return ACTNET(k, v);
-  const r = ACT[k](...v); overDirty = true; if(NET.rol) netNa(k, v, NET.id); if(r && (k === 'rq' || k === 'plan')) (G.fs ||= {})[k === 'rq' ? 'rq' : v[1]] = 1;   // voor de eerste stappen
+  const r = ACT[k](...v); overDirty = true; ODV++; if(NET.rol) netNa(k, v, NET.id); if(r && (k === 'rq' || k === 'plan')) (G.fs ||= {})[k === 'rq' ? 'rq' : v[1]] = 1;   // voor de eerste stappen
   return r;
 }
 
@@ -64,10 +67,11 @@ const oddH = r => r == null ? '' : '<b class="odd ' + oddCls(r) + '">' + oddPct(
 // 3D-figuren in de schermen: één keer verkleind als achtergrond in de opmaak gezet (--f-naam), dus de schermen zelf blijven licht
 let FIGC = '';
 const FIGK = ['inf', 'mot', 'tank', 'art', 'mar', 'para', 'aa', 'fi', 'cas', 'bo', 'dd', 'cr', 'bb', 'sub', 'fabriek', 'bunker2', 'radar', 'vliegveld', 'hoofdstad', 'raket', 'bom', 'dyn', 'weg'], FIGA = {rocket:'raket', nuke:'bom', atom:'bom'};
+const FIGI = {raket:'rocket', bom:'nuke', dyn:'sabot', hoofdstad:'stad'}; for(const k in BLD) FIGI[k] = FIGI[BLD[k].o3] = BLD[k].ic;   // icoon als de plaat met figuren niet geladen is
 const RQ_NM = {dd:'Torpedoboot', sub:'Onderzeeër', cr:'Kruiser', bb:'Slagschip', bo:'Bommenwerper', fi:'Jager', cas:'Grondaanval', para:'Para’s'};   // korte namen voor op de tegels
 const unitFig = (t, n) => '<span data-tip="' + esc(rqName(t)) + '">' + figH(t, 'mini') + n + '</span>';
 function figInit(){ if(!O3A.ok) return; const col = G ? o3col(G.player) : '#8C9657', id = (G ? '' : 'start') + col + devicePixelRatio; if(FIGC === id) return; FIGC = id; const st = document.documentElement.style; O3A.nieuw = -99; for(const k of G ? FIGK : ['inf', 'tank']){ const s = o3spr(k, col, 112); if(s) st.setProperty('--f-' + k, 'url(' + s.toDataURL('image/png') + ')'); } }
-const figH = (k, cls) => O3A.ok && FIGK.includes(k) ? '<i class="fig' + (cls ? ' ' + cls : '') + '" style="background-image:var(--f-' + k + ')"></i>' : '<i class="fig fi0' + (cls ? ' ' + cls : '') + '">' + ic(BLD[k] ? BLD[k].ic : k) + '</i>';
+const figH = (k, cls) => O3A.ok && FIGK.includes(k) ? '<i class="fig' + (cls ? ' ' + cls : '') + '" style="background-image:var(--f-' + k + ')"></i>' : '<i class="fig fi0' + (cls ? ' ' + cls : '') + '">' + ic(FIGI[k] || k) + '</i>';
 const genPort = (a, sz) => '<svg class="gport" viewBox="0 0 40 46" width="' + sz + '" height="' + Math.round(sz*1.15) + '" aria-hidden="true"><rect width="40" height="46" rx="2" fill="#2A2C22"/><rect x="1.5" y="1.5" width="37" height="43" rx="1" fill="none" stroke="' + a.col + '" stroke-width="1.6"/>'
   + '<path d="M8 44c1-8 5-12 12-12s11 4 12 12z" fill="' + (a.navy ? '#22304A' : '#55583F') + '"/><path d="M15 33l5 5 5-5" fill="none" stroke="#C9A44A" stroke-width="1.4"/><circle cx="20" cy="22" r="7" fill="#C9B79A"/>'
   + '<path d="M10 17c2-6 18-6 20 0l-2 2H12z" fill="' + (a.navy ? '#E8E4D8' : '#4A4D36') + '"/><rect x="11" y="17" width="18" height="2.6" fill="#2A2C22"/><circle cx="20" cy="13.6" r="1.6" fill="#C9A44A"/>'
@@ -78,42 +82,51 @@ const holdCls = m => m >= 1.25 ? 'g' : m >= 0.8 ? 'y' : 'r';
 let OCC = {d:-1, m:new Map()};
 function planOdds(a, p){
   if(OCC.d !== G.day || OCC.g !== G) OCC = {d:G.day, g:G, m:new Map()}; const id = a.id + '|' + p + '|' + a.ids.length; if(OCC.m.has(id)) return OCC.m.get(id);
-  let r = null; const us = opFit(armyU(a)).filter(u => u.hp >= 40); if(us.length){ const R = opRoute(G.player, p, opAt(us), null); if(R){ const T = R.path[0], S = opStage(G.player, T); const b = battleOdds(us.map(u => ({...u, path:[], loc:S.A.includes(u.loc) ? u.loc : S.A[0] || R.from})), T), x = a.plan.k === 'att' ? 1 + opBonus(a.plan) : 1; r = {T, n:R.path.length, k:opKans(b.r/x, opRond(us, R.path)/x, R.path.length, 1), sea:SEA.has(ek(R.from, T)), why:SEA.has(ek(R.from, T)) && G.navy && navBlock(G.player, R.from, T) ? 'zee' : ''}; } }
+  let r = null; const us = opFit(armyU(a)).filter(u => u.hp >= 40); if(us.length){ const R = opRoute(G.player, p, us, null); if(R){ const T = R.path[0], S = opStage(G.player, T, us); const b = battleOdds(us.map(u => ({...u, path:[], loc:S.A.includes(u.loc) ? u.loc : S.A[0] || R.from})), T), x = a.plan.k === 'att' ? 1 + opBonus(a.plan) : 1; r = {T, n:R.path.length, k:opKans(b.r/x, opRond(us, R.path)/x, R.path.length, 1), sea:SEA.has(ek(R.from, T)), why:SEA.has(ek(R.from, T)) && G.navy && navBlock(G.player, R.from, T) ? 'zee' : ''}; } }
   OCC.m.set(id, r); return r;
 }
 // goede doelen voor dit leger: steden dichtbij, met de beste kans op het meeste gewin voorop
 function goalTips(a){
   const me = G.player, us = armyU(a); if(!us.length) return []; let ens = enemiesOf(me); if(!ens.length){ const x = prepOf(me); ens = x ? [x] : []; }
   const at = opAt(us), L = []; for(const e of ens) for(const p of owned(e)) if(starOf(p) >= 2 || P[p].c === me) L.push([p, Math.hypot(P[p].a[0] - at[0], P[p].a[1] - at[1])*KM/(1 + 0.5*starOf(p))]);
-  L.sort((x, y) => x[1] - y[1]); const out = []; for(const [p] of L.slice(0, 8)){ const o = planOdds(a, p); if(o && o.n <= 8) out.push([p, o, -o.k*(1 + 0.25*starOf(p) + (CAPS.has(p) ? 0.3 : 0))]); } return out.sort((x, y) => x[2] - y[2]).slice(0, 4);
+  L.sort((x, y) => x[1] - y[1]); const out = []; for(const [p] of L.slice(0, 24)){ if(out.length >= 8) break; const o = planOdds(a, p); if(o && o.n <= 8) out.push([p, o, -o.k*(1 + 0.25*starOf(p) + (CAPS.has(p) ? 0.3 : 0))]); } return out.sort((x, y) => x[2] - y[2]).slice(0, 4);
 }
 
+// de kans in het bevelpaneel rekent met alle divisies: één keer per dag, en opnieuw na een bevel (act)
+let ODC = {k:'', v:null};
+const odNu = a => { const o = a.plan, k = [G.day, a.id, a.ids.length, o.goal, o.st, o.bz, o.rt && o.rt[0], ODV].join('|'); if(ODC.k !== k || ODC.g !== G) ODC = {k, g:G, v:opOdds(a)}; return ODC.v; };
 /* ---- legerkaarten onderin en het bevelpaneel erboven ---- */
+const volL = () => G.armies.length >= LEGERS_MAX, VOLT = 'Hooguit ' + LEGERS_MAX + ' legers. Voeg er eerst twee samen';
 const AB = {bar:null, pan:null, sig:'', psig:''};
 function armyCard(a){
   const i = armyInf(a), o = a.plan, prep = o.k === 'att' && o.st === 'prep', go = o.k === 'att' && o.st === 'go', m = o.k === 'def' && a.sec ? secMin(a)[0] : null;
-  const why = o.why === 'zee' ? 'eerst de zee winnen' : o.why === 'weg' ? 'geen weg naar het doel' : '';
+  const why = WHYT[o.why] ? WHYT[o.why][2] : '';
   const st = go ? ringH(o.m, ic('zwaard'), 'war') : prep ? ringH(o.pr, ic('zwaard'), o.pr >= 1 ? 'ok' : '') : ringH(m == null ? 0 : m/2, ic(ORD[o.k][0]), m == null ? 'off' : holdCls(m));
-  const tip = a.nm + ' · ' + a.gen.nm + '\n' + i.n + ' divisies, ' + i.hp + '% sterkte\n' + (go ? 'Valt aan: ' + plek(o.goal) : prep ? 'Bereidt voor: ' + plek(o.goal) + ' (' + Math.round(100*o.pr) + '%)' : o.k === 'def' ? 'Verdedigt ' + Object.keys(a.sec || {}).length + ' provincies' : 'Generaal beslist') + (why ? '\n' + why : '');
+  const tip = a.nm + ' · ' + a.gen.nm + '\n' + i.n + ' divisies, ' + i.hp + '% sterkte\n' + (go ? 'Valt aan: ' + plek(o.goal) : prep ? 'Bereidt voor: ' + plek(o.goal) + ' (' + Math.round(100*o.pr) + '%)' : o.k === 'def' ? 'Verdedigt ' + Object.keys(a.sec || {}).length + ' provincies' : 'Generaal beslist') + (why ? '\nLet op: ' + why : '');
   const wie = olWieLeger(a.id); return '<button type="button" class="ac' + (UI.army === a.id ? ' on' : '') + (i.n ? '' : ' leeg') + (i.att ? ' vecht' : '') + (wie || '" style="') + '--ac:' + a.col + '" data-cmd="army:' + a.id + '"' + tipA(tip) + '><i class="acn">' + a.id + '</i>' + figH(i.dom) + '<b>' + i.n + '</b>' + st + '<i class="acs"><i style="width:' + i.hp + '%;background:' + hpCol(i.hp) + '"></i></i>' + (why ? '<i class="acw">!</i>' : '') + '</button>';
 }
 const fleetFig = f => ['bb', 'cr', 'dd', 'sub'].find(q => (f.ships[q] || 0) >= 0.5) || 'dd';
 function fleetCard(f){ const n = Math.round(shipN(f.ships)), Z = navZones(), t = NMODE[f.task || f.mode] || NMODE.auto; return '<button type="button" class="ac nav' + (UI.fleet === f.id ? ' on' : '') + '" data-cmd="fleet:' + f.id + '"' + tipA(f.nm + ' · ' + f.adm.nm + '\n' + n + ' schepen' + (f.zone != null && Z[f.zone] ? '\n' + Z[f.zone].nm : '')) + '>' + figH(fleetFig(f)) + '<b>' + n + '</b>' + ringH(0, ic(t[2]), 'off') + '</button>'; }
 function airCard(){ const n = ACNT[G.player] || 0, m = AMODE[G.airMode || 'auto']; return '<button type="button" class="ac nav' + (UI.airp ? ' on' : '') + '" data-cmd="air"' + tipA('Luchtmacht\n' + n + ' van ' + airCap(G.player) + ' eskaders · ' + m[1]) + '>' + figH('fi') + '<b>' + n + '</b>' + ringH(0, ic(m[0]), 'off') + '</button>'; }
+const aanUit = el => { for(const b of el.querySelectorAll('.ac[data-cmd],.ord,.x5,.ach[data-cmd^="rqa"],.cb[data-cmd^="opt"]')) b.setAttribute('aria-pressed', b.classList.contains('on')); };   // voor schermlezers: welke knop staat aan
+const abMeer = () => AB.bar.classList.toggle('meer', AB.bar.scrollWidth - AB.bar.clientWidth - AB.bar.scrollLeft > 6);   // er staan er rechts nog meer: de rand vervaagt
 function renderArmies(){
   const on = stratOn() && !G.over && hudMode() === 'game';
-  if(!AB.bar){ const mk = (tag, id, l) => { const e = document.createElement(tag); e.id = id; e.setAttribute('aria-label', l); document.body.appendChild(e); return e; }; AB.bar = mk('nav', 'armybar', 'Legers'); AB.pan = mk('section', 'armypanel', 'Bevelen'); AB.pan.className = 'glass'; }
+  if(!AB.bar){ const mk = (tag, id, l) => { const e = document.createElement(tag); e.id = id; e.setAttribute('aria-label', l); document.body.appendChild(e); return e; }; AB.bar = mk('nav', 'armybar', 'Legers'); AB.pan = mk('section', 'armypanel', 'Bevelen'); AB.pan.className = 'glass';
+    AB.bar.addEventListener('wheel', e => { if(e.deltaX || AB.bar.scrollWidth <= AB.bar.clientWidth) return; e.preventDefault(); AB.bar.scrollLeft += e.deltaY; }, {passive:false}); AB.bar.addEventListener('scroll', abMeer, {passive:true}); }   // veel legers: het scrollwiel schuift de rij opzij
   document.body.classList.toggle('strat', on);
   if(!on){ AB.bar.hidden = AB.pan.hidden = true; return; }
   figInit(); ecoInit(); fscTick(); if(UI.army && !armyBy(UI.army)) UI.army = null;
-  const h = G.armies.map(armyCard).join('') + '<button type="button" class="ac plus" data-cmd="newarmy"' + tipA('Nieuw leger') + '>+</button><span class="acsep"></span>' + (G.fleets || []).map(fleetCard).join('') + airCard();
-  if(h !== AB.sig && !drukt(AB.bar)){ const sl = AB.bar.scrollLeft; AB.sig = h; AB.bar.innerHTML = h; AB.bar.scrollLeft = sl; }
+  const h = G.armies.map(armyCard).join('') + '<button type="button" class="ac plus" data-cmd="newarmy"' + (volL() ? ' disabled' : '') + tipA(volL() ? VOLT : 'Nieuw leger') + '>+</button><span class="acsep"></span>' + (G.fleets || []).map(fleetCard).join('') + airCard();
+  if(h !== AB.sig && !drukt(AB.bar)){ const sl = AB.bar.scrollLeft; AB.sig = h; vulIn(AB.bar, h); aanUit(AB.bar); AB.bar.scrollLeft = sl; }
   AB.bar.hidden = false;
+  { const kz = UI.army ? 'a' + UI.army : UI.fleet ? 'v' + UI.fleet : UI.airp ? 'l' : ''; if(kz !== AB.kz){ AB.kz = kz; const c = kz && AB.bar.querySelector('.ac.on'); if(c) AB.bar.scrollLeft = clamp(AB.bar.scrollLeft, c.offsetLeft + c.offsetWidth + 40 - AB.bar.clientWidth, Math.max(0, c.offsetLeft - 40)); } }   // de gekozen kaart in beeld
+  abMeer();
   { const it = G.rq.find(x => !x.w), v = it ? Math.round(100*it.p/rqCost(it.k)) + '%' : '0%'; if(AB.pg !== v){ AB.pg = v; $('prodPg').style.setProperty('--p', v); } }   // balkje op de knop Troepen
   { const bh = AB.bar.offsetHeight; if(bh !== AB.bh){ AB.bh = bh; document.documentElement.style.setProperty('--abh', bh + 'px'); } }
   const fl = (G.fleets || []).find(x => x.id === UI.fleet), a = armyBy(UI.army), smal = innerWidth < 900;
   const ph = UI.sel.size || UI.selAir.size || UI.info || UI.target || UI.seaz != null || UI.off || UI.sheet && smal ? '' : UI.airp ? airPanelH() : fl ? fleetPanelH(fl) : a ? armyPanH(a) : '';
-  if(ph !== AB.psig && !drukt(AB.pan)){ AB.psig = ph; AB.pan.innerHTML = ph; } AB.pan.hidden = !ph; document.body.classList.toggle('has-pan', !!ph);
+  if(ph !== AB.psig && !drukt(AB.pan)){ AB.psig = ph; vulIn(AB.pan, ph); aanUit(AB.pan); } AB.pan.hidden = !ph; document.body.classList.toggle('has-pan', !!ph);
 }
 const panX = '<button type="button" class="xclose" data-cmd="close" aria-label="Sluiten">×</button>';
 function armyPanH(a){
@@ -122,25 +135,25 @@ function armyPanH(a){
   h += '<div class="cpu">' + UTYPES.filter(t => i.by[t]).map(t => unitFig(t, i.by[t])).join('') + (i.n ? '<span class="cph" data-tip="Gemiddelde sterkte"><i style="width:' + i.hp + '%;background:' + hpCol(i.hp) + '"></i></span>' : '<span class="mut">leeg</span>')
     + '</div><div class="cpo" role="group" aria-label="Opdracht">' + ['vrij', 'def', 'att'].map(k => '<button type="button" class="ord o-' + k + (o.k === k ? ' on' : '') + '" data-cmd="' + (k === 'att' ? 'aim:att' : 'plan:' + id + ':' + k) + '"' + tipA(ORD[k][1] + '\n' + ORD[k][2]) + '>' + ic(ORD[k][0]) + '<span>' + ORD[k][1] + '</span></button>').join('') + '</div>';
   h += '<div class="cpp">' + (o.k === 'att' ? attH(a) : o.k === 'def' ? defH(a, i) : '<span class="cpt mut">' + ic('gen') + (G.diff >= 2 ? 'Generaal beslist, voorzichtig' : 'Generaal beslist') + '</span>') + '</div>';
-  h += '<div class="cpx">' + cbtn('rqto:' + id, 'leger', 'Troepen maken voor dit leger', '', '+') + cbtn('split:' + id, 'deel', 'Splitsen: de helft wordt een nieuw leger', '', null, i.n < 2) + (G.armies.length > 1 ? cbtn('bij:' + id, 'samen', 'Samenvoegen met het dichtstbijzijnde leger') : '') + cbtn('toon:' + id, 'oog', 'Toon op de kaart') + cbtn('baas:' + id, 'wissel', 'Andere generaal (5 bevelpunten)', '', null, nat(me).cp < 5) + panX + '</div>';
+  h += '<div class="cpx">' + cbtn('rqto:' + id, 'leger', 'Troepen maken voor dit leger', '', '+') + cbtn('split:' + id, 'deel', volL() ? VOLT : 'Splitsen: de helft wordt een nieuw leger', '', null, i.n < 2 || volL()) + (G.armies.length > 1 ? cbtn('bij:' + id, 'samen', 'Samenvoegen met het dichtstbijzijnde leger') : '') + cbtn('toon:' + id, 'oog', 'Toon op de kaart') + cbtn('baas:' + id, 'wissel', 'Andere generaal (5 bevelpunten)', '', null, nat(me).cp < 5) + panX + '</div>';
   return h;
 }
 function attH(a){
-  const o = a.plan, me = G.player, id = a.id, T = o.rt && o.rt[0], own = G.ctrl[o.goal], war = T ? atWar(me, G.ctrl[T]) : atWar(me, own), od = opOdds(a), n = nat(me), pn = paraOk().length;
+  const o = a.plan, me = G.player, id = a.id, T = o.rt && o.rt[0], own = G.ctrl[o.goal], war = T ? atWar(me, G.ctrl[T]) : atWar(me, own), od = odNu(a), n = nat(me), pn = paraOk().length;
   let h = '<button type="button" class="cpgo" data-cmd="toonp:' + o.goal + '"' + tipA('Doel: ' + plek(o.goal) + ' (' + cname(own) + ')' + (o.rt ? '\n' + o.rt.length + ' provincies te gaan' : '')) + '><i class="cdot" style="background:' + colorOf(own) + '"></i><b>' + esc(plek(o.goal)) + '</b>' + (o.rt ? '<small>' + ic('pijl') + o.rt.length + '</small>' : '') + '</button>';
-  if(o.why === 'weg') return h + '<span class="cpt warc">' + ic('stop') + 'geen weg</span>';
+  if(o.why === 'weg' || o.why === 'para') return h + whyH(o);
   if(o.st === 'go') return h + '<span class="cpk"' + tipA('Nog ' + Math.ceil(o.m*opDuur(o)) + ' dagen vaart. Daarna moet het leger opnieuw voorbereiden.\nBonus nu: +' + Math.round(100*opBonus(o)) + '% aanval') + '>' + ringH(o.m, ic('zwaard'), 'war') + '<small>' + Math.ceil(o.m*opDuur(o)) + ' d</small></span>' + (od ? '<span class="cpk"' + tipA('Kans om ' + plek(o.goal) + ' te halen voordat de vaart eruit is') + '>' + oddH(od.k) + '<small>kans</small></span>' : '') + cbtn('halt:' + id, 'stop', 'Stop: het leger graaft zich in', '');
   h += '<span class="cpk"' + tipA('Voorbereiding ' + Math.round(100*o.pr) + '%: +' + Math.round(100*OP_B*o.pr) + '% aanval\n' + (o.at >= 0.25 ? 'Nog ongeveer ' + opDays(a) + ' dagen' : 'Het leger loopt nog naar de grens')) + '>' + ringH(o.pr, o.pr >= 1 ? ic('check') : Math.round(100*o.pr), o.pr >= 1 ? 'ok' : '') + '<small>' + (o.pr >= 1 ? 'klaar' : o.at >= 0.25 ? opDays(a) + ' d' : ic('tijd')) + '</small></span>';
   if(od) h += '<span class="cpk"' + tipA('Kans om ' + plek(o.goal) + ' te halen: nu ' + oddPct(od.k) + '%, met volle voorbereiding ' + oddPct(od.kv) + '%' + (od.tags.length ? '\n' + plek(od.T) + ': ' + od.tags.join(', ') : '')) + '>' + oddH(od.k) + '<small>' + (od.kv > od.k + 0.02 ? '→ ' + oddPct(od.kv) + '%' : 'kans') + '</small></span>';
   h += '<span class="cpb">' + cbtn('opt:' + id + ':bz', 'blitz', 'Blitz: +20% aanval, anderhalf keer zo snel en ' + OP_VAART[2] + ' dagen langer vaart (' + OP_BZCP + ' bevelpunten)', o.bz ? 'on' : '', null, !o.bz && n.cp < OP_BZCP)
     + (pn ? cbtn('opt:' + id + ':pa', 'para', 'Parachutisten springen mee bij de start', o.pa ? 'on' : '', pn) : '') + (n.ro > 0 ? cbtn('opt:' + id + ':ro', 'rocket', 'Raket op het eerste doel bij de start', o.ro ? 'on' : '', n.ro) : '')
     + cbtn('opt:' + id + ':wait', 'tijd', o.wait ? 'Wacht op jouw teken' : 'Begint vanzelf als de voorbereiding klaar is. Tik: wacht op mijn teken', o.wait ? 'on' : '') + '</span>';
-  if(o.why === 'zee') h += '<span class="cpt warc"' + tipA('Eerst de zee winnen: stuur een vloot of bouw schepen') + '>' + ic('vloot') + 'zee</span>';
+  h += whyH(o);
   return h + (war ? '<button type="button" class="btn war cpg2" data-cmd="go:' + id + '"' + (o.why || !o.rt ? ' disabled' : '') + tipA('Nu aanvallen met +' + Math.round(100*OP_B*o.pr) + '%') + '>' + ic('speel') + '</button>' : '<button type="button" class="btn cpg2" data-cmd="info:' + o.goal + '"' + tipA('Nog geen oorlog met ' + cname(own) + '\nHet leger bereidt zich alvast voor') + '>' + ic('oorlog') + 'Oorlog</button>');
 }
 function defH(a, i){
   const [m, q] = secMin(a), k = Object.keys(a.sec || {}), war = enemiesOf(G.player).length > 0;
-  return '<span class="cpk"' + tipA(war ? (m >= 1.25 ? 'Houdt stand' : m >= 0.8 ? 'Krap: de zwakste plek is ' + plek(q) : 'Te zwak bij ' + plek(q)) + '\nVerdediging tegen aanval op de zwakste plek' : 'Bewaakt de grens') + '>' + ringH(m/2, ic('schild'), holdCls(m)) + '<small>' + k.length + ' prov</small></span>'
+  return whyH(a.plan) + '<span class="cpk"' + tipA(war ? (m >= 1.25 ? 'Houdt stand' : m >= 0.8 ? 'Krap: de zwakste plek is ' + plek(q) : 'Te zwak bij ' + plek(q)) + '\nVerdediging tegen aanval op de zwakste plek' : 'Bewaakt de grens') + '>' + ringH(m/2, ic('schild'), holdCls(m)) + '<small>' + k.length + ' prov</small></span>'
     + '<span class="cpk"' + tipA('Ingegraven: +' + i.ent + '% verdediging') + '>' + ringH(i.ent/35, ic('bunker'), 'off2') + '<small>+' + i.ent + '%</small></span>' + (war && q && m < 1.25 ? cbtn('bun:' + q, 'bunker', 'Bunker bij ' + plek(q), '', '+', !bldOk('bun', q)) : '') + cbtn('aim:def', 'doel', 'Andere plek: tik op een eigen provincie');
 }
 function airPanelH(){
@@ -153,11 +166,11 @@ function fleetPanelH(f){
   return '<div class="cpg" style="--ac:' + f.col + '">' + genPort({col:f.col, gen:f.adm, navy:1}, 40) + '<span class="cpn"><b>' + esc(f.nm) + '</b><small' + tipA(tr[0] + ': ' + tr[1]) + '>' + ic(tr[2]) + esc(f.adm.nm) + '</small></span></div><div class="cpu">' + Object.keys(NSHIP).filter(t => f.ships[t] >= 0.5).map(t => unitFig(t, Math.round(f.ships[t]))).join('') + '</div>'
     + '<div class="cpo" role="group" aria-label="Taak">' + Object.keys(NMODE).map(m => '<button type="button" class="ord' + (f.mode === m ? ' on' : '') + '" data-cmd="fm:' + id + ':' + m + '"' + tipA(NMODE[m][0] + '\n' + NMODE[m][1]) + '>' + ic(NMODE[m][2]) + '<span>' + NMODE[m][0] + '</span></button>').join('') + '</div>'
     + '<div class="cpp"><span class="cpt">' + ic('vloot') + (f.zone != null && Z[f.zone] ? esc(Z[f.zone].nm.replace('Zee bij ', '')) : 'haven') + (s != null ? ' <b class="odd ' + (s >= 0.5 ? 'g' : 'r') + '">' + Math.round(100*s) + '%</b>' : '') + '</span><span class="cpt mut">' + ic('doel') + 'tik op zee</span></div>'
-    + '<div class="cpx">' + cbtn('sheet:prod', 'dd', 'Schepen bouwen', '', '+') + cbtn('fs:' + id, 'deel', 'Splitsen', '', null, shipN(f.ships) < 2) + (G.fleets.length > 1 ? cbtn('fb:' + id, 'samen', 'Samenvoegen') : '') + cbtn('mode:zee', 'oog', 'Kaart: overwicht op zee') + panX + '</div>';
+    + '<div class="cpx">' + cbtn('sheet:prod', 'dd', 'Schepen bouwen', '', '+') + cbtn('fs:' + id, 'deel', G.fleets.length >= LEGERS_MAX ? 'Hooguit ' + LEGERS_MAX + ' vloten' : 'Splitsen', '', null, shipN(f.ships) < 2 || G.fleets.length >= LEGERS_MAX) + (G.fleets.length > 1 ? cbtn('fb:' + id, 'samen', 'Samenvoegen') : '') + cbtn('mode:zee', 'oog', 'Kaart: overwicht op zee') + panX + '</div>';
 }
 
 /* ---- de strook boven de legers: provincie, selectie, doel kiezen, offensief ---- */
-const armyChips = (k, p, od) => G.armies.filter(a => a.ids.length).slice(0, 8).map(a => { const o = od ? planOdds(a, p) : null; return '<button type="button" class="ach' + (UI.army === a.id ? ' on' : '') + '" data-cmd="plan:' + a.id + ':' + k + ':' + p + '" style="--ac:' + a.col + '"' + tipA(a.nm + (k === 'att' ? ' valt ' : ' verdedigt ') + plek(p) + (k === 'att' ? ' aan' : '') + ' (' + a.ids.length + ' divisies)' + (o ? '\nKans met voorbereiding: ' + oddPct(o.k) + '%' : '')) + '><i>' + a.id + '</i>' + (o ? oddH(o.k) : '<b>' + a.ids.length + '</b>') + '</button>'; }).join('');
+const armyChips = (k, p, od) => G.armies.filter(a => a.ids.length).map(a => { const o = od ? planOdds(a, p) : null; return '<button type="button" class="ach' + (UI.army === a.id ? ' on' : '') + '" data-cmd="plan:' + a.id + ':' + k + ':' + p + '" style="--ac:' + a.col + '"' + tipA(a.nm + (k === 'att' ? ' valt ' : ' verdedigt ') + plek(p) + (k === 'att' ? ' aan' : '') + ' (' + a.ids.length + ' divisies)' + (o ? '\nKans met voorbereiding: ' + oddPct(o.k) + '%' : '')) + '><i>' + a.id + '</i>' + (o ? oddH(o.k) : '<b>' + a.ids.length + '</b>') + '</button>'; }).join('');
 const chipT = (icon, v, tip, cls) => '<span class="chip2' + (cls ? ' ' + cls : '') + '" data-tip="' + esc(tip) + '">' + ic(icon) + v + '</span>';
 const bldBtns = p => Object.keys(BLD).map(k => { const q = G.bq.some(b => b.p === p && b.k === k); return '<button type="button" class="bbt' + (q ? ' on' : '') + '" data-cmd="bld:' + k + ':' + p + '"' + (bldOk(k, p) ? '' : ' disabled') + tipA(BLD[k].nm + (q ? ' (in aanbouw)' : '') + '\n' + BLD[k].tip + '\n' + NF.format(bldCost(k, p)) + ' productie, ' + BLD[k].d + '+ dagen') + '>' + (BLD[k].o3 ? figH(BLD[k].o3) : '<i class="fig fi0">' + ic(BLD[k].ic) + '</i>') + '<em>' + (k === 'fab' ? Math.round(facN(p)) + '/' + SLOTS[p] : k === 'weg' ? infLv(p) : k === 'bun' ? G.forts[p] || 0 : bldHas(p, k) ? '✓' : '+') + '</em></button>'; }).join('');
 function infoH(p){
@@ -168,7 +181,7 @@ function infoH(p){
   let h = '<div class="ih"><i class="cdot big" style="background:' + colorOf(c) + '"></i><span class="ihn"><b>' + esc(plek(p)) + '</b><small>' + (plek(p).startsWith(P[p].n.slice(0, 5)) ? '' : esc(P[p].n) + ' · ') + esc(cname(c)) + '</small></span><span class="chips">', b = '';
   const L = G.armies.some(a => a.ids.length);
   if(c === me){
-    const nu = (IDX[p] || []).filter(u => u.c === me).length, sc = supCap(p, me), ov = G.over2 && G.over2[p]; ch += chipT('leger', nu + '/' + sc, 'Divisies hier, en hoeveel de aanvoer aankan', ov ? 'hot' : '');
+    const nu = (IDX[p] || []).filter(u => u.c === me).length, sc = Math.floor(supCap(p, me)), ov = G.over2 && G.over2[p]; ch += chipT('leger', nu + '/' + sc, 'Divisies hier, en hoeveel de aanvoer aankan', ov ? 'hot' : '');
     if(core !== c){ const il = integLeft(p); ch += chipT('vlag', il === 0 ? '✓' : il < 0 ? 'bezet' : il + ' d', il === 0 ? 'Geïntegreerd: 75% opbrengst' : 'Bezet: 40% opbrengst. Daarna geïntegreerd', il ? '' : 'good'); }
     b = (L ? '<span class="cg"' + tipA('Welk leger verdedigt hier?') + '>' + ic('schild') + armyChips('def', p) + '</span>' : '') + '<span class="cg bb">' + bldBtns(p) + '</span>';
   } else if(foe){
@@ -194,7 +207,7 @@ function selH(){
   const by = {}; let hp = 0, busyN = 0, man = 0; for(const u of us){ by[u.t] = (by[u.t] || 0) + 1; hp += u.hp; if(u.att || u.path.length) busyN++; if(u.man || u.hold) man++; } hp = Math.round(hp/us.length);
   const pr = us.filter(u => u.t === 'para' && !u.att && !u.path.length && (u.dropCd || 0) <= G.day), own = new Set(us.map(u => ARMYOF.get(u.id))), ok = disbOk(us);
   return '<div class="ih"><span class="ihn"><b>' + us.length + ' los</b><small>tik op de kaart: bevel</small></span><span class="chips">' + UTYPES.filter(t => by[t]).map(t => '<button type="button" class="chip2" data-act="only:' + t + '"' + tipA('Alleen ' + BAT[t].name.toLowerCase()) + '>' + figH(t, 'mini') + by[t] + '</button>').join('') + '<span class="cph" data-tip="Sterkte ' + hp + '%"><i style="width:' + hp + '%;background:' + hpCol(hp) + '"></i></span></span><button class="xclose" data-act="clear" aria-label="Sluiten">×</button></div>'
-    + '<div class="ia"><span class="cg"' + tipA('Naar welk leger?') + '>' + ic('leger') + G.armies.slice(0, 8).map(a => '<button type="button" class="ach' + (own.size === 1 && own.has(a) ? ' on' : '') + '" data-cmd="naar:' + a.id + '" style="--ac:' + a.col + '"' + tipA('Zet ze in ' + a.nm) + '><i>' + a.id + '</i></button>').join('') + cbtn('neusel', 'plus', 'Nieuw leger van deze divisies') + '</span><span class="cg">'
+    + '<div class="ia"><span class="cg"' + tipA('Naar welk leger?') + '>' + ic('leger') + G.armies.map(a => '<button type="button" class="ach' + (own.size === 1 && own.has(a) ? ' on' : '') + '" data-cmd="naar:' + a.id + '" style="--ac:' + a.col + '"' + tipA('Zet ze in ' + a.nm) + '><i>' + a.id + '</i></button>').join('') + cbtn('neusel', 'plus', volL() ? VOLT : 'Nieuw leger van deze divisies', '', null, volL()) + '</span><span class="cg">'
     + '<button type="button" class="cb" data-act="halt"' + (busyN ? '' : ' disabled') + tipA('Halt: stop en houd deze plek') + '>' + ic('stop') + '</button>' + (man ? cbtn('vrijsel', 'gen', 'Terug naar de opdracht van het leger') : '') + (pr.length && enemiesOf(me).length ? '<button type="button" class="cb" data-act="drop"' + tipA('Luchtlanding: kies een provincie') + '>' + ic('para') + '<b>' + pr.length + '</b></button>' : '')
     + '<button type="button" class="cb' + (ok ? ' war' : '') + '" data-act="disband"' + tipA('Ontbinden: maakt ruimte in de legerlimiet') + '>' + ic('prul') + (ok ? '<b>Zeker?</b>' : '') + '</button></span></div>';
 }
@@ -247,7 +260,7 @@ function troepH(){
   const me = G.player, cap = armyCap(me), ac = airCap(me), A = armyBy(UI.rqA), cnt = {}, ut = UT[me] || {}, at = AT[me] || {}; for(const x of G.rq) cnt[x.k] = (cnt[x.k] || 0) + 1;
   let h = headH('leger', 'Troepen', '<button type="button" class="x5' + (UI.x5 ? ' on' : '') + '" data-cmd="x5"' + tipA('Vijf tegelijk') + '>×5</button>' + swH('prod', G.prodAuto !== false, 'Generaal vult de rij aan als die leeg is'));
   h += '<div class="mbs">' + barH('leger', UCNT[me] || 0, cap, 'Divisies en je legerlimiet. Meer land en mankracht = meer', (UCNT[me] || 0) >= cap ? 'vol' : '') + barH('fi', ACNT[me] || 0, ac, 'Eskaders en plaats op je vliegvelden', (ACNT[me] || 0) >= ac ? 'vol' : '') + barH('fab', NF.format(Math.round(10*incT(0))/10), null, 'Productie per dag voor troepen. Verdeling: zie Opbouw') + ((G.bank || 0) >= 20 ? barH('kist', Math.round(G.bank), null, 'Gespaard: gaat vanzelf naar wat je bestelt') : '') + '</div>';
-  h += '<div class="dst"><span' + tipA('Naar welk leger gaan nieuwe divisies?') + '>' + ic('pijl') + '</span>' + '<button type="button" class="ach' + (!A ? ' on' : '') + '" data-cmd="rqa:0"' + tipA('Naar het kleinste leger') + '><b>auto</b></button>' + G.armies.slice(0, 9).map(a => '<button type="button" class="ach' + (A === a ? ' on' : '') + '" data-cmd="rqa:' + a.id + '" style="--ac:' + a.col + '"' + tipA(a.nm + ' (' + a.ids.length + ')') + '><i>' + a.id + '</i><b>' + a.ids.length + '</b></button>').join('') + '</div>';
+  h += '<div class="dst"><span' + tipA('Naar welk leger gaan nieuwe divisies?') + '>' + ic('pijl') + '</span>' + '<button type="button" class="ach' + (!A ? ' on' : '') + '" data-cmd="rqa:0"' + tipA('Naar het kleinste leger') + '><b>auto</b></button>' + G.armies.map(a => '<button type="button" class="ach' + (A === a ? ' on' : '') + '" data-cmd="rqa:' + a.id + '" style="--ac:' + a.col + '"' + tipA(a.nm + ' (' + a.ids.length + ')') + '><i>' + a.id + '</i><b>' + a.ids.length + '</b></button>').join('') + '</div>';
   if(G.rq.length) h += '<div class="rqs" aria-label="In de maak">' + G.rq.map((x, i) => '<button type="button" class="rqi' + (x.w ? ' wacht' : '') + (x.x ? ' vanz' : '') + '" data-cmd="rqd:' + i + ':' + x.k + '" style="--p:' + Math.round(100*x.p/rqCost(x.k)) + (x.a && armyBy(x.a) ? ';--ac:' + armyBy(x.a).col : '') + '"' + tipA(rqName(x.k) + (x.w === 'cap' ? ': wacht, legerlimiet bereikt' : x.w === 'air' ? ': wacht, vliegvelden vol' : ': nog ' + rqDays(x) + ' dagen') + (x.x ? '\nGekozen door de generaal' : '') + '\nTik: schrappen') + '>' + (RQFIG(x.k)) + '<em>' + (x.w ? '!' : rqDays(x)) + '</em></button>').join('') + '</div>';
   const cell = k => { const why = rqWhy(k), have = SHIPC[k] ? Math.round((G.fleets || []).reduce((s, f) => s + (f.ships[k] || 0), 0)) : AIR[k] ? at[k] || 0 : k === 'rocket' ? nat(me).ro : k === 'nuke' ? nat(me).nk || 0 : ut[k] || 0, c = rqCost(k), full = !SHIPC[k] && (AIR[k] ? (ACNT[me] || 0) + rqCnt('air') >= ac : BAT[k] ? (UCNT[me] || 0) + rqCnt('unit') >= cap : false);
     return '<button type="button" class="tt' + (why ? ' uit' : full ? ' vol' : '') + '" data-cmd="rq:' + k + '"' + (why ? ' disabled' : '') + tipA(rqName(k) + (why ? ' (' + why + ')' : '') + '\n' + (BAT[k] ? UDESC[k] : AIR[k] ? AIR[k].desc : SHIPC[k] ? NSHIP[k][3] : SPECIALS[k] ? SPECIALS[k].desc : '') + '\n' + NF.format(c) + ' productie, minstens ' + RQ_D[k] + ' dagen' + (full ? '\nDe limiet is bereikt: wacht op een plek' : '')) + '>' + RQFIG(k) + '<b>' + have + '</b>' + (cnt[k] ? '<em>+' + cnt[k] + '</em>' : '') + '<small>' + (RQ_NM[k] || rqName(k)) + '</small><span>' + ic('tijd') + Math.max(RQ_D[k], Math.ceil(c/incT(0))) + '</span></button>'; };
@@ -277,9 +290,10 @@ function cmdCounter(g, e){   // eigen figuur: het hele leger; nog een keer: alle
   else if(UI.army !== g.army.id) selArmy(g.army.id); else { UI.sel = new Set(g.ids); UI.info = null; }
   sfx('tap'); renderAll(); return true;
 }
-function planSay(a, k, p){
-  const o = a.plan; if(k !== 'att') return; const R = o.rt, od = opOdds(a);
-  sfx('order'); toast(a.nm + ' → ' + plek(p) + (o.why === 'weg' ? ': geen weg ernaartoe' : o.why === 'zee' ? ': eerst de zee winnen' : !atWar(G.player, G.ctrl[p]) ? ': bereidt zich voor, nog geen oorlog' : od ? ' · kans ' + oddPct(od.kv) + '%' : ''), o.why ? 'war' : 'good', 'plan' + a.id);
+function planSay(a, k, p){   // wat gaat het leger doen, of waarom kan het niet
+  if(!a) return; const o = a.plan, w = WHYT[o.why]; sfx('order');
+  if(k !== 'att'){ if(w) toast(a.nm + ': ' + w[2], 'war', 'plan' + a.id); else if(p) toast(a.nm + ' verdedigt ' + plek(p), 'good', 'plan' + a.id); return; }
+  const od = w ? null : opOdds(a); toast(a.nm + ' → ' + plek(p) + (w ? ': ' + w[2] : !atWar(G.player, G.ctrl[p]) ? ': bereidt zich voor, nog geen oorlog' : od ? ' · kans ' + oddPct(od.kv) + '%' : ''), o.why ? 'war' : 'good', 'plan' + a.id);
 }
 function cmdProvince(p){
   const me = G.player, o = G.ctrl[p], T = UI.target || '', a = armyBy(UI.army);
@@ -295,24 +309,25 @@ function cmdProvince(p){
   UI.info = UI.info === p ? null : p; UI.confirm = null; UI.off = null; UI.fleet = null; UI.airp = false; renderAll(); return true;
 }
 // een leger naar een plek slepen, of rechtsklikken
-function cmdDrop(id, p){ const a = armyBy(id), o = G.ctrl[p]; if(!a) return; const k = o === G.player ? 'def' : 'att'; if(k === 'att' && friendly(G.player, o)) return; act('plan', id, k, p); if(k === 'att') planSay(a, k, p); else { sfx('order'); toast(a.nm + ' verdedigt ' + plek(p), 'good', 'plan' + id); } selArmy(id); renderAll(); }
+function cmdDrop(id, p){ const a = armyBy(id), o = G.ctrl[p]; if(!a) return; const k = o === G.player ? 'def' : 'att'; if(k === 'att' && friendly(G.player, o)) return; act('plan', id, k, p); planSay(a, k, p); selArmy(id); renderAll(); }
 function cmdHover(p){   // muis boven een provincie met een leger gekozen: wat gebeurt er als je klikt?
   const a = armyBy(UI.army); if(!a || !a.ids.length || G.ctrl[p] === G.player || friendly(G.player, G.ctrl[p])) return ''; const o = planOdds(a, p);
   return !o ? 'geen weg ernaartoe' : a.nm + ': ' + o.n + (o.n === 1 ? ' stap' : ' stappen') + ' · kans ' + oddPct(o.k) + '%' + (o.why === 'zee' ? ' · eerst de zee winnen' : '');
 }
 
 /* ---- één luisteraar voor alle knoppen ---- */
+const opKaart = () => { UI.target = null; if(innerWidth < 900) UI.sheet = null; };   // er komt een kaartje boven de legers: dat moet te zien zijn
 function cmdDo(v){
   const s = v.split(':'), k = s[0], n = +s[1], me = G.player;
   if(k === 'door'){ selArmy(n); UI.target = 'aim:att'; const a = armyBy(n); if(a) aimShow(a); }
-  else if(k === 'army'){ if(UI.army === n && !UI.info && !UI.sel.size && !UI.off){ selArmy(null); } else { selArmy(n); const a = armyBy(n), us = a && armyU(a); if(us && us.length){ const [x, y] = opAt(us), [sx, sy] = toScreen(x, y); if(sx < 40 || sy < 60 || sx > CW - 40 || sy > CH - 120) armyShow(a); } } }
-  else if(k === 'fleet'){ const was = UI.fleet === n; selArmy(null); UI.fleet = was ? null : n; }
+  else if(k === 'army' || k === 'kies'){ if(k === 'army' && UI.army === n && !UI.info && !UI.sel.size && !UI.off){ selArmy(null); } else { selArmy(n); const a = armyBy(n), us = a && armyU(a); if(us && us.length){ const [x, y] = opAt(us), [sx, sy] = toScreen(x, y); if(sx < 40 || sy < 60 || sx > CW - 40 || sy > CH - 120) armyShow(a); } } }
+  else if(k === 'fleet' || k === 'kiesv'){ const was = k === 'fleet' && UI.fleet === n; selArmy(null); UI.fleet = was ? null : n; }
   else if(k === 'air'){ const was = UI.airp; selArmy(null); UI.airp = !was; }
   else if(k === 'close'){ selArmy(null); }
   else if(k === 'newarmy'){ const id = act('neu', []); if(id){ UI.army = id; UI.rqA = id; UI.sheet = 'prod'; UI.info = null; UI.sel = new Set(); } }
   else if(k === 'neusel' || k === 'naar'){ const ids = [...UI.sel], id = k === 'naar' ? n : null; if(id){ act('naar', id, ids); toast(ids.length + ' divisies → ' + armyBy(id).nm, 'good', 'army'); selArmy(id); } else { const x = act('neu', ids); selArmy(x || null); } }
   else if(k === 'vrijsel'){ act('vrij', [...UI.sel]); UI.sel = new Set(); }
-  else if(k === 'plan'){ const a = armyBy(n), p = s[3]; UI.target = null; if(act('plan', n, s[2], p) !== false){ if(s[2] === 'att') planSay(a, 'att', p); else { sfx('order'); if(p) toast(a.nm + ' verdedigt ' + plek(p), 'good', 'plan' + n); } } if(p) selArmy(n); }
+  else if(k === 'plan'){ const a = armyBy(n), p = s[3]; UI.target = null; if(act('plan', n, s[2], p) !== false) planSay(a, s[2], p); if(p) selArmy(n); }
   else if(k === 'aim'){ UI.target = UI.target === v ? null : v; UI.info = null; if(innerWidth < 900) UI.sheet = null; const a = UI.target && armyBy(UI.army); if(a && goalTips(a).length) aimShow(a); }
   else if(k === 'notarget') UI.target = null; else if(k === 'noinfo') UI.info = null; else if(k === 'nooff') UI.off = null;
   else if(k === 'opt'){ const a = armyBy(n); act('opt', n, s[2], !a.plan[s[2]]); }
@@ -331,8 +346,8 @@ function cmdDo(v){
   else if(k === 'sp') specTap(s[1]);
   else if(k === 'am') act('lucht', s[1]); else if(k === 'fm') act('vloot', n, 'm', s[2]); else if(k === 'fs'){ const id = act('vloot', n, 's'); if(id) UI.fleet = id; } else if(k === 'fb'){ const id = act('vloot', n, 'b'); if(id) UI.fleet = id; }
   else if(k === 'fz'){ const f = (G.fleets || []).find(x => x.id === n); if(f && act('vloot', n, 'z', +s[2])){ sfx('order'); toast(f.nm + ' → ' + navZones()[+s[2]].nm.replace('Zee bij ', ''), 'good', 'fleet'); } } else if(k === 'nosea') UI.seaz = null;
-  else if(k === 'mode'){ setMode(mapMode() === s[1] ? 'pol' : s[1]); } else if(k === 'sheet'){ UI.sheet = UI.sheet === s[1] ? null : s[1]; }
-  else if(k === 'info'){ UI.info = s[1]; jumpTo(s[1]); } else if(k === 'off'){ UI.off = n; UI.info = null; UI.sel = new Set(); const o = (G.off || []).find(x => x.id === n); if(o) jumpTo(o.rt && o.rt[0] || o.goal); }
+  else if(k === 'mode'){ setMode(mapMode() === s[1] ? 'pol' : s[1]); } else if(k === 'sheet' || k === 'open'){ UI.sheet = k === 'sheet' && UI.sheet === s[1] ? null : s[1]; }
+  else if(k === 'info'){ opKaart(); UI.off = null; UI.info = s[1]; jumpTo(s[1]); } else if(k === 'off'){ opKaart(); UI.off = n; UI.info = null; UI.sel = new Set(); const o = (G.off || []).find(x => x.id === n); if(o) jumpTo(o.rt && o.rt[0] || o.goal); }
   else if(k === 'fsc') fscDo(s[1]); else if(k === 'ol') olDo(s[1], s[2]);
   else if(k === 'land'){ UI.sheet = 'dip'; UI.dipC = s[1]; UI.info = null; }
   else return false;
@@ -351,7 +366,7 @@ Object.assign(ACT, {
   deal(e, kind){ return playerDeal(e, kind); },
   atoom(){ return atomToggle(G.player); },
   halte(ids){ const au = nat(G.player).auto; for(const u of actIds(ids)){ u.path = []; u.att = null; u.prog = 0; u.man = true; u.g = null; if(au) u.hold = true; } return true; },   // met de generaal aan: halt = positie houden (anders zet hij ze na een dag weer in)
-  weg(ids){ const d = new Set(actIds(ids).map(u => u.id)); if(!d.size) return 0; G.units = G.units.filter(u => !d.has(u.id)); buildIdx(); return d.size; },
+  weg(ids){ const d = new Set(actIds(ids).map(u => u.id)); if(!d.size) return 0; G.units = G.units.filter(u => !d.has(u.id)); buildIdx(); if(stratOn()){ stratSync(); opIndex(); } return d.size; },
   spring(ids, p){ let n = 0; for(const u of actIds(ids)) if(u.t === 'para' && canDrop(u, p)){ doDrop(u, p); n++; } return n; },
   vlieg(ids, p){   // eskaders: missiezone binnen bereik, anders een nieuwe basis op eigen gebied
     let ok = 0, reb = 0, far = 0; for(const id of ids){ const w = airById(id); if(!w || w.c !== G.player) continue; if(distKm(w.base, p) <= AIR[w.t].range){ w.zone = p === w.base ? null : p; w.man = !!w.zone; ok++; } else if(G.ctrl[p] === G.player){ w.base = p; w.zone = null; w.man = true; reb++; } else far++; }
@@ -398,12 +413,12 @@ function stratAlerts(){
   const me = G.player, out = [];
   for(const o of offAct()){ const h = offHold(o), go = o.st === 'go'; out.push({ic:go ? 'zwaard' : 'alarm', cls:h != null && h >= 1.25 ? 'ok' : 'war', n:go ? '!' : offLeft(o), cmd:'off:' + o.id, t:'Offensief van ' + cname(o.c) + ' naar ' + plek(o.goal) + (go ? ' is bezig' : ' over ' + offLeft(o) + ' dagen') + (h != null ? '\nJouw verdediging: ' + NF.format(Math.round(10*h)/10) + '×' : '')}); }
   G.weak = (G.weak || []).filter(w => w.t > G.day && atWar(me, w.c)); for(const w of G.weak.slice(0, 2)){ const p = w.ps.find(q => G.ctrl[q] === w.c); if(p) out.push({ic:'zwaard', cls:'ok', n:Math.ceil(w.t - G.day), cmd:'info:' + p, t:'Tegenaanval! ' + cname(w.c) + ' is uitgeput bij ' + plek(p) + ': −25% verdediging'}); }
-  for(const a of G.armies){ const o = a.plan; if(o.k !== 'att' || !a.ids.length) continue; if(o.why) out.push({ic:o.why === 'zee' ? 'vloot' : 'stop', cls:'war', cmd:'army:' + a.id, t:a.nm + (o.why === 'zee' ? ': eerst de zee winnen' : ': geen weg naar ' + plek(o.goal))}); else if(o.st === 'prep' && o.pr >= 1 && o.wait) out.push({ic:'speel', cls:'ok', cmd:'army:' + a.id, t:a.nm + ' is klaar en wacht op jouw teken'}); }
+  for(const a of G.armies){ const o = a.plan, w = WHYT[o.why]; if(!a.ids.length) continue; if(w) out.push({ic:w[0], cls:'war', cmd:'kies:' + a.id, t:a.nm + ': ' + (o.k === 'att' && o.why === 'weg' ? 'geen weg naar ' + plek(o.goal) : w[2]) + '\n' + w[3]}); else if(o.k === 'att' && o.st === 'prep' && o.pr >= 1 && o.wait) out.push({ic:'speel', cls:'ok', cmd:'kies:' + a.id, t:a.nm + ' is klaar en wacht op jouw teken'}); }
   if(enemiesOf(me).length) for(const a of G.armies) if((a.mom || 0) > G.day && a.plan.k === 'def' && a.ids.length) out.push({ic:'zwaard', cls:'ok', n:a.mom - G.day, cmd:'door:' + a.id, t:a.nm + ' kan doorstoten: nog ' + (a.mom - G.day) + ' dagen start je half voorbereid\nTik en kies het volgende doel'});
   const gp = enemiesOf(me).length ? frontGaps() : []; if(gp.length) out.push({ic:'schild', cls:'warn', n:gp.length, cmd:'info:' + gp[0], t:gp.length + (gp.length === 1 ? ' stuk front' : ' stukken front') + ' zonder troepen, zoals ' + plek(gp[0])});
-  if(!G.rq.length && (UCNT[me] || 0) < armyCap(me)) out.push({ic:'leger', cls:'warn', cmd:'sheet:prod', t:'Er is niets in de maak'});
-  if(G.res && G.res.slots.length < resSlots() && Object.keys(RES).some(k => resLv(k) < 3)) out.push({ic:'tech', cls:'ok', n:resSlots() - G.res.slots.length, cmd:'sheet:build', t:'Kies een onderzoek'});
-  if(navRaid(me) > 0.04) out.push({ic:'sub', cls:'war', cmd:(G.fleets || [])[0] ? 'fleet:' + G.fleets[0].id : 'sheet:prod', t:'Onderzeeboten kosten je ' + Math.round(100*navRaid(me)) + '% productie\nZet een vloot op Escorte'});
+  if(!G.rq.length && (UCNT[me] || 0) < armyCap(me)) out.push({ic:'leger', cls:'warn', cmd:'open:prod', t:'Er is niets in de maak'});
+  if(G.res && G.res.slots.length < resSlots() && Object.keys(RES).some(k => resLv(k) < 3)) out.push({ic:'tech', cls:'ok', n:resSlots() - G.res.slots.length, cmd:'open:build', t:'Kies een onderzoek'});
+  if(navRaid(me) > 0.04) out.push({ic:'sub', cls:'war', cmd:(G.fleets || [])[0] ? 'kiesv:' + G.fleets[0].id : 'open:prod', t:'Onderzeeboten kosten je ' + Math.round(100*navRaid(me)) + '% productie\nZet een vloot op Escorte'});
   return out;
 }
 
@@ -475,7 +490,7 @@ const CMD_HOW = [['leger', '<b>Kies een leger</b>: tik op een legerkaart of een 
 const cmdRulesH = () => '<div class="rules">' + CMD_HOW.map(([i, t]) => '<p>' + ic(i) + '<span>' + t + '</span></p>').join('') + '</div>';
 function cmdKey(e, dg, lk){   // Shift of Alt + cijfer = leger; met een leger gekozen: G vrij, F verdedig, T aanval, Enter start, H stop, C toon
   if(e.ctrlKey || e.metaKey) return false;
-  if(dg && (e.shiftKey || e.altKey)){ const a = G.armies[+dg[1] - 1]; if(!a) return false; e.preventDefault(); cmdDo('army:' + a.id); renderAll(); return true; }
+  if(dg && (e.shiftKey || e.altKey)){ const a = armyBy(+dg[1]) || G.armies[+dg[1] - 1]; if(!a) return false; e.preventDefault(); cmdDo('army:' + a.id); renderAll(); return true; }
   const a = armyBy(UI.army); if(!a || e.altKey || UI.sel.size) return false;
   const c = lk === 'g' ? 'plan:' + a.id + ':vrij' : lk === 'f' ? 'plan:' + a.id + ':def' : lk === 't' ? 'aim:att' : lk === 'h' ? 'halt:' + a.id : lk === 'c' ? 'toon:' + a.id : lk === 'Enter' && a.plan.k === 'att' && a.plan.st === 'prep' ? 'go:' + a.id : null;
   if(!c) return false; e.preventDefault(); sfx('tap'); cmdDo(c); stripSig = null; AB.psig = ''; renderAll(); return true;

@@ -146,14 +146,14 @@ function renderAlerts(){
   }
   if(h !== alSig && drukt(host)) return;   // UI.alerts hoort bij de knoppen die er staan
   UI.alerts = al; if(h === alSig) return;
-  alSig = h; host.innerHTML = h;
+  alSig = h; vulIn(host, h);
 }
 $('alerts').addEventListener('click', e => {
   if(!G || G.over) return;
   const g = e.target.closest('[data-grp]'), b = e.target.closest('[data-al]');
   if(g){ groupPick(+g.dataset.grp); return; }
   const a = b && (UI.alerts || [])[+b.dataset.al]; if(!a) return;
-  sfx('tap');
+  sfx('tap'); if(stratOn() && !a.cmd && !a.go) opKaart();
   if(a.cmd){ cmdDo(a.cmd); sheetSig = ''; AB.psig = ''; }
   else if(a.go){ UI.sheet = a.go; sheetSig = ''; }
   else if(a.ids){ UI.sel = new Set(a.ids.filter(id => unitById(id))); UI.selAir = new Set(); UI.info = null; UI.target = null; fitSel(); }
@@ -267,7 +267,7 @@ function armyAct(a){
   if(a === 'grp'){ const gr = G.groups ||= {}; let k = 1; while(k < 9 && gr[k] && gr[k].some(id => unitById(id))) k++; groupSave(k); return true; }
   if(a === 'disband'){
     if(disbOk(us)){
-      let n = act('weg', us.map(u => u.id)); if(n === 'net') n = us.length; clearSel();   // 'net': als gast online, de gastheer voert het zo uit UI.disb = null; overDirty = true;
+      let n = act('weg', us.map(u => u.id)); if(n === 'net') n = us.length; clearSel(); UI.disb = null; overDirty = true;   // 'net': als gast online, de gastheer voert het zo uit
       toast(n + (n === 1 ? ' divisie ontbonden' : ' divisies ontbonden'), '', 'hud');
     } else if(us.length) UI.disb = {n:us.length, id:us[0].id, t:performance.now()};
     return true;
@@ -316,7 +316,7 @@ const KEYS = [
 ];
 const KEYS_CMD = [
   ['Spatie', 'Pauze / verder'], ['1 – 4', 'Snelheid'], ['Shift+1 … 9', 'Leger kiezen'], ['Klik op vijand', 'Gekozen leger valt aan'], ['Slepen', 'Leger naar een doel (rechtsklik kan ook)'],
-  ['T', 'Leger: aanval, kies het doel'], ['Enter', 'Leger: aanval nu starten'], ['F', 'Leger: verdedigen'], ['G', 'Leger: vrij, de generaal beslist'], ['H', 'Leger: stop'], ['C', 'Kaart naar het leger'], ['Tab', 'Volgend gevecht'],
+  ['T', 'Leger: aanval, kies het doel'], ['Enter', 'Leger: aanval nu starten'], ['F', 'Leger: verdedigen'], ['G', 'Leger: vrij, de generaal beslist'], ['H', 'Leger: stop'], ['C', 'Kaart naar het leger'], ['N', 'Volgend gevecht'],
   ['P', 'Troepen'], ['B', 'Opbouw'], ['A', 'Acties'], ['D', 'Wereld'], ['O', 'Overzicht'], ['L', 'Logboek'],
   ['Home', 'Naar je eigen land'], ['Pijltjes', 'Kaart schuiven'], ['5 – 9', 'Kaartmodus'], ['M', 'Geluid aan / uit'], ['Esc', 'Sluiten, of het menu'], ['?', 'Dit overzicht']
 ];
@@ -360,7 +360,7 @@ function hudSheet(el){
   if(h === sheetSig || drukt(el)) return true;
   sheetSig = h;
   const st = hudK === k ? el.scrollTop : 0;
-  el.innerHTML = h; fuxTitles(el); el.hidden = false; el.scrollTop = st; hudK = k;
+  vulIn(el, h); fuxTitles(el); el.hidden = false; el.scrollTop = st; hudK = k;
   return true;
 }
 function hudAct(a){
@@ -644,7 +644,7 @@ function nextFront(dir){
 }
 function hudKey(e){
   const tg = e.target, tn = tg && tg.tagName;
-  if((e.key === ' ' || e.key === 'Enter') && tg && tg.closest && tg.closest('button,a,summary,[role="button"]')) return;   // spatie en Enter drukken de knop met focus in, niet de pauze
+  if((e.key === ' ' || e.key === 'Enter') && tg && tg.closest && tg.closest('button,a,summary,[role="button"]') && !(stratOn() && !tg.matches(':focus-visible'))) return;   // spatie en Enter drukken de knop met focus in, niet de pauze (Commandant: alleen als je er met Tab op staat, niet na een muisklik)
   if(tn === 'TEXTAREA' || tn === 'SELECT' || (tn === 'INPUT' && !/^(checkbox|range|radio|button)$/.test(tg.type))) return;
   const k = e.key, lk = k.length === 1 ? k.toLowerCase() : k;
   if(tn === 'INPUT' && (k === ' ' || k === 'Home' || k === 'End' || k.startsWith('Arrow'))) return;   // schuifje en vinkje bedienen
@@ -691,6 +691,8 @@ function hudKey(e){
     V.cx += (k === 'ArrowLeft' ? -st : k === 'ArrowRight' ? st : 0); V.cy += (k === 'ArrowUp' ? -st : k === 'ArrowDown' ? st : 0); lastWheel = performance.now();   // telt als slepen: niet bij elke toetsherhaling de hele kaart opnieuw tekenen
     clampView(); applyView(); hideTip();
   }
+  else if(k === 'Tab' && stratOn()) return;   // Commandant: Tab loopt langs de knoppen, N gaat naar het volgende gevecht
+  else if(lk === 'n' && stratOn()) nextFront(e.shiftKey ? -1 : 1);
   else if(k === 'Tab'){ e.preventDefault(); if(tn === 'BUTTON') tg.blur(); nextFront(e.shiftKey ? -1 : 1); }
   else if(lk === 'v'){ armyAct('selview'); stripSig = null; renderAll(); }
   else if(UI.sel.size && lk === 'h') stripClick('halt');
@@ -714,10 +716,11 @@ if(!isTouch){
     const el = e.target.closest ? e.target.closest('[title],[data-tip]') : null;
     tipX = e.clientX; tipY = e.clientY;
     if(el === tipEl) return;
+    if(el && tipEl && !tipEl.isConnected && el.dataset.cmd && el.dataset.cmd === tipEl.dataset.cmd){ tipEl = el; if(!$('tip2').hidden) tipShow(el); return; }   // zelfde knop, net opnieuw getekend: de uitleg blijft staan
     clearTimeout(tipTm); $('tip2').hidden = true; tipEl = el;
     if(!el || SET.tips === false || !tipMag()) return;
     if(el.title){ el.dataset.tip = el.title; el.removeAttribute('title'); }
-    tipTm = setTimeout(() => { if(tipEl === el && el.isConnected) tipShow(el); }, 300);
+    tipTm = setTimeout(() => { if(tipEl && tipEl.isConnected) tipShow(tipEl); }, 300);
   });
   addEventListener('mousemove', e => { tipX = e.clientX; tipY = e.clientY; }, {passive:true});
   addEventListener('pointerdown', e => { clearTimeout(tipTm); $('tip2').hidden = true; tipEl = null; tipNa = [e.clientX, e.clientY]; }, true);

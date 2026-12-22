@@ -9,7 +9,7 @@
 const ECO = {leger:[0.8, 0.12, 0.08, 'leger', 'Leger'], mix:[0.6, 0.25, 0.15, 'balk', 'Gemengd'], bouw:[0.35, 0.5, 0.15, 'fab', 'Opbouw'], lab:[0.45, 0.2, 0.35, 'tech', 'Onderzoek']};
 const RQ_D = {inf:10, art:14, mot:14, tank:18, mar:16, para:16, aa:12, fi:14, cas:16, bo:20, dd:12, sub:12, cr:22, bb:45, rocket:14, nuke:60};
 const RQ_G = [['leger', ['inf', 'art', 'tank', 'mot', 'mar', 'para', 'aa']], ['fi', ['fi', 'cas', 'bo']], ['vloot', ['dd', 'sub', 'cr', 'bb']], ['rocket', ['rocket', 'nuke']]];
-const SHIPC = {dd:24, sub:20, cr:55, bb:140}, RQ_MAX = 40;
+const SHIPC = {dd:24, sub:20, cr:55, bb:140}, RQ_MAX = 40, BQ_MAX = 40;
 const BLD = {fab:{nm:'Fabriek', d:22, ic:'fab', o3:'fabriek', tip:'+0,9 productie per dag'}, weg:{nm:'Wegen', d:8, ic:'prov', o3:'weg', tip:'Sneller rijden en meer aanvoer'},
   bun:{nm:'Bunker', d:10, ic:'bunker', o3:'bunker2', tip:'+20% verdediging per niveau'}, rad:{nm:'Radar', d:14, ic:'aa', o3:'radar', tip:'Ziet offensieven eerder, jagers in de buurt +15%'},
   veld:{nm:'Vliegveld', d:16, ic:'fi', o3:'vliegveld', tip:'Plaats voor 3 eskaders extra'}};
@@ -17,12 +17,14 @@ const rqKind = k => SHIPC[k] ? 'ship' : ITEMS[k] ? ITEMS[k].kind : null;
 const rqCost = k => SHIPC[k] || itemCost(G.player, k);
 const rqName = k => NSHIP[k] ? NSHIP[k][0] : AIR[k] ? AIR[k].name : BAT[k] ? BAT[k].name : k === 'rocket' ? 'Raket' : k === 'nuke' ? 'Kernbom' : ITEMS[k] ? ITEMS[k].name : k;
 const facCount = () => Math.max(1, Math.round(slotTot(G.player)[0]));
-function ecoInit(){
-  if(G.rq) return;
-  const me = G.player, n = nat(me); G.eco = 'mix'; G.rq = []; G.bq = []; G.bank = G.bank || 0; G.bld ||= {};
-  // spel van een oudere versie of een andere speelstijl: wat er in de maak was, blijft in de maak
-  for(const q of n.q || []){ const kd = ITEMS[q.k] && ITEMS[q.k].kind; if(kd === 'fab'){ const p = q.at || bestFab(me); if(p) G.bq.push({k:'fab', p, pr:q.p || 0}); } else if(kd && kd !== 'tech') G.rq.push({k:kd === 'unit' ? domOfKey(q.k) : q.k, a:null, p:q.p || 0}); }
+// spel van een oudere versie of net een andere speelstijl gespeeld: wat er in de maak was, blijft in de maak (onderzoek loopt hier anders: dat werk gaat naar de spaarpot)
+function ecoUitRij(n){
+  const me = G.player; for(const q of n.q || []){ const kd = ITEMS[q.k] && ITEMS[q.k].kind, p = kd === 'fab' ? q.at || bestFab(me) : null; if(p && G.bq.length < BQ_MAX) G.bq.push({k:'fab', p, pr:q.p || 0}); else if(kd && kd !== 'fab' && kd !== 'tech' && G.rq.length < RQ_MAX) G.rq.push({k:kd === 'unit' ? domOfKey(q.k) : q.k, a:null, p:q.p || 0}); else G.bank = Math.min(bankMax(), (G.bank || 0) + (q.p || 0)); }
   n.q = [];
+}
+function ecoInit(){
+  const me = G.player, n = nat(me); if(G.rq){ if(n.q && n.q.length) ecoUitRij(n); return; }
+  G.eco = 'mix'; G.rq = []; G.bq = []; G.bank = G.bank || 0; G.bld ||= {}; ecoUitRij(n);
   for(const t of G.train || []) G.rq.push({k:domOfKey(t.tp), a:null, p:itemCost(me, domOfKey(t.tp)) * clamp(1 - t.d/20, 0, 0.95)});
   for(const b of G.ib || []) if(P[b.p]) G.bq.push({k:'weg', p:b.p, pr:b.pr || 0});
   for(const k of ['lines', 'stock', 'train', 'short', 'ib', 'prodT']) delete G[k];
@@ -64,7 +66,7 @@ function ecoDay(n){
     if(it.p >= cost - 1e-6 && !wait){ G.rq.splice(G.rq.indexOf(it), 1); if(kd === 'unit') un--; else if(kd === 'air') ai--; rqDone(it); }
   }
   pot += inc*E[1];
-  G.bq = G.bq.filter(b => G.ctrl[b.p] === me && bldFits(b.k, b.p));
+  G.bq = G.bq.filter(b => { if(G.ctrl[b.p] !== me) return false; if(bldFits(b.k, b.p)) return true; pot += b.pr || 0; return false; });   // past hier niet meer: het werk gaat naar de rest
   for(const b of G.bq.slice()){ if(pot <= 0) break; const c = bldCost(b.k, b.p), v = Math.min(pot, c/BLD[b.k].d, c - b.pr); b.pr += v; pot -= v; if(b.pr >= c - 1e-6){ G.bq.splice(G.bq.indexOf(b), 1); bldDone(b); } }
   let r = inc*E[2]; const ex = Math.min(pot, inc*0.25); if(G.res && G.res.slots.length){ r += ex; pot -= ex; }   // wat overblijft versnelt het onderzoek een beetje
   if(G.res) G.res.sp = clamp(0.6 + 2.4 * r/Math.max(0.1, inc), 0.6, 1.8);
@@ -96,7 +98,7 @@ const bldHas = (p, k) => !!(G.bld && G.bld[p] && G.bld[p][k]);
 const bldCost = (k, p) => k === 'fab' ? itemCost(G.player, 'fab') : k === 'weg' ? infCost(p) : k === 'bun' ? 70 + 30*(G.forts[p] || 0) : k === 'rad' ? 110 : 130;
 const bldFits = (k, p) => k === 'fab' ? slotFree(p) >= FAB_MIN : k === 'weg' ? infLv(p) < 5 : k === 'bun' ? (G.forts[p] || 0) < 3 : !bldHas(p, k);
 function bldOk(k, p){   // mag hier (nog) zo'n gebouw komen?
-  if(G.ctrl[p] !== G.player || !bldFits(k, p)) return false; const q = G.bq.filter(b => b.p === p && b.k === k).length;
+  if(G.ctrl[p] !== G.player || G.bq.length >= BQ_MAX || !bldFits(k, p)) return false; const q = G.bq.filter(b => b.p === p && b.k === k).length;
   return k === 'fab' ? slotSpots(p) > q : !q;
 }
 function bldAdd(k, p){ if(!bldOk(k, p)) return false; const j = G.bq.findIndex(b => b.x && !b.pr), it = {k, p, pr:0}; j >= 0 ? G.bq.splice(j, 0, it) : G.bq.push(it); return true; }
@@ -137,12 +139,14 @@ const resDays = k => Math.round(RES_D * (1 + 0.6 * resLv(k)));
 const resSp = () => G.res && G.res.sp || 1;
 function resInit(){ G.res ||= {lv:{}, slots:[]}; }
 function resCan(k){ return resLv(k) < 3 && !G.res.slots.some(x => x.k === k); }
-function resStart(k){ if(!resCan(k) || G.res.slots.length >= resSlots()) return false; G.res.slots.push({k, d:resDays(k), t:resDays(k)}); return true; }
+function resStart(k){   // wat eerder voor iets anders moest wijken, gaat verder waar het gebleven was
+  if(!resCan(k) || G.res.slots.length >= resSlots()) return false; const t = resDays(k), old = G.res.keep || {}, d = old[k] > 0 ? Math.min(t, old[k]) : t; delete old[k]; G.res.slots.push({k, d, t}); return true;
+}
 // jouw keuze gaat voor: is alles bezet, dan wijkt wat de generaal koos (de voortgang blijft bewaard)
 function resPick(k){
   if(!resCan(k)) return false; const old = (G.res.keep ||= {});
-  if(G.res.slots.length >= resSlots()){ const i = G.res.slots.findIndex(x => x.x), j = i >= 0 ? i : G.res.slots.length - 1, o = G.res.slots[j]; old[o.k] = o.d; G.res.slots.splice(j, 1); }
-  if(!resStart(k)) return false; const s = G.res.slots[G.res.slots.length - 1]; if(old[k]) s.d = Math.min(s.d, old[k]); delete old[k]; return true;
+  while(G.res.slots.length >= resSlots()){ const i = G.res.slots.findIndex(x => x.x), j = i >= 0 ? i : G.res.slots.length - 1, o = G.res.slots[j]; old[o.k] = o.d; G.res.slots.splice(j, 1); }   // meer dan één als je fabrieken en dus een plaats kwijt bent
+  return resStart(k);
 }
 function resTick(){
   const me = G.player, sp = resSp(); for(const x of G.res.slots) x.d -= sp;

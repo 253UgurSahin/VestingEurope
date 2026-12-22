@@ -31,7 +31,8 @@ function wereldH(){
   rows.sort((a, b) => (b.st === 'war') - (a.st === 'war') || (b.nb - a.nb) || b.p - a.p || (a.nm < b.nm ? -1 : 1));
   if(!rows.length) h += '<div class="blk empty">' + ic(F === 'war' ? 'vrede' : 'info') + '<span>' + (F === 'war' ? 'Vrede.' : F === 'tr' ? 'Nog geen verdragen.' : 'Geen landen.') + '</span></div>';
   const mp = Math.max(1, armyPow(me)); h += '<div class="dplist">';
-  for(const o of rows.slice(0, 60)){
+  const vis = rows.slice(0, 60), kz = rows.find(o => o.c === UI.dipC); if(kz && !vis.includes(kz)) vis.unshift(kz);   // het land dat je koos hoort er altijd bij
+  for(const o of vis){
     const c = o.c, open = UI.dipC === c, tg = (o.st !== 'neutral' && DPT[o.st] ? [DPT[o.st]] : []).concat(o.st !== 'pact' && hasPact(c) ? [DPT.pact] : [], aid.has(c) ? [['fab', 'Productiesteun', '']] : [], G.aiJust[c] != null ? [['alarm', 'Bereidt oorlog tegen jou voor', 'w']] : []);
     h += '<button type="button" class="dprow' + (open ? ' on' : '') + (o.nb ? '' : ' far') + '" data-dip="open:' + c + '" aria-expanded="' + open + '">' + dotH(c) + '<span class="wn">' + esc(o.nm) + '</span><span class="dpt">' + tg.map(([i, l, w]) => '<i class="dpb ' + w + '"' + tipA(l) + '>' + ic(i) + '</i>').join('')
       + '<i class="dpb pw"' + tipA('Leger: ' + NF.format(Math.round(10*o.p/mp)/10) + '× het jouwe') + '>' + ic('leger') + NF.format(Math.round(10*o.p/mp)/10) + '</i></span>' + (o.st === 'war' ? '<span class="dpm"></span><span class="num rh">' + pct(meterOf(c)) + '%</span>' : relBar(o.r) + '<span class="num ' + relCls(o.r) + '">' + sgn(o.r) + '</span>') + '</button>';
@@ -125,5 +126,5 @@ function cmdConfH(c){
     + (c.occ.length ? '<div class="pchips">' + c.occ.slice().sort((x, y) => starOf(y) - starOf(x)).map(p => '<button type="button" class="pchip' + (c.sel.has(p) ? ' on' : '') + '" data-cpp="' + p + '"' + tipA(plek(p) + ' houden: ' + punt(starOf(p))) + '>' + esc(plek(p)) + starsH(starOf(p)) + '</button>').join('') + '</div>' : '')
     + '<div class="cfg">' + SANC_ORDER.map(k => { const [t, dis] = sancTxt(c, k), S = SANC[k]; return '<button type="button" class="cft' + (c.s[k] ? ' on' : '') + '" data-cx="' + k + '"' + (dis ? ' disabled' : '') + tipA(S.name + ' (' + punt(S.cost) + ')\n' + t) + '>' + ic(SANCK[k][0]) + '<span>' + SANCK[k][1] + '</span><i>' + S.cost + '</i></button>'; }).join('') + '</div>'
     + '<div class="chips cfr">' + r + '</div>'
-    + '<div class="cbtns"><button type="button" class="btn sm" data-c="back">Terug</button><button type="button" class="btn pri wide" data-c="sign">' + ic('check') + 'Teken vrede</button></div>';
+    + '<div class="cfoot"><div class="cbtns"><button type="button" class="btn sm" data-c="back">Terug</button><button type="button" class="btn pri wide" data-c="sign">' + ic('check') + 'Teken vrede</button></div></div>';
 }

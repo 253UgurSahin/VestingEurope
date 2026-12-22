@@ -133,7 +133,7 @@ function toPick(menu){
   allFills(); fitAll(); stripSig = null; renderAll();
 }
 function onGameLoaded(focus){
-  clearToasts(); warsChanged(); ownDirty = true; POWC = null; AIRBY = null;
+  clearToasts(); warsChanged(); ownDirty = true; POWC = null; AIRBY = null; ZP = null;
   clearSel(); UI.info = null; UI.target = null; UI.sheet = null; UI.confirm = null; UI.winShown = false; UI.army = UI.fleet = UI.off = UI.rqA = UI.seaz = null; UI.airp = false;
   RZ = ZONE_KM / KM; computeSupply(true); polInit(); buildIdx();   // eenheid-indexen meteen opbouwen: limieten en tellers kloppen ook vóór de eerste dagtik
   allFills(); stripSig = null; sheetSig = '';

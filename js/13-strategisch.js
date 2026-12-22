@@ -7,14 +7,18 @@ let ARMYOF = new Map();
 const GEN_NM = ['Van Dijk', 'De Wit', 'Bakker', 'Visser', 'Smit', 'Mulder', 'De Boer', 'Hendriks', 'Dekker', 'Brouwer', 'Kramer', 'Vermeulen', 'Peeters', 'Jacobs', 'Willems', 'Claes', 'Maes', 'Janssens', 'Wouters', 'Dubois', 'Lambert', 'Moreau', 'Schulz', 'Keller', 'Brandt', 'Weber', 'Novak', 'Horvat', 'Kowalski', 'Nowak', 'Rossi', 'Bianchi', 'Ortega', 'Navarro', 'Lindqvist', 'Berg', 'Hansen', 'Larsen', 'Murphy', 'Kelly', 'Walsh', 'Hughes', 'Grant', 'Sinclair'];
 const GEN_TR = {off:['Offensief', '+10% aanval', 'zwaard'], def:['Verdediger', '+10% verdediging', 'schild'], pan:['Pantserleider', 'pantser en gemotoriseerd +12% aanval', 'tank'], log:['Logisticus', 'herstel +50%, minder slijtage', 'prov'], ber:['Bergstrijder', '+15% in bergen en heuvels', 'berg']};
 const GEN_RK = ['Kolonel', 'Generaal-majoor', 'Luitenant-generaal', 'Generaal', 'Veldmaarschalk'];
-const ARMY_COL = ['#D6B35C', '#8FB0C8', '#C77B5A', '#9BBF6A', '#B48AC8', '#D0C08A', '#7FB8A8', '#C88A8A'];
+const ARMY_COL = ['#D6B35C', '#8FB0C8', '#C77B5A', '#9BBF6A', '#B48AC8', '#D0C08A', '#7FB8A8', '#C88A8A', '#6E8FD6', '#E39A4E', '#5FB0D8', '#E2809F'];
 const stratOn = () => !!(G && SET.strat && !SET.easy && G.armies);
-function stratGen(){
-  const used = new Set((G.armies || []).map(a => a.gen.nm)), pool = GEN_NM.filter(n => !used.has(n)), k = (G.aid || 0) * 7 + G.nid + G.day;
-  const nm = pool.length ? pool[k % pool.length] : 'Reserve', tk = Object.keys(GEN_TR);
-  return {nm, sk:1 + (k % 3), tr:tk[(k * 3 + nm.length) % tk.length], xp:0};
+// een generaal uit de lijst. Het toeval hangt af van de stand (G.gk telt mee), zodat samen spelen bij iedereen dezelfde oplevert.
+// nieuw: een leger dat je zelf opricht begint op niveau 1 (anders kun je gratis legers oprichten tot er een goede bij zit)
+const LEGERS_MAX = 12;   // zoveel legers passen in beeld; ook voor vloten
+const mix = n => { n = Math.imul(n ^ n >>> 15, 0x2C1B3C6D); n = Math.imul(n ^ n >>> 12, 0x297A2D39); return (n ^ n >>> 15) >>> 0; };
+function stratGen(nieuw){
+  G.gk = (G.gk || 0) + 1; const used = new Set((G.armies || []).map(a => a.gen.nm)), pool = GEN_NM.filter(n => !used.has(n)), k = mix((G.aid || 0)*7919 + G.nid*31 + G.day*17 + G.gk*104729);
+  const nm = pool.length ? pool[k % pool.length] : 'Reserve', tk = Object.keys(GEN_TR), r = (k >>> 8) % 6;
+  return {nm, sk:nieuw || r < 3 ? 1 : r < 5 ? 2 : 3, tr:tk[(k >>> 12) % tk.length], xp:0};
 }
-function stratNewArmy(ids){ G.aid = (G.aid || 0) + 1; return {id:G.aid, nm:G.aid + 'e Leger', gen:stratGen(), ids:ids.slice(), plan:{k:'vrij'}, col:ARMY_COL[(G.aid - 1) % ARMY_COL.length]}; }
+function stratNewArmy(ids, nieuw){ G.aid = (G.aid || 0) + 1; return {id:G.aid, nm:G.aid + 'e Leger', gen:stratGen(nieuw), ids:ids.slice(), plan:{k:'vrij'}, col:ARMY_COL.find(c => !(G.armies || []).some(a => a.col === c)) || ARMY_COL[(G.aid - 1) % ARMY_COL.length]}; }
 function stratInit(){
   if(!G) return;
   cmdSane();

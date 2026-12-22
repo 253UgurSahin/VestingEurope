@@ -74,6 +74,41 @@ test('een plan van vóór de oorlog blijft staan, na de vrede stopt het; doelen 
   assert.deepEqual(errors, []);
 });
 
+test('voorbereiden kost tijd: niet gratis op pauze, en nieuwe divisies hebben niet meegeoefend', async t => {
+  const { errors, ev } = await open(t); await ev(begin('de', 1));
+  // op pauze heen en weer tussen twee doelen: geen voorbereiding erbij, en ook niets kwijt
+  const heen = await ev(`(()=>{ declare('de', 'pl'); const a = G.armies[0], D = owned('pl').filter(p => { const o = planOdds(a, p); return o && o.n <= 3; }).slice(0, 2); act('plan', a.id, 'att', D[0]); for(let i = 0; i < 20; i++) act('plan', a.id, 'att', D[(i + 1) % 2]); const nul = a.plan.pr; a.plan.pr = 0.8; for(let i = 0; i < 20; i++) act('plan', a.id, 'att', D[(i + 1) % 2]); return [D.length, nul, a.plan.pr, !!a.plan.rt]; })()`);
+  assert.deepEqual(heen, [2, 0, 0.8, true]); await play(ev, 1); assert.ok(await ev('G.armies[0].plan.pr') > 0.5, 'een dag later gaat het gewoon verder');
+  // één voorbereide divisie en dan de rest erbij: het leger zakt naar het gemiddelde. Een leeg leger verliest alles
+  const meng = await ev(`(()=>{ const a = G.armies[0], b = G.armies[1], us = b.ids.slice(0, 4), n = a.ids.length; a.plan.st = 'prep'; a.plan.pr = 1; act('naar', a.id, us); const x = a.plan.pr*(n + 4)/n; a.plan.pr = 1; act('naar', a.id, us); const zelfde = a.plan.pr; a.plan.st = 'go'; a.plan.m = 1; act('naar', b.id, a.ids.slice()); const leeg = a.ids.length; act('naar', a.id, b.ids.slice(0, 3)); return [Math.round(100*x)/100, zelfde, leeg, a.plan.st, a.plan.m]; })()`);
+  assert.deepEqual(meng, [1, 1, 0, 'prep', 0]); assert.deepEqual(errors, []);
+});
+
+test('een opdracht die niet kan zegt waarom: geen weg erheen, alleen parachutisten, doel van een ander', async t => {
+  const { errors, ev } = await open(t); await ev(begin('de', 1));
+  // een stuk land achter een neutraal land: vanuit Duitsland is er geen weg, dus ook niet om van daaruit aan te vallen
+  const los = await ev(`(()=>{ const a = G.armies[0]; clearToasts(); for(const p of owned('pt').slice(0, 2)) capture(p, 'de'); declare('de', 'es'); const doel = ADJ[owned('de').find(p => P[p].c === 'pt')].find(n => G.ctrl[n] === 'es') || owned('es')[0]; act('plan', a.id, 'att', doel); const x = [a.plan.why, planOdds(a, doel)]; act('plan', a.id, 'def', owned('de').find(p => P[p].c === 'pt')); renderAll(); return [...x, a.plan.why, stratAlerts().some(q => q.cmd === 'kies:' + a.id && /geen weg/.test(q.t)), !!document.querySelector('#armybar .acw')]; })()`);
+  assert.deepEqual(los, ['weg', null, 'weg', true, true]);
+  const para = await ev(`(()=>{ const id = act('neu', []); for(let i = 0; i < 2; i++){ const u = spawn('de', 'para', CN.de.cap); act('naar', id, [u.id]); } declare('de', 'pl'); act('plan', id, 'att', CN.pl.cap); UI.army = id; UI.info = null; renderAll(); return [armyBy(id).plan.why, /para/i.test($('armypanel').textContent)]; })()`); assert.deepEqual(para, ['para', true]);
+  // een neutraal land pakt het doel af: het leger gaat over op verdedigen en zegt dat
+  const weg = await ev(`(()=>{ const a = G.armies[0], g = CN.pl.cap; act('plan', a.id, 'att', g); a.plan.w = 1; a.plan.e = 'pl'; G.ctrl[g] = 'lt'; CTRLV++; ownDirty = true; clearToasts(); cmdDay(); return [a.plan.k, document.querySelector('#toasts').textContent.includes('is nu van')]; })()`); assert.deepEqual(weg, ['def', true]);
+  assert.deepEqual(errors, []);
+});
+
+test('kleine regels: ontbinden, onderzoek hervatten, vloot splitsen, bouwrij, ontwapening en wisselen van speelstijl', async t => {
+  const { errors, ev } = await open(t); await ev(begin('gb', 2));
+  assert.deepEqual(await ev(`(()=>{ const a = G.armies[0]; act('weg', a.ids.slice()); return [a.ids.length, !!act('bij', a.id), G.armies.length]; })()`), [0, true, 1], 'een leger helemaal ontbinden en dan samenvoegen');
+  const res = await ev(`(()=>{ G.resAuto = false; G.res.slots = []; G.res.keep = {}; for(const k of ['inf', 'arm', 'air']) G.res.slots.push({k, d:50, t:70, x:1}); G.res.slots[0].d = 3; const n = resSlots(); act('res', 'log'); const weg = Object.keys(G.res.keep).length, sl = G.res.slots.length; G.res.slots = []; resStart('inf'); return [sl === n, weg === 4 - n, G.res.slots[0].d]; })()`); assert.deepEqual(res, [true, true, 3], 'wat moest wijken gaat verder waar het gebleven was');
+  const vl = await ev(`(()=>{ const f = G.fleets[0], n0 = G.fleets.length; f.ships = {dd:1, cr:1, bb:0, sub:0}; const id = act('vloot', f.id, 's'), x = G.fleets.find(q => q.id === id); const r = [shipN(f.ships), shipN(x.ships), act('vloot', f.id, 's'), G.fleets.length - n0]; for(const q of G.fleets) q.ships = {dd:40, cr:0, bb:0, sub:0}; for(let i = 0; i < 30; i++) act('vloot', G.fleets[0].id, 's') && (G.fleets[0].ships.dd = 40); for(let i = 0; i < 30; i++) act('neu', []); return [...r, G.fleets.length, G.armies.length]; })()`);
+  assert.deepEqual(vl, [1, 1, false, 1, 12, 12], 'geen lege vloten, en hooguit twaalf legers en vloten');
+  const bouw = await ev(`(()=>{ G.bldAuto = false; G.bq = []; G.bank = 0; for(const p of owned('gb')) for(const k of ['weg', 'bun', 'rad', 'veld', 'fab']) act('bld', k, p); const n = G.bq.length, p = owned('gb')[0]; G.bq = [{k:'rad', p, pr:60}]; (G.bld[p] ||= {}).rad = 1; G.rq = []; G.prodAuto = false; ecoDay(nat('gb')); return [n, G.bq.length, G.bank >= 60 - 1e-6 || G.bank >= bankMax() - 1e-6]; })()`); assert.deepEqual(bouw, [40, 0, true], 'de rij heeft een grens en geschrapt werk is niet weg');
+  assert.deepEqual(await ev(`(()=>{ G.rq = [{k:'tank', a:null, p:5}, {k:'fi', a:null, p:0}, {k:'dd', a:null, p:0}]; disarm('gb', G.day + 100, 0, 0); return G.rq.map(x => x.k); })()`), ['dd']);
+  assert.deepEqual(await ev(`(()=>{ G.rq = []; G.bq = []; ezSetMode(3); const s = stratOn(); nat('gb').q = [{k:'inf', p:7}, {k:'fab', p:185}]; ezSetMode(2); return [s, G.rq.map(x => x.k + x.p), G.bq.map(x => x.k + x.pr), nat('gb').q.length]; })()`), [false, ['inf7'], ['fab185'], 0]);
+  // na een vrede is het eerste offensief van een volgende oorlog weer pas na een tijdje
+  assert.equal(await ev(`(()=>{ declare('gb', 'fr'); nat('fr').offT = G.day + 1; makePeace('gb', 'fr', true); return nat('fr').offT == null; })()`), true);
+  assert.deepEqual(errors, []);
+});
+
 test('een vrede tekenen vanuit het overzicht, in Commandant en in Klassiek', async t => {
   const { page, errors, ev } = await open(t);
   for (const strat of [true, false]) {

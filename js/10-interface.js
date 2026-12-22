@@ -109,6 +109,7 @@ const NTF_QUIET = /gereed|geïntegreerd|ontwikkeld|Onderzoek afgerond|^Ondersche
 function ntfShow(msg, kind, key){
   if(typeof msg !== 'string') return true;
   if(key === 'ez' || key === 'treaty' || key === 'beslis') return true;
+  if(stratOn() && /^(plan|goal|off)\d/.test(key || '')) return true;   // Commandant: over je eigen legers en de offensieven tegen je
   if(NTF_QUIET.test(msg)) return false;
   return ezMine(msg);
 }
@@ -131,12 +132,20 @@ const ICON_PAUSE = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6.5" y
    verloren; op een telefoon komt de klik bovendien pas een paar milliseconden ná het loslaten. Daarom wacht het vak onder je vinger even. */
 const DRUK = {el:null, t:0, mis:false}, DRUKV = '#hud > *,#strip,#sheet,#queue,#alerts,#armybar,#armypanel,#card,#olbar,#menu,#pickcard,#ezTop,#ezAdv,#ezSheet,#ezNav';
 const drukt = el => DRUK.el && DRUK.el.contains(el) ? DRUK.mis = true : false;   // 'mis': er is iets overgeslagen, na het loslaten opnieuw tekenen
-function drukVrij(){ clearTimeout(DRUK.t); DRUK.el = null; }
+function drukVrij(){ clearTimeout(DRUK.t); DRUK.t = 0; DRUK.el = null; }
 function drukLos(){ drukVrij(); if(DRUK.mis){ DRUK.mis = false; renderAll(); } }
 addEventListener('pointerdown', e => { drukVrij(); DRUK.el = e.target.closest ? e.target.closest(DRUKV) : null; }, true);
 addEventListener('pointerup', () => { if(DRUK.el) DRUK.t = setTimeout(drukLos, 400); }, true);
 addEventListener('pointercancel', drukLos, true);   // een veeg om te scrollen eindigt met pointercancel, niet met pointerup
+addEventListener('pointermove', e => { if(DRUK.el && !DRUK.t && !e.buttons && e.pointerType === 'mouse') drukLos(); }, {capture:true, passive:true});   // schuifbalk losgelaten: daar geeft niet elke browser een pointerup voor
 addEventListener('click', () => { drukVrij(); if(DRUK.mis) setTimeout(drukLos); }, true);   // vóór alle andere: wat de knop doet mag meteen getekend worden
+// de inhoud van een vak vervangen. Wie met Tab door de knoppen loopt, blijft op dezelfde knop staan (na een muisklik niet: dan is de spatiebalk weer gewoon pauze)
+const FOK = ['data-cmd', 'data-act', 'data-dip', 'data-h', 'data-al', 'data-lf', 'data-tab', 'data-c', 'data-cp', 'data-cpp', 'data-cx', 'data-cmin'];
+function vulIn(el, h){
+  const f = document.activeElement, k = f && f !== el && el.contains(f) && f.matches(':focus-visible') ? FOK.find(a => f.hasAttribute(a)) : null, v = k && f.getAttribute(k);
+  el.innerHTML = h; if(!k) return;
+  const b = [...el.querySelectorAll('[' + k + ']')].find(x => x.getAttribute(k) === v); if(b) b.focus({preventScroll:true});
+}
 
 function renderBar(){
   const pb = $('playBtn');
@@ -370,7 +379,7 @@ function renderStrip(){
   el.hidden = !h;
   if(h === stripSig || drukt(el)) return;
   stripSig = h;
-  el.innerHTML = h; fuxTitles(el);
+  vulIn(el, h); fuxTitles(el);
 }
 $('strip').addEventListener('click', async e => {
   const b = e.target.closest('[data-act],[data-map]'); if(!b || b.disabled) return;
@@ -690,7 +699,7 @@ function renderSheet(){
   if(h === sheetSig || drukt(el)) return;
   sheetSig = h;
   const st = el.scrollTop;
-  el.innerHTML = h; fuxTitles(el); el.hidden = false; el.scrollTop = st;
+  vulIn(el, h); fuxTitles(el); el.hidden = false; el.scrollTop = st;
 }
 $('sheet').addEventListener('change', e => {
   const i = e.target.closest('[data-set]'); if(!i) return;
@@ -1156,7 +1165,7 @@ function renderCard(){
     h = '<button type="button" class="cmin" data-cmin="1" aria-expanded="' + !mini + '" title="' + (mini ? 'Openen' : 'Inklappen') + ' · vervalt over ' + left + ' d" aria-label="' + (mini ? 'Beslissing openen' : 'Beslissing inklappen') + '">' + (G.cards.length > 1 ? '<i>' + G.cards.length + '</i>' : '') + '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="' + (mini ? 'M7 9.5 12 14.5 17 9.5 18.4 10.9 12 17.3 5.6 10.9z' : 'M7 14.5 12 9.5 17 14.5 18.4 13.1 12 6.7 5.6 13.1z') + '"/></svg></button>' + h;
   }
   if(h === cardSig || drukt(el)) return;
-  cardSig = h; UI.cardOn = cardKey(cd); el.className = 'glass k-' + cd.k + ' dock ntf-top' + (mini ? ' mini' : ''); el.innerHTML = h; el.hidden = false; overDirty = true;
+  cardSig = h; UI.cardOn = cardKey(cd); el.className = 'glass k-' + cd.k + ' dock ntf-top' + (mini ? ' mini' : ''); vulIn(el, h); el.hidden = false; overDirty = true;
 }
 $('card').addEventListener('click', e => {
   if(G && cardOpen() && !ntfUrg(G.cards[0]) && !G.cards[0].open && !e.target.closest('button')){ sfx('tap'); G.cards[0].open = true; cardSig = ''; renderCard(); return; }   // tik op de ingeklapte regel: openen

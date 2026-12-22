@@ -117,12 +117,12 @@ ze bij elke push (`.github/workflows/tests.yml`).
 | 1–4, + / − | Snelheid |
 | P / A / D / O / L | Productie (Troepen), Acties, Diplomatie (Wereld), Overzicht, Logboek; in Commandant ook B voor Opbouw |
 | 5–9 | Kaartmodus |
-| Tab | Volgend gevecht of frontstuk |
+| Tab | Volgend gevecht of frontstuk (in Commandant N; daar loopt Tab langs de knoppen) |
 | Home | Naar je eigen land |
 | Esc | Annuleren, sluiten, deselecteren |
 | ? | Alle sneltoetsen |
 
-In Commandant: Shift+1…9 kiest een leger; daarna T (aanval, kies het doel), Enter (nu beginnen), F (verdedigen), G (vrij),
+In Commandant: Shift+1…9 kiest een leger (het cijfer op de legerkaart); daarna T (aanval, kies het doel), Enter (nu beginnen), F (verdedigen), G (vrij),
 H (stop) en C (toon op de kaart). In Klassiek: Shift+1…9 / Alt+1…9 voor legergroepen, en H / F / G voor de selectie.
 
 ## Kaartbestanden

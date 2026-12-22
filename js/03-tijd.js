@@ -880,7 +880,7 @@ function makePeace(a, b, quiet){
   const me = G.player;
   delete G.wars[wk(a,b)]; if(G.aggr) delete G.aggr[wk(a,b)];
   if(G.kill){ delete G.kill[a + '>' + b]; delete G.kill[b + '>' + a]; }
-  if(G.wlast) delete G.wlast[wk(a, b)];
+  if(G.wlast) delete G.wlast[wk(a, b)]; if(a === me || b === me) delete nat(a === me ? b : a).offT;   // Commandant: bij een volgende oorlog moet hun eerste offensief weer op gang komen
   if(G.cards && (a === me || b === me)){ const o = a === me ? b : a; G.cards = G.cards.filter(cd => cd.e !== o); }
   warsChanged();
   if(G.cards && (a === me || b === me) && !enemiesOf(me).length) G.cards = G.cards.filter(cd => cd.k !== 'mysurr');   // geen vijand meer: de capitulatiekaart vervalt

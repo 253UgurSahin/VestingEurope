@@ -1,7 +1,8 @@
 'use strict';
 /* ================= invoer ================= */
 const ptrs = new Map();
-let moved = 0, multi = false, box = null, dragOrd = null, lpTimer = 0, lpDone = false, lastTap = null;
+let moved = 0, multi = false, box = null, dragOrd = null, lpTimer = 0, lpDone = false, lastTap = null, PTY = 'mouse';   // PTY: waarmee het laatst gedrukt is
+const SPELING = e => e.pointerType === 'mouse' ? 6 : 12;   // een vinger beweegt altijd een beetje: tot zoveel beeldpunten is het tikken, daarna slepen
 function ownStackAt(x, y){
   if(!G || G.over || UI.target) return null;
   if(SET.easy) return null;   // eenvoudige stand: geen troepen selecteren of slepen
@@ -16,6 +17,7 @@ function ownStackAt(x, y){
   return null;
 }
 overC.addEventListener('pointerdown', e => {
+  PTY = e.pointerType || 'mouse';
   if(e.button !== 0 && e.pointerType === 'mouse') return;
   ptrs.set(e.pointerId, {x:e.clientX, y:e.clientY});
   clearTimeout(lpTimer); lpDone = false;
@@ -28,7 +30,7 @@ overC.addEventListener('pointerdown', e => {
         const sel = st.kind === 'land' ? UI.sel : UI.selAir;
         // slepen vanaf een geselecteerde stapel = bevel geven (anders schuift de kaart)
         if(st.g.ids.some(id => sel.has(id))) dragOrd = {kind:st.kind, key:st.g.key};
-        else if(st.kind === 'land' && stratOn() && st.g.army && st.g.army.id === UI.army && !sel.size) dragOrd = {kind:'army', id:UI.army};   // Commandant: slepen vanaf het gekozen leger = opdracht
+        else if(st.kind === 'land' && stratOn() && st.g.army && st.g.army.id === UI.army && !sel.size) dragOrd = {kind:'army', id:UI.army, van:st.g.loc};   // Commandant: slepen vanaf het gekozen leger = opdracht
         // lang vasthouden = stapel toevoegen aan de selectie
         if(st.kind === 'land') lpTimer = setTimeout(() => {
           if(moved > 8 || ptrs.size !== 1) return;
@@ -54,10 +56,10 @@ overC.addEventListener('pointermove', e => {
     return;
   }
   if(ptrs.size === 1){
-    const dx = e.clientX - prev.x, dy = e.clientY - prev.y;
+    const dx = e.clientX - prev.x, dy = e.clientY - prev.y, rek = SPELING(e);
     moved += Math.abs(dx) + Math.abs(dy);
     if(moved > 8) clearTimeout(lpTimer);
-    if(dragOrd && moved > 6){
+    if(dragOrd && moved > rek){
       if(!overC.hasPointerCapture(e.pointerId)) try{ overC.setPointerCapture(e.pointerId); }catch(_){}
       const r = stage.getBoundingClientRect();
       UI.dragTo = {x:e.clientX - r.left, y:e.clientY - r.top, p:provinceAt(e.clientX, e.clientY), army:dragOrd.kind === 'army' ? dragOrd.id : null};
@@ -65,7 +67,7 @@ overC.addEventListener('pointermove', e => {
       ptrs.set(e.pointerId, {x:e.clientX, y:e.clientY});
       return;
     }
-    if(moved > 6){
+    if(moved > rek){
       if(!overC.hasPointerCapture(e.pointerId)) try{ overC.setPointerCapture(e.pointerId); }catch(_){}
       overC.classList.add('dragging'); TW = null;
       V.cx -= dx*V.k; V.cy -= dy*V.k; clampView(); applyView();
@@ -100,16 +102,16 @@ const ptrUp = e => {
   if(UI.dragTo){ UI.dragTo = null; HOVER = null; overDirty = true; }
   if(!had || e.type === 'pointercancel') return;
   if(lpDone){ lpDone = false; return; }
-  if(dOrd && moved > 6 && !multi){
+  if(dOrd && moved > SPELING(e) && !multi){
     const p = provinceAt(e.clientX, e.clientY);
-    if(p){ if(dOrd.kind === 'army') cmdDrop(dOrd.id, p); else if(dOrd.kind === 'air') orderAir(p); else orderMove(p); }
+    if(p && p !== dOrd.van){ if(dOrd.kind === 'army') cmdDrop(dOrd.id, p); else if(dOrd.kind === 'air') orderAir(p); else orderMove(p); }
     return;
   }
   if(box){
     const b = box; box = null; $('boxSel').hidden = true;
     if(moved > 8){ boxSelect(b); return; }
   }
-  if(ptrs.size || multi || moved > (e.pointerType === 'mouse' ? 6 : 12)) return;
+  if(ptrs.size || multi || moved > SPELING(e)) return;
   if(e.pointerType !== 'mouse'){
     const now = performance.now();
     if(lastTap && now - lastTap.t < 300 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 30){
@@ -132,7 +134,7 @@ stage.addEventListener('wheel', e => { e.preventDefault(); lastWheel = performan
 stage.addEventListener('pointerleave', () => { hideTip(); if(HOVER){ HOVER = null; overDirty = true; } });
 overC.addEventListener('contextmenu', e => {
   e.preventDefault();
-  if(!G || G.over) return;
+  if(!G || G.over || (e.pointerType || PTY) !== 'mouse') return;   // lang vasthouden met een vinger geeft ook een contextmenu: dat is geen bevel
   const h = hitAt(e.clientX, e.clientY);
   const p = h && (h.p || h.loc);
   if(!p) return;

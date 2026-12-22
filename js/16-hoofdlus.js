@@ -29,7 +29,7 @@ function frameBody(t){
     if((overDirty || viewDirty) && t - lastOver >= overMs){ const t1 = performance.now(); renderOver(); overCost = overCost*0.8 + (performance.now() - t1)*0.2; lastOver = t; viewDirty = false; OV = {cx:V.cx, cy:V.cy, k:V.k}; if(drwC.style.transform) drwC.style.transform = ''; }
     else if(viewDirty && OV) camTransform(drwC, OV);
   }
-  if(t - lastUI > 300){ renderBar(); renderStrip(); renderSheet(); renderEnd(); renderCard(); renderOl(); lastUI = t; }
+  if(t - lastUI > 300){ renderBar(); renderStrip(); renderSheet(); renderEnd(); renderCard(); renderArmies(); renderOl(); lastUI = t; }
   mapTick(t);   // kaartmodi en minimap
 }
 function measure(){ REM = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16; }
