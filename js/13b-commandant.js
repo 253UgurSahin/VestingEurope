@@ -10,6 +10,8 @@
    De rest van het spel roept alleen aan: cmdDay, offDay, genMul (13), entMax, drawPlans en de knoppen in 13d. */
 const OP_B = 0.4, OP_D = 18, OP_R = 1/10;      // volle voorbereiding: +40% aanval · na 18 dagen is de vaart eruit · per dag 1/10 voorbereid
 const OP_RAIL = 1.6, OP_MOM = 12, OP_NU = 2.6; // met een opdracht per spoor: 1,6× zo snel door eigen gebied · na een zege 12 dagen lang half voorbereid beginnen · bij zoveel overmacht meteen gaan
+const OP_DEF = 0.25;                           // een leger met de opdracht verdedigen: +25% verdediging, los van het ingraven
+const DEF_GEN = {mode:'def', need:1.6};       // verdedigen zonder eigen plek: de generaal houdt het hele front en pakt alleen eigen grond terug
 const OP_BZ = 0.2, OP_BZCP = 25;               // blitz voor één leger: +20%, kost 25 bevelpunten
 const OP_AIB = [0, 0.15, 0.25, 0.35], OFF_EVERY = [0, 60, 42, 30], OFF_PREP = 12, OFF_WARN = [0, 12, 10, 8];   // offensieven van de vijand per niveau
 // de vrije generaal per niveau: Makkelijk en Normaal veroveren vanzelf, op Moeilijk pakt hij alleen wat voor het grijpen ligt, op Zwaar houdt hij de linie
@@ -32,6 +34,8 @@ const oddCls = r => r >= 1.25 ? 'g' : r >= 0.85 ? 'y' : 'r';
 const opBonus = o => o.st !== 'go' || !(o.m > 0) ? 0 : (o.c === G.player ? OP_B : OP_AIB[G.diff] || 0) * o.pr * (0.35 + 0.65*o.m) + (o.bz === 2 ? OP_BZ : 0);
 // ingraven: gewoon tot 20%, een leger met de opdracht verdedigen tot 35% (een verdediger 45%) en twee keer zo snel
 const isDef = u => { if(!ARMYOF.size || u.c !== G.player || !stratOn()) return null; const a = ARMYOF.get(u.id); return a && a.plan && a.plan.k === 'def' ? a : null; };
+// geordend terugtrekken: een leger op Verdedig wijkt op tijd, andere troepen blijven staan tot ze bijna op zijn
+const fallAt = u => isDef(u) ? 40 : 20;
 function entUp(u){ const a = isDef(u); u.ent = a ? Math.max(u.ent || 0, Math.min(a.gen.tr === 'def' ? 45 : 35, (u.ent || 0) + 2)) : Math.max(Math.min(u.ent || 0, 45), Math.min(20, (u.ent || 0) + 1)); }
 // een leger met een opdracht reist per spoor door eigen gebied
 const opMove = (u, nx) => { if(u.c !== G.player || !ARMYOF.size || !stratOn()) return 1; const a = ARMYOF.get(u.id); return a && a.plan && a.plan.k !== 'vrij' && G.ctrl[nx] === u.c && G.ctrl[u.loc] === u.c && !SEA.has(ek(u.loc, nx)) ? OP_RAIL : 1; };
@@ -94,17 +98,17 @@ function roomFor(c, us, ps){
   for(const u of us) if(own.has(u.id)){ const d = uDest(u); if(m.has(d)) m.set(d, m.get(d) + 1); }
   const r = new Map(); for(const p of ps) r.set(p, Math.max(0, Math.floor(supCap(p, c)*roomMul(c, p)) - ((st[p] || 0) - m.get(p)))); return r;
 }
-// breng deze troepen naar de gewenste verdeling (want: provincie → aantal). Wie al goed staat, blijft staan: lopen kost ingraven
-function fillTo(c, us, want, hpMin){
-  const need = new Map(want), movers = [];
+// breng deze troepen naar de gewenste verdeling (want: provincie → aantal). Wie al goed staat, blijft staan: lopen kost ingraven.
+// rustig: alleen verschuiven als ergens echt te weinig man staat
+function fillTo(c, us, want, hpMin, rustig, spoed){
+  const need = new Map(want), ok = u => opFree(u) && u.hp >= (hpMin || 50);   // gewonden herstellen eerst
   for(const u of us){ const d = uDest(u); if(need.has(d)) need.set(d, need.get(d) - 1); }
-  const over = new Map([...need].map(([p, v]) => [p, Math.max(0, -v)]));
-  for(const u of us){
-    if(!opFree(u) || u.hp < (hpMin || 50)) continue;   // gewonden herstellen eerst
-    if(!want.has(u.loc)) movers.push(u);
-    else if(over.get(u.loc) >= 1){ movers.push(u); over.set(u.loc, over.get(u.loc) - 1); }
-  }
-  return movers.length ? sendTo(c, movers, need) : 0;
+  const over = new Map([...need].map(([p, v]) => [p, Math.max(0, -v)])), buiten = us.filter(u => ok(u) && !want.has(u.loc)), schuif = [];
+  let n = buiten.length ? sendTo(c, buiten, need) : 0;
+  if(rustig) for(const [p, v] of need) if(!(spoed && spoed.has(p)) && v > 0 && v < want.get(p) && v < Math.max(1.5, want.get(p)*0.4)) need.set(p, 0);
+  for(const u of us) if(want.has(u.loc) && over.get(u.loc) >= 1 && ok(u)){ schuif.push(u); over.set(u.loc, over.get(u.loc) - 1); }
+  if(schuif.length) n += sendTo(c, schuif, need) || 0;
+  return n;
 }
 // verzamelen voor de aanval: eerste linie vol, de rest in de tweede. Geeft terug welk deel op zijn plek staat
 function opGather(c, us, S){
@@ -179,7 +183,7 @@ function opStep(o, us){
 }
 
 /* ---- jouw legers: elke dag de opdracht uitvoeren ---- */
-const planSet = (a, p) => { a.plan = p; for(const id of a.ids){ const u = unitById(id); if(u){ u.man = false; u.hold = false; } } a.ord = null; if(p.k === 'att') p.c = G.player; opIndex(); };
+const planSet = (a, p) => { a.plan = p; for(const id of a.ids){ const u = unitById(id); if(u){ u.man = false; u.hold = false; } } a.ord = null; if(p.k === 'att') p.c = G.player; DEFS = null; opIndex(); };
 function planClean(a){   // spel van een oudere versie: houding, front en slagplan worden een opdracht
   if(a.plan) return;
   const g = a.goal && P[a.goal] && G.ctrl[a.goal] !== G.player ? a.goal : null;
@@ -187,32 +191,34 @@ function planClean(a){   // spel van een oudere versie: houding, front en slagpl
   for(const k of ['ctl', 'ord', 'goal', 'front', 'mode', 'warn']) delete a[k];
 }
 function cmdDay(){
-  const me = G.player; stratSync(); opIndex();
+  const me = G.player; stratSync(); opIndex(); DEFS = null;
   for(const id of ARMYOF.keys()){ const u = unitById(id); if(u && u.man && !u.path.length && !u.att && !u.hold) u.man = false; }   // jouw losse bevel is uitgevoerd: terug naar de opdracht van het leger
-  const vrij = [], all = G.armies.every(a => !a.ids.length || a.plan.k === 'att');
+  const vrij = [], def = [], all = G.armies.every(a => !a.ids.length || a.plan.k === 'att');
   for(const a of G.armies){
     const us = armyU(a); if(!us.length) continue;
-    if(a.plan.k === 'def'){ if((G.day + a.id) % 2 === 0 || !a.sec) defRun(a, us); }
+    if(a.plan.k === 'def' && a.plan.at){ if((G.day + a.id) % 2 === 0 || !a.sec || G.battles.some(b => b.def === me && b.t in a.sec)) defRun(a, us); }   // onder vuur: elke dag bijsturen
     else if(a.plan.k === 'att') attRun(a, us, all);
-    else for(const u of us) if(!(u.gst && dipGuest(u))) vrij.push(u);
+    else for(const u of us) if(!(u.gst && dipGuest(u))) (a.plan.k === 'def' ? def : vrij).push(u);
   }
-  if(vrij.length && G.day % 2 === 0) vrijRun(vrij);
+  if(def.length){ if(G.day % 2) genRun(def, DEF_GEN); secAll(); }
+  if(vrij.length && G.day % 2 === 0) genRun(vrij, VRIJ[G.diff] || VRIJ[1]);
   if(G.day % 4 === 0) armyTidy();
   armyXp();
 }
-// alle vrije legers samen: de generaal van altijd, met het front dat niet al door een leger met een opdracht gehouden wordt
-function vrijRun(us){
-  const me = G.player, saveU = UBY[me], saveG = G.gen;
-  const skip = new Set(); for(const a of G.armies){ if(a.plan.k === 'def') for(const p in a.sec || {}) if(a.sec[p] >= 0.7) skip.add(p); if(a.plan.k === 'att') for(const p of a.plan.A || []) if((IDX[p] || []).filter(u => ARMYOF.get(u.id) === a).length >= 3) skip.add(p); }
+// een groep legers samen onder de generaal van altijd, met het front dat niet al door een ander leger met een opdracht gehouden wordt
+function genRun(us, cfg){
+  const me = G.player, saveU = UBY[me], saveG = G.gen, ids = new Set(us.map(u => u.id));
+  const skip = new Set(); for(const a of G.armies){ if(!a.ids.length || ids.has(a.ids[0])) continue; if(a.plan.k === 'def') for(const p in a.sec || {}) if(a.sec[p] >= 0.7) skip.add(p); if(a.plan.k === 'att') for(const p of a.plan.A || []) if((IDX[p] || []).filter(u => ARMYOF.get(u.id) === a).length >= 3) skip.add(p); }
   try{
-    UFULL = {c:me, l:saveU || []}; UBY[me] = us; GRP = new Set(us.map(u => u.id)); FRONT_SKIP = skip.size ? skip : null;
-    G.gen = Object.assign({}, genCfg(), {goal:null}, VRIJ[G.diff] || VRIJ[1]);
+    UFULL = {c:me, l:saveU || []}; UBY[me] = us; GRP = ids; FRONT_SKIP = skip.size ? skip : null;
+    G.gen = Object.assign({}, genCfg(), {goal:null}, cfg);
     aiArmy(me);
   } finally { UBY[me] = saveU; G.gen = saveG; GRP = null; FRONT_SKIP = null; UFULL = null; }
 }
-// vrije legers blijven bij elkaar: gelijke divisies van twee legers wisselen van leger als dat voor allebei dichterbij is (niemand hoeft te lopen)
-function armyTidy(){
-  const L = G.armies.filter(a => a.plan.k === 'vrij' && a.ids.length > 1); if(L.length < 2) return;
+// legers blijven bij elkaar: gelijke divisies van twee legers met dezelfde opdracht wisselen van leger als dat voor allebei dichterbij is (niemand hoeft te lopen)
+function armyTidy(){ tidyGrp(G.armies.filter(a => a.plan.k === 'vrij' && a.ids.length > 1)); tidyGrp(G.armies.filter(a => a.plan.k === 'def' && !a.plan.at && a.ids.length > 1)); stratSync(); }
+function tidyGrp(L){
+  if(L.length < 2) return;
   const at = new Map(L.map(a => [a, opAt(armyU(a))])), far = (u, a) => { const q = at.get(a), p = P[u.loc].a; return Math.hypot(p[0] - q[0], p[1] - q[1])*KM; };
   for(let i = 0; i < L.length; i++) for(let j = i + 1; j < L.length; j++){
     const A = L[i], B = L[j], ua = armyU(A), ub = armyU(B);
@@ -221,7 +227,6 @@ function armyTidy(){
       for(let k = 0; k < Math.min(x.length, y.length, 6); k++){ if(x[k][1] + y[k][1] < 140) break; const a = x[k][0].id, b = y[k][0].id; A.ids[A.ids.indexOf(a)] = b; B.ids[B.ids.indexOf(b)] = a; }
     }
   }
-  stratSync();
 }
 function armyXp(){   // wie vecht, leert; bij genoeg ervaring een bevordering
   if(G.day % 2) return;
@@ -233,32 +238,53 @@ function genXp(a, v){ const g = a.gen; g.xp += v; if(g.sk < 5 && g.xp >= 40*g.sk
 
 /* ---- verdedigen: een stuk van de grens, verdeeld naar dreiging ---- */
 const defK = n => clamp(Math.round(n/2.5), 1, 12);
-function defSector(a, n){   // welke provincies hoort dit leger te houden? Van het aangewezen punt uit de dichtstbijzijnde grensprovincies
-  const me = G.player, war = enemiesOf(me).length > 0, us = armyU(a);
-  let at = a.plan.at && G.ctrl[a.plan.at] === me ? a.plan.at : null;
-  if(!at){ const q = a.plan.at ? P[a.plan.at].a : opAt(us); let bd = Infinity; for(const p of owned(me)){ const d = Math.hypot(P[p].a[0] - q[0], P[p].a[1] - q[1]); if(d < bd){ bd = d; at = p; } } if(!at) return []; }
-  const edge = p => ADJ[p].some(x => war ? atWar(me, G.ctrl[x]) : G.ctrl[x] !== me && !friendly(me, G.ctrl[x]) && !LONG.has(ek(p, x))), K = defK(n), out = [], seen = new Set([at]), H = [[0, at]];
+let DEFS = null;   // leger → provincies, voor alle legers op Verdedig samen verdeeld
+const defEdge = (p, war) => ADJ[p].some(x => war ? atWar(G.player, G.ctrl[x]) : G.ctrl[x] !== G.player && !friendly(G.player, G.ctrl[x]) && !LONG.has(ek(p, x)));
+// van een punt uit de dichtstbijzijnde grensprovincies, hooguit K, liefst die nog niemand houdt
+function defNear(at, K, edge, taken){
+  const me = G.player, out = [], seen = new Set([at]), H = [[0, at]];
   while(H.length && out.length < K){
     const [d, x] = hpop(H); if(d > 0 && out.length && d > 9) break;
-    if(edge(x)) out.push(x);
+    if(edge.has(x) && (x === at || !taken.has(x))) out.push(x);
     for(const y of ADJ[x]) if(!seen.has(y) && G.ctrl[y] === me && !SEA.has(ek(x, y))){ seen.add(y); hpush(H, Math.hypot(P[y].a[0] - P[at].a[0], P[y].a[1] - P[at].a[1])*KM/200, y); }
   }
-  if(!out.length || starOf(at) >= 3 && !out.includes(at) && n >= 6) out.push(at);   // een grote stad achter het front krijgt zelf ook een bezetting
+  if(!out.length || starOf(at) >= 3 && !out.includes(at) && K >= 2) out.push(at);   // een grote stad achter het front krijgt zelf ook een bezetting
   return out;
 }
-// dreiging per provincie van de sector (aanvalskracht ertegenover)
+// legers met een eigen plek: elk zijn stuk grens, niemand dubbel
+function defAssign(){
+  const me = G.player, war = enemiesOf(me).length > 0, taken = new Set(), own = owned(me), edge = new Set(own.filter(p => defEdge(p, war))); DEFS = new Map();
+  const near = q => { let b = null, bd = Infinity; for(const p of own){ const d = Math.hypot(P[p].a[0] - q[0], P[p].a[1] - q[1]); if(d < bd){ bd = d; b = p; } } return b; };
+  for(const a of G.armies) if(a.ids.length && a.plan.k === 'def' && a.plan.at && P[a.plan.at]){ const at = G.ctrl[a.plan.at] === me ? a.plan.at : near(P[a.plan.at].a); if(!at) continue; const S = defNear(at, defK(a.ids.length), edge, taken); DEFS.set(a.id, S); for(const p of S) taken.add(p); }
+}
+// hoe goed staat een provincie: eigen verdediging tegen de dreiging (1 = houdt stand); de kaart en het paneel tonen dit
+const defHold = (p, t) => { const me = G.player; let d = 0; for(const u of IDX[p] || []) if((u.c === me || friendly(u.c, me)) && !u.path.length) d += defPlain(u, p); return Math.round(100 * (t > 1 ? Math.min(3, d/t) : 3))/100; };
+// de andere verdedigende legers houden samen het front: elke grensprovincie hoort bij het leger dat er de meeste divisies heeft
+function secAll(){
+  const me = G.player, war = enemiesOf(me).length > 0, L = new Set(G.armies.filter(a => a.plan.k === 'def' && !a.plan.at && a.ids.length)); if(!L.size) return; for(const a of L) a.sec = {};
+  for(const p of owned(me)){
+    if(!(IDX[p] || []).length || !defEdge(p, war)) continue; const n = new Map(); for(const u of IDX[p]){ const a = u.c === me ? ARMYOF.get(u.id) : null; if(a && L.has(a)) n.set(a, (n.get(a) || 0) + 1); }
+    let b = null, k = 0; for(const [a, v] of n) if(v > k){ k = v; b = a; } if(b) b.sec[p] = defHold(p, war ? defThreat(p) : 0);
+  }
+}
+// dreiging per provincie van de sector: de aanvalskracht ertegenover. Wie al ergens anders vecht, telt daar en hier nauwelijks
 function defThreat(p){
-  const me = G.player; let t = 0; for(const n of ADJ[p]) if(atWar(me, G.ctrl[n])) for(const v of defendersAt(n, me)) t += atkPlain(v) * (SEA.has(ek(p, n)) ? 0.4 : 1);
+  const me = G.player; let t = 0; for(const n of ADJ[p]) if(atWar(me, G.ctrl[n])) for(const v of defendersAt(n, me)) t += atkPlain(v) * (v.att === p ? 1.5 : v.att ? 0.2 : 1) * (SEA.has(ek(p, n)) ? 0.4 : 1);
   for(const o of G.off || []) if(offSeen(o) && o.rt && (o.rt[0] === p || o.goal === p)){ let s = 0; for(const id of o.ids){ const u = unitById(id); if(u) s += atkPlain(u); } t = Math.max(t, s * (o.rt[0] === p ? 1.2 : 0.7)); }
   return t;
 }
 function defRun(a, us){
-  const me = G.player, S = defSector(a, us.length); if(!S.length) return;
+  if(!DEFS || !DEFS.has(a.id)) defAssign(); const me = G.player, S = (DEFS.get(a.id) || []).filter(p => G.ctrl[p] === me); if(!S.length) return;
   const war = enemiesOf(me).length > 0, fire = new Set(); for(const b of G.battles) if(b.def === me) fire.add(b.t);
   const wb = war ? null : watchBorders(me, owned(me)).w, W = new Map(), thr = new Map(); let mx = 1;
   for(const p of S){ const t = war ? defThreat(p) : 0; thr.set(p, t); mx = Math.max(mx, t); }
   for(const p of S) W.set(p, war ? (0.18*mx + thr.get(p)) * (fire.has(p) ? 1.5 : 1) * (1 + 0.12*(starOf(p) - 1)) + 0.5 : 1 + 0.4*(starOf(p) - 1) + 3*(wb.get(p) || 0));
-  const land = us.filter(u => u.t !== 'para'), room = roomFor(me, land, S), want = shareOut(W, room, land.length);
+  const land = us.filter(u => u.t !== 'para'), room = roomFor(me, land, S); for(const [p, v] of room) room.set(p, Math.min(v, widthOf(p) + 2));
+  const want = shareOut(W, room, land.length); let left = land.length; for(const v of want.values()) left -= v;
+  if(left > 0){   // het front is vol: de rest staat klaar in de tweede linie, achter de zwaarst bedreigde plekken
+    const B = new Map(); for(const p of S) for(const n of ADJ[p]) if(G.ctrl[n] === me && !want.has(n) && !SEA.has(ek(p, n)) && SUP[n] !== 0) B.set(n, (B.get(n) || 0) + W.get(p));
+    if(B.size) for(const [p, v] of shareOut(B, roomFor(me, land, [...B.keys()]), left)) want.set(p, v);
+  }
   const used = new Set();
   if(war){   // verloren grond terugnemen als dat goed kan; per provincie blijft minstens de helft staan
     const free = [], left = new Map(); for(const u of land) if(opFree(u) && u.hp >= 55) left.set(u.loc, (left.get(u.loc) || 0) + 1);
@@ -266,11 +292,16 @@ function defRun(a, us){
     const lost = new Set(); for(const p of S) for(const n of ADJ[p]) if(atWar(me, G.ctrl[n]) && (P[n].c === me || (G.lost || {})[n] > G.day - 60)) lost.add(n);
     for(const n of lost) opHit(me, n, free, 1.2, used, false);
     // gewonden een stap terug
-    for(const p of S){ const l = (IDX[p] || []).filter(u => ARMYOF.get(u.id) === a && !u.att && !u.path.length); if(fire.has(p) || l.filter(u => u.hp >= 60).length < 2) continue; const b = ADJ[p].find(n => G.ctrl[n] === me && !SEA.has(ek(p, n)) && SUP[n] !== 0 && !ADJ[n].some(q => atWar(me, G.ctrl[q]))); if(b) for(const u of l) if(u.hp < 40 && opFree(u)){ u.path = [b]; u.prog = 0; } }
+    for(const p of S){ const l = (IDX[p] || []).filter(u => ARMYOF.get(u.id) === a && !u.att && !u.path.length); if(l.filter(u => u.hp >= 60).length < 2) continue; const b = ADJ[p].find(n => G.ctrl[n] === me && !SEA.has(ek(p, n)) && SUP[n] !== 0 && !ADJ[n].some(q => atWar(me, G.ctrl[q]))); if(b) for(const u of l) if(u.hp < 40 && opFree(u)){ u.path = [b]; u.prog = 0; } }
   }
-  fillTo(me, land, want, 60);
-  // hoe goed staat elke provincie: eigen verdediging tegen de dreiging (1 = houdt stand); de kaart en het paneel tonen dit
-  a.sec = {}; for(const p of S){ let d = 0; for(const u of IDX[p] || []) if((u.c === me || friendly(u.c, me)) && !u.path.length) d += defPlain(u, p); a.sec[p] = Math.round(100 * (thr.get(p) > 1 ? Math.min(3, d/thr.get(p)) : 3))/100; }
+  fillTo(me, land, want, 60, true, fire);
+  a.sec = {}; for(const p of S) a.sec[p] = defHold(p, thr.get(p));
+}
+// de opdracht is net gegeven: meteen beginnen, niet pas morgen
+function defGo(a){
+  buildIdx(); if(a.plan.at) return defRun(a, armyU(a));
+  const us = []; for(const b of G.armies) if(b.plan.k === 'def' && !b.plan.at) for(const u of armyU(b)) if(!(u.gst && dipGuest(u))) us.push(u);
+  if(us.length) genRun(us, DEF_GEN); secAll();
 }
 const secMin = a => { let m = 3, q = null; for(const p in a.sec || {}) if(a.sec[p] < m){ m = a.sec[p]; q = p; } return [m, q]; };
 
@@ -400,7 +431,7 @@ function offHold(o){
 function offSend(o){
   const t = o.rt && G.ctrl[o.rt[0]] === G.player ? o.rt[0] : o.goal; let best = null, bd = Infinity;
   for(const a of G.armies){ if(!a.ids.length || a.plan.k === 'att' && a.plan.st === 'go') continue; const q = opAt(armyU(a)); const d = Math.hypot(q[0] - P[t].a[0], q[1] - P[t].a[1])*KM * (a.plan.k === 'att' ? 1.6 : 1) - a.ids.length*12; if(d < bd){ bd = d; best = a; } }
-  if(!best) return null; planSet(best, {k:'def', at:t}); defRun(best, armyU(best)); return best;
+  if(!best) return null; planSet(best, {k:'def', at:t}); defGo(best); return best;
 }
 
 /* ---- waarschuwingen: stukken front waar niemand staat ---- */

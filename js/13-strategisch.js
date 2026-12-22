@@ -47,6 +47,7 @@ function genMul(u, att, p){
   const g = a.gen; m += 0.03 * g.sk + 0.03 * resLv('doc');
   if(att && g.tr === 'off') m += 0.1;
   if(!att && g.tr === 'def') m += 0.1;
+  if(!att && a.plan && a.plan.k === 'def') m += OP_DEF;
   if(att && g.tr === 'pan' && (u.t === 'tank' || u.t === 'mot')) m += 0.12;
   if(g.tr === 'ber' && p && (TER[p] === 'm' || TER[p] === 'h')) m += 0.15;
   return m;

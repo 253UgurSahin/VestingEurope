@@ -374,7 +374,7 @@ function battles(){
     let held = 0;
     for(const d of defs){
       if(d.hp <= 0){ d.dead = true; kill(main, d.c); if(d.c === G.player) G.stats.lost++; continue; }
-      if(d.hp < 20){
+      if(d.hp < fallAt(d)){
         const opts = ADJ[t].filter(n => G.ctrl[n] === d.c && !by[n]);
         const fall = opts.length ? opts : ADJ[t].filter(n => G.ctrl[n] === d.c);
         if(!fall.length) for(const n of ADJ[t]) if(G.ctrl[n] !== d.c && friendly(d.c, G.ctrl[n]) && !LONG.has(ek(t, n))) fall.push(n);   // geen eigen land meer: uitwijken naar bevriend gebied
