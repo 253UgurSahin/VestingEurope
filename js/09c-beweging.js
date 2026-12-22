@@ -16,20 +16,24 @@ const bwBlad = (T, url) => {   // waar staat elk plaatje: elke soort begint op e
 const BWA = bwBlad(BEW, 'img/beweging.webp'), BWV = bwBlad(VLOOT, 'img/vloot.webp');
 // pas laden als het spel begonnen is: het kiesscherm en de kaart gaan voor. Tot die tijd staan er alleen plaatjes met aantallen
 function bwLaad(b){ if(!b.bezig){ b.bezig = true; o3haal(b.url, i => { b.img = i; b.ok = true; overDirty = true; }); } return b.ok; }
-const BWP = new Map(), BWTR = [1, .76, .57, .42, .3]; let bwPn = 0;   // geverfde figuren per maat (oudste eerst) en hoeveel beeldpunten dat samen zijn
+const BWP = new Map(), BWTR = [1, .89, .79, .7, .62, .55, .49, .43, .38, .33, .29]; let bwPn = 0;   // geverfde figuren per maat (oudste eerst) en hoeveel beeldpunten dat samen zijn
 function bwSpr(b, k, i, col, px){
-  const T = BEW[k] || VLOOT[k], S = T[0]; let t = 0; while(t < 4 && S*BWTR[t + 1] >= px*.94) t++;
+  const T = BEW[k] || VLOOT[k], S = T[0], m = BWTR.length; let t = 0; while(t < m - 1 && S*BWTR[t] > px*1.06) t++;   // hooguit 6% te groot of te klein: dan kan hij zonder schalen getekend worden
   const c = BWP.get(k + i + col + '.' + t); if(c) return c;
-  if(O3A.tijd > 5){   // genoeg geverfd in dit beeld: dan even dezelfde in een andere maat, of een richting ernaast
-    overDirty = true; const n = T[4], h = i - i % n, r = i % n; for(const d of [0, 1, -1, 2, -2]) for(let q = 0; q < 5; q++){ const o = BWP.get(k + (h + (r + d + n) % n) + col + '.' + (t + q) % 5); if(o) return o; } return null;
+  if(O3A.tijd > (FT > 45 ? 1 : 5)){   // genoeg geverfd in dit beeld (op een trage telefoon is één figuur al genoeg): zolang dezelfde in een andere maat, een andere stap, of een richting ernaast
+    overDirty = true; const n = T[4], h = i - i % n, r = i % n, pak = j => { for(let q = 0; q < m; q++){ const o = BWP.get(k + j + col + '.' + (t + (q & 1 ? m - (q + 1)/2 : q/2)) % m); if(o) return o; } return null; };
+    let o = pak(i); if(T[5] > 1 && h < 4*n) for(let z = 1; z < 4 && !o; z++) o = pak((h + z*n) % (4*n) + r); for(const d of [1, -1, 2, -2]) o ||= pak(h + (r + d + n) % n);
+    if(o || O3A.tijd > 5) return o;
   }
   const [X, Y] = b.v[k][i], w = Math.round(S*BWTR[t]), s = o3verf(b.img, X, Y, S, b.H, w, col);
   bwPn += w*w; if(bwPn > (isTouch ? 5e6 : 12e6)) for(const [q, o] of BWP){ BWP.delete(q); bwPn -= o.width*o.width; if(bwPn < (isTouch ? 3e6 : 8e6)) break; }
   BWP.set(k + i + col + '.' + t, s); return s;
 }
-// figuur met de voet op (x, y); u = schermpixels per modeleenheid. Niet op hele beeldpunten: langzaam rijden schokt dan niet
+// figuur met de voet op (x, y); u = schermpixels per modeleenheid. Op een fijn (of traag) scherm precies op beeldpunten en zonder schalen: dat is scherper en
+// drie keer zo snel als er geen grafische chip meehelpt. Op een gewoon scherm niet op hele beeldpunten: langzaam rijden schokt dan niet
 function bwDraw(ctx, k, i, col, x, y, u){
-  const b = BEW[k] ? BWA : BWV, B = BEW[k] || VLOOT[k], w = B[0]/B[1]*u, s = bwSpr(b, k, i, col, w*Q2); if(!s) return false;
+  const b = BEW[k] ? BWA : BWV, B = BEW[k] || VLOOT[k], s = bwSpr(b, k, i, col, B[0]/B[1]*u*Q2); if(!s) return false;
+  let w = B[0]/B[1]*u; const f = s.width/Q2/w; if(f > .9 && f < 1.1){ w = s.width/Q2; if(Q2 >= 1.9 || FT > 45){ ctx.drawImage(s, Math.round((x - B[2]*w)*Q2)/Q2, Math.round((y - B[3]*w)*Q2)/Q2, w, w); return true; } }
   ctx.drawImage(s, x - B[2]*w, y - B[3]*w, w, w); return true;
 }
 const BW2 = Math.PI*2, bwMod = (a, n) => ((a % n) + n) % n, bwZacht = (ms, dt) => 1 - Math.exp(-dt/ms);
@@ -74,7 +78,7 @@ function bwStap(g, BT){
   else if(bwDt && d > 0 && !terug){
     st = Math.min(d*bwZacht(g.mars ? 110 : 170, bwDt), (g.mars ? 400 : 60 + 45*G.speed)*k*bwDt/1000); s.x += dx/d*st; s.y += dy/d*st;
     if(!s.sp.length) s.a0 = st > .02*k ? Math.atan2(dy, dx) : s.a;
-    const q = s.sp[s.sp.length - 1]; if(!q || Math.hypot(s.x - q[0], s.y - q[1]) >= 3.5*k){ s.sp.push([s.x, s.y, bwKlok]); if(s.sp.length > 54) s.sp.shift(); }
+    const q = s.sp[s.sp.length - 1]; if(!q || Math.hypot(s.x - q[0], s.y - q[1]) >= 3.5*k){ s.sp.push([s.x, s.y, bwKlok, s.pn = (s.pn || 0) + 1 & 1]); if(s.sp.length > 54) s.sp.shift(); }
   }
   const px = st/k, rijdt = px > .1; s.v += ((bwDt ? px/bwDt*1000 : 0) - s.v)*.2; if(bwDt) s.ph += clamp(px, g.mars ? bwDt*.014*e : 0, bwDt*.055*e);
   const doel = rijdt && (!g.vecht || d > 16*k) ? Math.atan2(dy, dx) : hk; if(doel != null) s.a = bwDt ? bwDraai(s.a, doel, bwZacht(85, bwDt)) : nieuw || !rijdt ? doel : s.a;
@@ -153,7 +157,7 @@ function bwStof(ctx, s, ox, oy, e, D){
   for(let i = n - 1; i >= 0 && l < D + 84*e; i--){ const p = toScreen(s.sp[i][0], s.sp[i][1]), dx = x - p[0], dy = y - p[1], d = Math.hypot(dx, dy); if(d < .3) continue; l += d; L.push([p[0] + ox, p[1] + oy, -dy/d, dx/d, l, s.sp[i]]); x = p[0]; y = p[1]; }
   ctx.lineCap = 'butt'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#2A1D0E'; ctx.lineWidth = 1.5*e;
   for(const [van, tot, al] of [[0, .5, .34], [.42, .75, .2], [.7, 1, .1]]){ ctx.globalAlpha = al; ctx.beginPath(); for(const z of [-3, 3]){ let v = false; for(const q of L){ const f = q[4]/(D + 84*e); if(f < van || f > tot) continue; const X = q[0] + q[2]*z*e, Y = q[1] + q[3]*z*e*.8; v ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y); v = true; } } ctx.stroke(); }
-  const kr = Math.min(1, s.v/16); if(kr > .06 && strijdLaad()) for(const q of L){ const a = (q[4] - D)/(52*e); if(a < -.12 || a >= 1) continue; const z = q[5][0]*7 + q[5][1]*3, b = Math.max(0, a); vuurRook(ctx, bwMod(Math.floor(z), 8), 'stof', q[0] + Math.sin(z)*4*e, q[1] - (2 + 9*b)*e, (11 + 22*b)*e, .62*(1 - b)*kr); }
+  const kr = Math.min(1, s.v/16); if(kr > .06 && strijdLaad()) for(const q of L){ const a = (q[4] - D)/(52*e); if(q[5][3] || a < -.12 || a >= 1) continue; const z = q[5][0]*7 + q[5][1]*3, b = Math.max(0, a); vuurRook(ctx, bwMod(Math.floor(z), 8), 'stof', q[0] + Math.sin(z)*4*e, q[1] - (2 + 9*b)*e, (12 + 23*b)*e, .8*(1 - b)*kr); }
   ctx.globalAlpha = 1;
 }
 function bwKielzog(ctx, s, ox, oy, b, L){   // twee schuimlijnen die achter het schip uit elkaar lopen

@@ -25,7 +25,7 @@ function frameBody(t){
     mapFrame(t, tweening);
     if(FX.length || NET.rol && NET.pings.length) overDirty = true;
     // de tekenlaag schuift met de kaart mee (transform) en wordt minder vaak opnieuw getekend: fiches en kaart blijven zo altijd gelijk lopen
-    const slow = overCost > 8 || FT > 45 ? (FT > 70 ? 2.5 : 1.6) : 1, overMs = (G && !G.paused) ? (isTouch ? 50 : 33) * slow : t - lastMove < 130 ? (isTouch ? 60 : 24) * slow : 0;
+    const slow = overCost > 8 || FT > 45 ? (FT > 70 ? 2.5 : 1.6) : 1, overMs = (G && !G.paused) ? Math.max((isTouch ? 50 : 33) * slow, overCost*5) : t - lastMove < 130 ? (isTouch ? 60 : 24) * slow : 0;   // ze krijgt nooit meer dan een vijfde van de tijd
     if((overDirty || viewDirty) && t - lastOver >= overMs){ const t1 = performance.now(); renderOver(); overCost = overCost*0.8 + (performance.now() - t1)*0.2; lastOver = t; viewDirty = false; OV = {cx:V.cx, cy:V.cy, k:V.k}; if(drwC.style.transform) drwC.style.transform = ''; }
     else if(viewDirty && OV) camTransform(drwC, OV);
   }
