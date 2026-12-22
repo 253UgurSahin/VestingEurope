@@ -361,7 +361,9 @@ function paintProvinces(){
 function camTransform(el, c){
   const f = c.k / V.k, tx = (c.cx - V.cx)/V.k, ty = (c.cy - V.cy)/V.k;
   if(Math.abs(f - 1) < 1e-9 && Math.abs(tx) < 1e-6 && Math.abs(ty) < 1e-6){ if(el.style.transform) el.style.transform = ''; return {f, tx, ty, still:true}; }
-  el.style.transform = 'translate(' + tx.toFixed(1) + 'px,' + ty.toFixed(1) + 'px) scale(' + f.toFixed(4) + ')';
+  // alleen schuiven: op hele beeldpunten, dan blijft de kaart onderweg scherp en hoeft de browser niets te vervagen
+  if(Math.abs(f - 1) < 1e-9){ const d = devicePixelRatio || 1; el.style.transform = 'translate(' + (Math.round(tx*d)/d).toFixed(3) + 'px,' + (Math.round(ty*d)/d).toFixed(3) + 'px)'; }
+  else el.style.transform = 'translate(' + tx.toFixed(1) + 'px,' + ty.toFixed(1) + 'px) scale(' + f.toFixed(4) + ')';
   return {f, tx, ty, still:false};
 }
 function baseTransform(){ return CV ? camTransform(baseC, CV) : null; }
