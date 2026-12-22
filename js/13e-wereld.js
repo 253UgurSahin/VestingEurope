@@ -79,6 +79,15 @@ function oorlogH(e){
     + '<button type="button" class="btn sm' + (UI.neg === e ? ' pri' : '') + '" data-neg="' + e + '">' + ic('vrede') + 'Vrede</button></div>' + (UI.neg === e ? negBlock(e) : '');
 }
 
+// één doel: ring met teken en voortgang, een paar woorden, de beloning in tekens (de hele zin staat in de tip)
+const DOELLOON = {cap:[['fab', '+2']], pp:[['leger', '+4']], share:[['bevel', '+50'], ['vlag', '+15%']], win:[['vlag', '+20%']], calm:[['fab', '+1']]};
+function doelH(o){
+  const me = G.player;
+  const [t, icon, f] = o.k === 'cap' ? ['Hoofdstad van ' + cname(o.c), 'ster', 0] : o.k === 'pp' ? [NF.format(o.v) + ' productie', 'fab', nat(me).ppd/o.v] : o.k === 'share' ? [Math.round(100*o.v) + '% van de kaart', 'prov', owned(me).length/PIDS.length/o.v]
+    : o.k === 'win' ? ['Win een oorlog', 'medaille', 0] : o.k === 'calm' ? ['Geen coalitie vóór 1939', 'vrede', G.day/1096] : [o.t, 'doel', 0];
+  return '<div class="drow' + (o.done ? ' done' : o.fail ? ' fail' : '') + '"' + tipA(o.t + '\n' + o.r) + '>' + ringH(o.done ? 1 : o.fail ? 0 : f, o.fail ? '×' : ic(o.done ? 'check' : icon), o.done ? 'g' : '') + '<b>' + esc(t) + '</b>' + (o.fail ? '' : (DOELLOON[o.k] || []).map(([i, n]) => '<span class="chip2">' + ic(i) + n + '</span>').join('')) + '</div>';
+}
+
 /* ---- Overzicht: hoe ver ben je, waar vecht je, wat zijn je doelen ---- */
 function overzichtH(){
   const me = G.player, n = nat(me), mine = owned(me).length, wsh = winShare(), sh = mine/PIDS.length, sc = score(), rk = rankOf(sc), thr = COAL_THR(), am = maxAE(), ens = enemiesOf(me);
@@ -90,7 +99,7 @@ function overzichtH(){
   for(const x in G.wg) if(G.wg[x] >= G.day && alive(x) && !atWar(me, x)) h += '<div class="alert own">' + ic('check') + '<span>Oorlogsdoel klaar: <b>' + esc(cname(x)) + '</b></span><span class="num">' + (G.wg[x] - G.day) + ' d</span></div>';
   h += peaceAlertsH();
   for(const e of ens) h += '<div class="owb"><span class="owt">' + dotH(e) + '<b>' + esc(cname(e)) + '</b></span>' + oorlogH(e) + '</div>';
-  h += '<div class="sec">' + ic('doel') + 'Doelen <small>' + G.obj.filter(o => o.done).length + '/' + G.obj.length + '</small></div>' + G.obj.map(o => '<div class="orow' + (o.done ? ' done' : o.fail ? ' fail' : '') + '"><span class="ock">' + (o.done ? ic('check') : o.fail ? '×' : '') + '</span><span class="ot">' + esc(o.t) + '<small>' + esc(o.r) + '</small></span></div>').join('');
+  h += '<div class="sec">' + ic('doel') + 'Doelen <small>' + G.obj.filter(o => o.done).length + '/' + G.obj.length + '</small></div>' + G.obj.map(doelH).join('');
   const fear = CIDS.filter(x => x !== me && alive(x) && !atWar(x, me) && (G.ae[x] || 0) >= 5).sort((a, b) => G.ae[b] - G.ae[a]).slice(0, 6);
   h += det('dreiging', ic('agr') + 'Dreiging<span class="sumv' + (am.m >= thr*0.8 ? ' hotv' : '') + '">' + Math.round(am.m) + '/' + thr + '</span>', '<div class="blk">' + (fear.map(x => '<div class="aerow">' + dotH(x) + '<span class="wn">' + esc(cname(x)) + '</span>' + meter(G.ae[x], thr, G.ae[x] >= thr ? 'hot' : G.ae[x] >= thr*0.7 ? 'warn' : 'ok') + '<span class="num">' + Math.round(G.ae[x]) + '</span></div>').join('') || '<div class="empty">' + ic('check') + '<span>Niemand is bang voor je.</span></div>') + '<p class="help">Drie landen boven ' + thr + ' = coalitie tegen jou.</p></div>', am.m >= thr*0.8);
   if(fxeTrAll(me).length || Object.keys(G.tr || {}).length || Object.keys(G.truce || {}).length) h += treatySecH();

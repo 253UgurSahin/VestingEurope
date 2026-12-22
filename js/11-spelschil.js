@@ -609,7 +609,7 @@ function renderHud(){
   if(tipEl && !tipEl.isConnected){   // het aangewezen element is opnieuw getekend: de uitleg blijft staan bij zijn opvolger
     const at = document.elementFromPoint(tipX, tipY), el = at && at.closest ? at.closest('[title],[data-tip]') : null;
     tipEl = el; clearTimeout(tipTm); $('tip2').hidden = true;
-    if(el && SET.tips !== false){ if(el.title){ el.dataset.tip = el.title; el.removeAttribute('title'); } tipShow(el); }
+    if(el && SET.tips !== false && (isTouch || tipMag())){ if(el.title){ el.dataset.tip = el.title; el.removeAttribute('title'); } tipShow(el); }
   }
   if(G){
     if(G !== hudG){ hudG = G; TREND = []; UI.logSeen = G.logN || 0; UI.logF = 'all'; UI.tabI = -1; natSig = ''; newsSig = ''; alSig = null; }
@@ -699,7 +699,8 @@ function hudKey(e){
 }
 
 /* ---- uitleg bij aanwijzen in spelstijl: elk title-attribuut (ook van andere panelen) en data-tip ---- */
-let tipEl = null, tipTm = 0, tipX = 0, tipY = 0;
+let tipEl = null, tipTm = 0, tipX = 0, tipY = 0, tipNa = null;   // tipNa: hier is net geklikt; de uitleg blijft weg tot de muis echt ergens anders is (anders ligt hij over wat je net opende)
+const tipMag = () => { if(tipNa && Math.hypot(tipX - tipNa[0], tipY - tipNa[1]) < 26) return false; tipNa = null; return true; };
 function tipShow(el){
   const t = el.dataset.tip, tp = $('tip2'); if(!t) return;
   tp.textContent = t; tp.hidden = false;
@@ -713,12 +714,12 @@ if(!isTouch){
     tipX = e.clientX; tipY = e.clientY;
     if(el === tipEl) return;
     clearTimeout(tipTm); $('tip2').hidden = true; tipEl = el;
-    if(!el || SET.tips === false) return;
+    if(!el || SET.tips === false || !tipMag()) return;
     if(el.title){ el.dataset.tip = el.title; el.removeAttribute('title'); }
     tipTm = setTimeout(() => { if(tipEl === el && el.isConnected) tipShow(el); }, 300);
   });
   addEventListener('mousemove', e => { tipX = e.clientX; tipY = e.clientY; }, {passive:true});
-  addEventListener('pointerdown', () => { clearTimeout(tipTm); $('tip2').hidden = true; tipEl = null; }, true);
+  addEventListener('pointerdown', e => { clearTimeout(tipTm); $('tip2').hidden = true; tipEl = null; tipNa = [e.clientX, e.clientY]; }, true);
   addEventListener('wheel', () => { clearTimeout(tipTm); $('tip2').hidden = true; }, {passive:true, capture:true});
 }
 
