@@ -87,8 +87,9 @@ const slotSpots = p => { const f = slotFree(p); return f < FAB_MIN ? 0 : Math.ce
 const INTEG = 365;
 const integDays = c => c === G.player ? (D().integ || INTEG) : INTEG;
 const heldSince = p => (G.hold || {})[p] ?? -1e9;
-// de speler: de duur ligt vast vanaf de verovering (G.intD[p] = [dag van inname, duur]); de bonus voor kleine landen slinkt, maar verlengt lopende of voltooide integratie niet meer
-const integNeed = p => { const c = G.ctrl[p]; if(c !== G.player) return INTEG; const h = heldSince(p), m = (G.intD ||= {}), e = m[p]; if(e && e[0] === h) return e[1]; const d = integDays(c); m[p] = [h, d]; return d; };
+// de speler: de duur ligt vast vanaf de verovering (G.intD[p] = [dag van inname, duur], zie setCtrl); de bonus voor kleine landen slinkt, maar verlengt lopende of voltooide
+// integratie niet meer. Een gast bij samen spelen leest alleen: de spelstand is van de gastheer
+const integNeed = p => { const c = G.ctrl[p]; if(c !== G.player) return INTEG; const h = heldSince(p), e = G.intD && G.intD[p]; if(e && e[0] === h) return e[1]; const d = integDays(c); if(NET.rol !== 'gast') (G.intD ||= {})[p] = [h, d]; return d; };
 const integ0 = p => { const c = G.ctrl[p], o = P[p].c; return o !== c && G.day - heldSince(p) >= integNeed(p) && !atWar(c, o); };
 // per dag gecachet (bezit en oorlogen veranderen zelden binnen een dag; bij verandering wordt de cache geleegd)
 let INTC = {day:-1, v:-1, w:-1, m:{}};

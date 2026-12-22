@@ -125,7 +125,7 @@ function setFill(p){
 function setCtrl(p, c){
   const prev = G.ctrl[p];
   if(prev === c) return;
-  G.ctrl[p] = c; CTRLV++; POLSTALE = true; (G.hold ||= {})[p] = G.day;
+  G.ctrl[p] = c; CTRLV++; POLSTALE = true; (G.hold ||= {})[p] = G.day; if(c === G.player && P[p].c !== c) integNeed(p);
   if(!ownDirty){ const a = OWN[prev]; if(a){ const i = a.indexOf(p); if(i >= 0) a.splice(i, 1); } (OWN[c] ||= []).push(p); NBDAY = -1; }
   setFill(p);
 }

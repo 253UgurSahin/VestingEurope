@@ -87,6 +87,13 @@ test('snel achter elkaar provincies kwijt: één melding, en die noemt alleen ee
   assert.deepEqual([r.een, r.twee, r.later], ['3 provincies verloren aan Frankrijk', '5 provincies verloren', '3 provincies verloren aan Polen']); assert.match(JSON.stringify(r.gewoon), /5 provincies verloren\./); assert.deepEqual(errors, []);
 });
 
+test('veroverd land: hoe lang het bezet blijft ligt meteen vast, en een gast bij samen spelen schrijft niet in de spelstand', async t => {
+  const { ev, errors } = await open(t);
+  const r = await ev(`(()=>{ newGame('de', 1); onGameLoaded(true); G.paused = true; G.day = 40; declare('de', 'pl'); const p = owned('pl').find(q => ADJ[q].some(n => G.ctrl[n] === 'de')), terug = owned('de').find(q => ADJ[q].some(n => G.ctrl[n] === 'pl')); capture(p, 'de'); const vast = JSON.stringify(G.intD[p]);
+    capture(terug, 'pl'); capture(terug, 'de'); const eigen = (G.intD || {})[terug] === undefined; delete G.intD[p]; NET.rol = 'gast'; const duur = integNeed(p), gast = G.intD[p] === undefined; NET.rol = null; return {vast, moet:JSON.stringify([40, D().integ]), eigen, duur:duur === D().integ, gast}; })()`);
+  assert.equal(r.vast, r.moet); assert.deepEqual([r.eigen, r.duur, r.gast], [true, true, true]); assert.deepEqual(errors, []);
+});
+
 test('landnamen staan niet onder gebouwen, en Denemarken heet op de wereldkaart ook zo', async t => {
   const { page, ev, errors } = await open(t, { viewport: { width: 900, height: 640 } });
   await waitFor(page, 'O3A.ok && CV');
