@@ -87,3 +87,25 @@ test('telefoon: het spel start en de balk onderaan past', async t => {
   assert.ok(w <= 390, 'geen horizontale scroll');
   assert.deepEqual(errors, []);
 });
+
+test('telefoon: elke tik telt, ook snel achter elkaar en terwijl de tijd loopt', async t => {
+  const { page, errors, ev } = await open(t, { viewport: { width: 390, height: 844 }, mobile: true });
+  const cdp = await page.context().newCDPSession(page), wacht = ms => new Promise(r => setTimeout(r, ms));
+  const tik = async sel => {
+    const [x, y] = await ev(`(() => { const q = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return [q.left + q.width/2, q.top + q.height/2]; })()`);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await wacht(70);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await wacht(90);
+  };
+  const start = strat => ev(`(()=>{ SET.easy = ${!strat}; SET.strat = ${strat}; newGame('de', 1); onGameLoaded(true); if(SET.easy) ezTutOff(); G.fsHide = 1; clearToasts(); G.speed = 4; G.paused = false; })()`);
+  // vijf keer snel op Infanterie is vijf bestellingen
+  await start(true); await ev(`(()=>{ window.n = 0; const oud = ACT.rq; ACT.rq = (...a) => { window.n++; return oud(...a); }; UI.sheet = 'prod'; renderAll(); })()`);
+  for (let i = 0; i < 5; i++) await tik('#sheet [data-cmd="rq:inf"]');
+  await waitFor(page, 'window.n === 5', 3000);
+  // het legerpaneel wordt elke dag opnieuw getekend: een bevel mag daardoor niet verdwijnen
+  await ev(`(()=>{ UI.sheet = null; UI.army = null; declare('de', 'pl'); cmdDo('army:1'); renderAll(); })()`);
+  for (let i = 0; i < 8; i++) { const k = i % 2 ? 'vrij' : 'def'; await tik(`#armypanel [data-cmd="plan:1:${k}"]`); await waitFor(page, `armyBy(1).plan.k === '${k}'`, 2000); }
+  // Eenvoudig: de knoppen onderaan openen en sluiten
+  await start(false); await ev('renderAll()');
+  for (let i = 0; i < 6; i++) { await tik('#ezNav [data-eza="sheet:build"]'); await waitFor(page, `UI.ezSheet ${i % 2 ? '!==' : '==='} 'build'`, 2000); }
+  assert.deepEqual(errors, []);
+});

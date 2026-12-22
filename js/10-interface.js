@@ -126,10 +126,22 @@ function fade(el){ if(!el) return; el.classList.add('out'); setTimeout(() => el.
 /* ================= balk ================= */
 const ICON_PLAY = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
 const ICON_PAUSE = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6.5" y="5" width="3.6" height="14" rx="1"/><rect x="13.9" y="5" width="3.6" height="14" rx="1"/></svg>';
+/* ---- wat je indrukt blijft staan tot de klik binnen is ----
+   Balken en panelen worden elke dag opnieuw getekend. Gebeurt dat terwijl je vinger op een knop staat, dan verdwijnt die knop en gaat de tik
+   verloren; op een telefoon komt de klik bovendien pas een paar milliseconden ná het loslaten. Daarom wacht het vak onder je vinger even. */
+const DRUK = {el:null, t:0, mis:false}, DRUKV = '#hud > *,#strip,#sheet,#queue,#alerts,#armybar,#armypanel,#card,#olbar,#menu,#pickcard,#ezTop,#ezAdv,#ezSheet,#ezNav';
+const drukt = el => DRUK.el && DRUK.el.contains(el) ? DRUK.mis = true : false;   // 'mis': er is iets overgeslagen, na het loslaten opnieuw tekenen
+function drukVrij(){ clearTimeout(DRUK.t); DRUK.el = null; }
+function drukLos(){ drukVrij(); if(DRUK.mis){ DRUK.mis = false; renderAll(); } }
+addEventListener('pointerdown', e => { drukVrij(); DRUK.el = e.target.closest ? e.target.closest(DRUKV) : null; }, true);
+addEventListener('pointerup', () => { if(DRUK.el) DRUK.t = setTimeout(drukLos, 400); }, true);
+addEventListener('pointercancel', drukLos, true);   // een veeg om te scrollen eindigt met pointercancel, niet met pointerup
+addEventListener('click', () => { drukVrij(); if(DRUK.mis) setTimeout(drukLos); }, true);   // vóór alle andere: wat de knop doet mag meteen getekend worden
+
 function renderBar(){
   const pb = $('playBtn');
   const running = G && !G.paused && !G.over;
-  pb.innerHTML = running ? ICON_PAUSE : ICON_PLAY;
+  if(pb._r !== !!running){ pb._r = !!running; pb.innerHTML = running ? ICON_PAUSE : ICON_PLAY; }
   pb.classList.toggle('pulse', !!(G && G.paused && !G.over));
   pb.disabled = !G || !!G.over;
   { const d = G ? Math.floor(G.day) : 0, dh = G ? '<b>Dag ' + d + '</b><small>jaar ' + (Math.floor(d / 365) + 1) + '</small>' : ''; const de = $('date'); if(de._h !== dh){ de._h = dh; de.innerHTML = dh; } }
@@ -143,7 +155,7 @@ function renderBar(){
   const ens = G && !G.over ? enemiesOf(G.player) : [];
   const ms = ens.map(c => pct(meterOf(c)));
   const wsig = ens.map((c, i) => c + ':' + ms[i]).join(',');
-  if(wb.dataset.sig !== wsig){
+  if(wb.dataset.sig !== wsig && !drukt(wb)){
     wb.dataset.sig = wsig;
     wb.hidden = !ens.length;
     wb.title = ens.length ? 'In oorlog met ' + ens.map((c, i) => cname(c) + ' (geeft op ' + ms[i] + '%)').join(', ') : '';
@@ -190,7 +202,7 @@ function renderStatus(){
     + (aeM.m >= 1 ? cell('info', aeHot ? 'low' : '', SI.ae, Math.round(aeM.m) + '<em>/' + COAL_THR() + '</em>', 'agressie', 'Agressie: hoe bang andere landen voor je zijn (hoogste: ' + (aeM.who ? cname(aeM.who) : '—') + ').\nBij ' + COAL_THR() + ' of meer bij 3 landen tegelijk volgt een coalitie tegen jou.') : '')
     + (mM >= 0.4 ? cell('info', 'low', ic('vlag'), pct(mM) + '%', 'overgave', 'Je overgavemeter: bij 100% moet je capituleren of doorvechten tot het einde.') : '');
   el.hidden = false;
-  if(h !== statusSig){ statusSig = h; el.innerHTML = h; }
+  if(h !== statusSig && !drukt(el)){ statusSig = h; el.innerHTML = h; }
 }
 $('status').addEventListener('click', e => { if(!G) return; const c = e.target.closest('[data-go]'), k = c ? c.dataset.go : 'info'; sfx('tap'); UI.sheet = UI.sheet === k ? null : k; sheetSig = ''; renderAll(); });
 
@@ -225,20 +237,21 @@ function renderQueue(){
     acc += cost - q.p;
     const days = Math.ceil(acc / Math.max(0.1, n.ppd));
     const nm = it.kind === 'tech' ? it.name + ' ' + ROMAN[n.tech[it.tech] + 1] : it.name;
-    h += '<button class="qb glass' + (q.wait ? ' wait' : '') + (qArm === i ? ' arm' : '') + '" data-i="' + i + '" title="' + nm + ' · ' + (q.wait === 'air' ? 'luchtmachtlimiet bereikt: meer fabrieken nodig' : q.wait === 'slot' ? 'geen bouwplek vrij: verover of integreer land' : q.wait ? 'legerlimiet bereikt: meer mankracht nodig (verover en integreer land) of Mobilisatie' : '~' + days + ' d') + (q.at ? ' · ' + plek(q.at) : '') + ' · tik 2× om te annuleren" aria-label="' + nm + '">'
+    h += '<button class="qb glass' + (q.wait ? ' wait' : '') + (qArm === i ? ' arm' : '') + '" data-i="' + i + '" data-k="' + q.k + '" title="' + nm + ' · ' + (q.wait === 'air' ? 'luchtmachtlimiet bereikt: meer fabrieken nodig' : q.wait === 'slot' ? 'geen bouwplek vrij: verover of integreer land' : q.wait ? 'legerlimiet bereikt: meer mankracht nodig (verover en integreer land) of Mobilisatie' : '~' + days + ' d') + (q.at ? ' · ' + plek(q.at) : '') + ' · tik 2× om te annuleren" aria-label="' + nm + '">'
       + '<span class="fill" style="height:' + Math.round(100*q.p/cost) + '%"></span>' + qIcon(q.k)
       + '<span class="d">' + (q.wait ? '!' : days) + '</span></button>';
   });
   // lege wachtrij: je fabrieken staan stil; een knipperende knop opent Productie
   if(!n.q.length) h = '<button class="qb glass idle" data-i="-1" title="De wachtrij is leeg: je fabrieken staan stil. Open Productie (P)" aria-label="Wachtrij leeg: open Productie">' + ic('fab') + '<span class="d">leeg</span></button>';
-  if(h === qSig) return;
+  if(h === qSig || drukt(host)) return;
   qSig = h; host.innerHTML = h;
 }
 $('queue').addEventListener('pointerup', e => {
   const b = e.target.closest('.qb'); if(!b || !G) return;
   const i = +b.dataset.i;
   if(i < 0){ sfx('tap'); UI.sheet = 'prod'; sheetSig = ''; renderAll(); return; }
-  if(qArm === i){ nat(G.player).q.splice(i, 1); qArm = -1; }
+  const q = nat(G.player).q; if(!q[i] || q[i].k !== b.dataset.k){ qSig = null; return; }   // de rij schoof net op
+  if(qArm === i){ q.splice(i, 1); qArm = -1; }
   else { qArm = i; qArmT = performance.now(); }
   qSig = null; renderQueue(); sheetSig = '';
 });
@@ -250,7 +263,7 @@ const INTRO = [
   ['Oorlog met beleid', '<b>Rechtvaardig</b> een oorlog voor halve agressie. Neem steden met <b>sterren</b> in tot de vijand opgeeft.', ['vrede','ster','vlag']],
   ['Haal je doelen', 'Doelen en score staan in <b>Overzicht</b>. Speel zo lang je wilt.', ['doel','medaille','vlag']]
 ];
-let stripSig = null, stripPress = false;
+let stripSig = null;
 /* ---- eerste stappen: spelen in plaats van uitleggen. Vier dingen die je doet, met een vinkje zodra het gelukt is ---- */
 const FS = [
   {k:'prod', t:'Bouw iets', s:'Open Productie en tik een tegel', ic:'fab', done: () => nat(G.player).q.length > 0},
@@ -355,12 +368,10 @@ function renderStrip(){
     h += '<button class="btn sm ghost" data-act="clear" aria-label="Sluiten">×</button></div>';
   }
   el.hidden = !h;
-  if(h === stripSig || stripPress) return;
+  if(h === stripSig || drukt(el)) return;
   stripSig = h;
   el.innerHTML = h; fuxTitles(el);
 }
-$('strip').addEventListener('pointerdown', () => { stripPress = true; });
-{ const rel = () => { stripPress = false; sheetPress = false; }; addEventListener('pointerup', rel); addEventListener('pointercancel', rel); }   // een veeg om te scrollen eindigt met pointercancel, niet met pointerup
 $('strip').addEventListener('click', async e => {
   const b = e.target.closest('[data-act],[data-map]'); if(!b || b.disabled) return;
   sfx('tap');
@@ -447,7 +458,7 @@ $('strip').addEventListener('click', async e => {
 });
 
 /* ================= uitklapvel ================= */
-let sheetSig = '', sheetPress = false;
+let sheetSig = '';
 // ---- bouwstenen voor de interface: iconen en meters i.p.v. zinnen ----
 const pips = (v, n = 5) => { let h = '<span class="pips" aria-label="' + v + ' van ' + n + '">'; for(let i = 0; i < n; i++) h += '<i' + (i < v ? ' class="on"' : '') + '></i>'; return h + '</span>'; };
 const meter = (v, max, cls) => '<span class="meter' + (cls ? ' ' + cls : '') + '"><i style="width:' + Math.max(0, Math.min(100, 100*v/Math.max(1e-9, max))) + '%"></i></span>';
@@ -676,12 +687,11 @@ function renderSheet(){
     h += '<div class="foot"><button class="btn sm" data-act="focus">' + ic('prov') + 'Mijn land</button><button class="btn sm" data-act="intro">' + ic('info') + 'Snelstart</button>'
       + (UI.confirm === 'new' ? '<button class="btn sm war" data-act="new">Bevestig nieuw spel</button>' : '<button class="btn sm" data-act="new">' + ic('vlag') + 'Nieuw spel</button>') + '</div>';
   }
-  if(h === sheetSig || sheetPress) return;
+  if(h === sheetSig || drukt(el)) return;
   sheetSig = h;
   const st = el.scrollTop;
   el.innerHTML = h; fuxTitles(el); el.hidden = false; el.scrollTop = st;
 }
-$('sheet').addEventListener('pointerdown', () => { sheetPress = true; });
 $('sheet').addEventListener('change', e => {
   const i = e.target.closest('[data-set]'); if(!i) return;
   const k = i.dataset.set;
@@ -697,10 +707,10 @@ $('sheet').addEventListener('click', e => {
   const me = G && G.player; if(!me) return;
   const n = nat(me);
   const tb = e.target.closest('[data-tab]');
-  if(tb){ UI.sheet = tb.dataset.tab || null; UI.target = null; UI.armAct = null; UI.editT = null; sheetSig = ''; sheetPress = false; renderAll(); return; }
+  if(tb){ UI.sheet = tb.dataset.tab || null; UI.target = null; UI.armAct = null; UI.editT = null; sheetSig = ''; renderAll(); return; }
   if(e.target.closest('summary')){ setTimeout(() => { UI.od ||= {}; $('sheet').querySelectorAll('details[data-d]').forEach(d => UI.od[d.dataset.d] = d.open); sheetSig = ''; }, 0); return; }
   const ed = e.target.closest('[data-edit]');
-  if(ed){ UI.editT = +ed.dataset.edit; sheetSig = ''; sheetPress = false; renderAll(); return; }
+  if(ed){ UI.editT = +ed.dataset.edit; sheetSig = ''; renderAll(); return; }
   const tbn = e.target.closest('[data-tb]');
   if(tbn && !tbn.disabled && UI.editT != null){
     const [op, k2] = tbn.dataset.tb.split(':'), T = G.tmpl[UI.editT];
@@ -710,7 +720,7 @@ $('sheet').addEventListener('click', e => {
     T.name = autoName(T.comp); TPC = {};
     const tpk = 'p' + UI.editT, d2 = domOf(T.comp);
     for(const u of G.units) if(u.tp === tpk) u.t = d2;
-    qSig = null; sheetSig = ''; sheetPress = false; renderAll(); return;
+    qSig = null; sheetSig = ''; renderAll(); return;
   }
   const q = e.target.closest('[data-q]'), s = e.target.closest('[data-s]'), ral = e.target.closest('[data-rally]');
   const ng = e.target.closest('[data-neg]'), dl = e.target.closest('[data-deal]'), au = e.target.closest('[data-auto]'), ab = e.target.closest('[data-act]');   // niet 'act' noemen: zo heet de bevelfunctie
@@ -741,7 +751,7 @@ $('sheet').addEventListener('click', e => {
     else if(ab.dataset.act === 'tdone'){ UI.editT = null; }
     else if(ab.dataset.act === 'new'){ if(UI.confirm === 'new'){ UI.confirm = null; toPick(); return; } UI.confirm = 'new'; }
   }
-  sheetSig = ''; sheetPress = false; renderAll();
+  sheetSig = ''; renderAll();
 });
 
 function renderAll(){ renderBar(); renderStrip(); renderSheet(); renderEnd(); renderCard(); renderArmies(); renderOl(); overC.classList.toggle('targeting', !!UI.target); overDirty = true; }
@@ -914,7 +924,7 @@ $('sheet').addEventListener('click', e => {
   }
   else if(no && !no.classList.contains('off') && !e.target.closest('button') && !e.target.closest('summary') && negOpt(UI.neg) !== no.dataset.nopt){ UI.negOpt = no.dataset.nopt; fitDeal(); }
   else return;
-  sheetSig = ''; sheetPress = false; renderAll();
+  sheetSig = ''; renderAll();
 });
 // uitgeklapte provincielijsten blijven open als de kaart opnieuw wordt opgebouwd
 $('card').addEventListener('toggle', e => { const d = e.target; if(d && d.dataset && d.dataset.d) (UI.od ||= {})[d.dataset.d] = d.open; }, true);
@@ -1145,12 +1155,13 @@ function renderCard(){
     const left = Math.max(0, NTF_TTL - (G.day - (cd.day || 0)));
     h = '<button type="button" class="cmin" data-cmin="1" aria-expanded="' + !mini + '" title="' + (mini ? 'Openen' : 'Inklappen') + ' · vervalt over ' + left + ' d" aria-label="' + (mini ? 'Beslissing openen' : 'Beslissing inklappen') + '">' + (G.cards.length > 1 ? '<i>' + G.cards.length + '</i>' : '') + '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="' + (mini ? 'M7 9.5 12 14.5 17 9.5 18.4 10.9 12 17.3 5.6 10.9z' : 'M7 14.5 12 9.5 17 14.5 18.4 13.1 12 6.7 5.6 13.1z') + '"/></svg></button>' + h;
   }
-  if(h === cardSig) return;
-  cardSig = h; el.className = 'glass k-' + cd.k + ' dock ntf-top' + (mini ? ' mini' : ''); el.innerHTML = h; el.hidden = false; overDirty = true;
+  if(h === cardSig || drukt(el)) return;
+  cardSig = h; UI.cardOn = cardKey(cd); el.className = 'glass k-' + cd.k + ' dock ntf-top' + (mini ? ' mini' : ''); el.innerHTML = h; el.hidden = false; overDirty = true;
 }
 $('card').addEventListener('click', e => {
   if(G && cardOpen() && !ntfUrg(G.cards[0]) && !G.cards[0].open && !e.target.closest('button')){ sfx('tap'); G.cards[0].open = true; cardSig = ''; renderCard(); return; }   // tik op de ingeklapte regel: openen
   const b = e.target.closest('button'); if(!b || !G || !cardOpen()) return;
+  if(UI.cardOn !== cardKey(G.cards[0])){ cardSig = ''; renderCard(); return; }   // net op dit moment kwam er een andere beslissing voor in de plaats
   sfx('tap');
   if(b.dataset.cmin){ const cd = G.cards[0]; cd.open = !cd.open; cardSig = ''; renderCard(); return; }
   const c = UI.conf;

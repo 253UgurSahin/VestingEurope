@@ -152,7 +152,7 @@ function netDoe(van, seq, b){   // een bevel van een gast uitvoeren
   try{ r = ACT[k](...v); }catch(e){ console.warn('[Vesting Europa] bevel van een gast:', k, e); }finally{ NET.door = 0; NET.voor = false; }
   if(uc && !UI.conf && G.cards[0] && G.cards[0].k === 'conf' && cardKey(G.cards[0]) === c0) UI.conf = uc;   // de gastheer was zelf aan het onderhandelen over een andere vrede
   if(r !== false) netNa(k, v, van);
-  if(typeof r === 'number' || r === false) NET.res.push([van, seq, r]); overDirty = true; stripSig = null; cardSig = ''; sheetSig = sheetPress ? sheetSig : ''; renderAll();
+  if(typeof r === 'number' || r === false) NET.res.push([van, seq, r]); overDirty = true; stripSig = null; cardSig = ''; sheetSig = ''; renderAll();
 }
 // tabblad niet in beeld: de browser tekent dan niet, maar zolang er vrienden meespelen loopt het spel door op een eigen klok (js/klok.js)
 function netKlok(aan){ if(aan === !!NET.klok) return; if(NET.klok){ NET.klok.terminate(); NET.klok = null; return; } try{ NET.klok = new Worker('js/klok.js'); NET.klok.onmessage = netTik; NET.kt = netNu(); }catch(e){} }
@@ -211,7 +211,7 @@ function netToon(ks){   // de nieuwe stand laten zien (ks: wat er veranderd is),
   // mijn eigen bevelen die de gastheer nog niet heeft gedaan: nog een keer, zonder geluid of meldingen
   const mijn = NET.uit.filter(x => x[4]); if(mijn.length){ const uc = UI.conf, us = UI.sel; STIL = true; try{ for(const x of mijn) try{ ACT[x[2]](...x[3]); }catch(e){} }finally{ STIL = false; } if(uc) UI.conf = uc; UI.sel = us; NET.vuil = true; }
   if(G.cards.length > nk && !NET.klr.size) sfx('card'); if(G.won && !NET.won){ NET.won = true; UI.winShown = true; sfx('win'); } if(UI.army && !armyBy(UI.army)) UI.army = null;
-  newsSig = null; overDirty = true; if(!sheetPress) sheetSig = ''; if(!stripPress) stripSig = null; renderAll();
+  newsSig = null; overDirty = true; sheetSig = ''; stripSig = null; renderAll();
 }
 function netStuur(k, v){   // ACTNET: een bevel van mij, als gast
   if(!hasK(NETA, k)) return false; v = JSON.parse(JSON.stringify(v)); while(v.length && v[v.length - 1] === null) v.pop();
@@ -325,5 +325,5 @@ function renderOl(){   // balk bovenaan als de verbinding hapert of de ander weg
   else if(NET.rol && NET.hapert >= 2){ t = '<i class="oldr"></i>Geen verbinding, we proberen het opnieuw…'; knop = gast; }
   else if(gast && h1 && h1.w >= NET_WEG){ t = '<i class="oldr"></i>Wachten op ' + nm + '…'; knop = true; }
   const sure = UI.confirm === 'olzelf', h = !t ? '' : '<span>' + (sure ? 'Dit vervangt je eigen opgeslagen spel' : t) + '</span>' + (knop ? '<button type="button" class="btn sm' + (sure ? ' war' : ' pri') + '" data-cmd="ol:zelf">' + ic(sure ? 'check' : 'speel') + (sure ? 'Ja, vervang het' : 'Zelf verder') + '</button><button type="button" class="btn sm" data-cmd="ol:menu">' + ic('deur') + 'Hoofdmenu</button>' : '');
-  if(h === olSig) return; olSig = h; el.innerHTML = h; el.hidden = !h;
+  if(h === olSig || drukt(el)) return; olSig = h; el.innerHTML = h; el.hidden = !h;
 }

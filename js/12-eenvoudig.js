@@ -11,7 +11,7 @@
    ezSetH, ezSay en ezKey. Staat SET.easy uit, dan doet dit blok niets. */
 if(SET.easy == null) SET.easy = true;
 const ezMk = (id, tag, host) => { const el = document.createElement(tag); el.id = id; el.hidden = true; host.appendChild(el); return el; };
-const EZ = { top:ezMk('ezTop', 'header', document.body), adv:ezMk('ezAdv', 'div', $('dock')), sheet:ezMk('ezSheet', 'div', $('dock')), nav:ezMk('ezNav', 'nav', $('dock')), ring:ezMk('ezRing', 'div', document.body), sig:{}, press:false, conf:null, rec:null, advK:null, advV:null, topH:0 };
+const EZ = { top:ezMk('ezTop', 'header', document.body), adv:ezMk('ezAdv', 'div', $('dock')), sheet:ezMk('ezSheet', 'div', $('dock')), nav:ezMk('ezNav', 'nav', $('dock')), ring:ezMk('ezRing', 'div', document.body), sig:{}, conf:null, rec:null, advK:null, advV:null, topH:0 };
 EZ.nav.setAttribute('aria-label', 'Wat wil je doen'); EZ.adv.setAttribute('aria-label', 'Je generaal'); EZ.ring.setAttribute('aria-hidden', 'true');
 EZ.sheet.setAttribute('role', 'dialog'); EZ.sheet.setAttribute('aria-label', 'Keuzes');
 
@@ -356,7 +356,7 @@ function ezRingLoop(){ if(UI.ezTut && SET.easy && G){ ezRingAt(); requestAnimati
 /* ---- tekenen: balk, knoppen, adviseur en bladen (aangeroepen vanuit renderHud) ---- */
 // alleen opnieuw opbouwen als er iets veranderd is en er niet net op gedrukt wordt; de focus blijft op dezelfde knop
 function ezPut(el, k, h){
-  if(EZ.sig[k] === h || EZ.press) return;
+  if(EZ.sig[k] === h || drukt(el)) return;
   EZ.sig[k] = h;
   const act = document.activeElement, fa = act && el.contains(act) ? act.getAttribute('data-eza') : null, st = el.scrollTop;
   el.innerHTML = h; el.scrollTop = st;
@@ -621,7 +621,7 @@ function ezAct(a){
   else if(k === 'home'){ fitCountry(me); UI.ezSheet = null; }
   else if(k === 'fold') UI.ezFold = !UI.ezFold;
   else if(k === 'tut'){ if(v === 'next') UI.ezTut++; else if(v === 'again') ezTutStart(); else ezTutEnd(false); }
-  EZ.press = false; EZ.advK = null; sheetSig = ''; cardSig = ''; renderAll();
+  EZ.advK = null; sheetSig = ''; cardSig = ''; renderAll();
 }
 // tik op de kaart: een eenvoudig kaartje van dat land met dezelfde keuzes
 function ezProvince(p){
@@ -644,9 +644,6 @@ function ezKey(e, lk, tn){
   if(k === 'Enter' && tn !== 'BUTTON' && tn !== 'SUMMARY'){ const b = !EZ.adv.hidden && EZ.adv.querySelector('[data-ezadv]'); if(b){ e.preventDefault(); b.click(); return true; } }
   return 'fgc'.includes(lk);   // bevelen aan een selectie bestaan hier niet
 }
-for(const el of [EZ.top, EZ.nav, EZ.sheet, EZ.adv]) el.addEventListener('pointerdown', () => { EZ.press = true; });
-addEventListener('pointerup', () => { EZ.press = false; });
-addEventListener('pointercancel', () => { EZ.press = false; });
 document.addEventListener('click', e => {
   const t = e.target.closest ? e.target : null; if(!t) return;
   const m = t.closest('[data-ezmode]');

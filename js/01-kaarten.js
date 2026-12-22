@@ -5,7 +5,7 @@ addEventListener('wheel', e => { if(e.ctrlKey) e.preventDefault(); }, {passive:f
 addEventListener('keydown', e => { if((e.ctrlKey || e.metaKey) && ['+', '=', '-', '_', '0'].includes(e.key)) e.preventDefault(); }, true);
 for(const ev of ['gesturestart', 'gesturechange', 'gestureend']) addEventListener(ev, e => e.preventDefault(), {passive:false});
 addEventListener('touchmove', e => { if(e.touches && e.touches.length > 1 && !e.target.closest('#stage')) e.preventDefault(); }, {passive:false});
-{ let lastT = 0; addEventListener('touchend', e => { const t = performance.now(); if(t - lastT < 320 && !e.target.closest('#stage, input, textarea')) e.preventDefault(); lastT = t; }, {passive:false}); }
+{ let lastT = 0; addEventListener('touchend', e => { const t = performance.now(); if(t - lastT < 320 && !e.target.closest('#stage, input, textarea, button, a, label, summary, [data-cmd], [data-go], [data-nopt]')) e.preventDefault(); lastT = t; }, {passive:false}); }   // niet op knoppen: daar moet elke snelle tik tellen (vijf keer Infanterie is vijf divisies)
 const SVGNS = 'http://www.w3.org/2000/svg';
 
 /* ================= kaarten ================= */

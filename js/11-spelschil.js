@@ -95,7 +95,7 @@ const logRowH = (e, i, same) => '<button class="lrow ' + (e.k || '') + (e.p || e
 function renderNews(){
   const L = G.log || [], e = L[L.length - 1], el = $('news');
   const h = e ? ic((LOG_CAT[e.t] || LOG_CAT.info)[1]) + '<i>dag ' + e.d + '</i><span>' + esc(e.m) + '</span>' : '<i>Logboek</i><span>Nog geen nieuws van het front</span>';
-  if(h === newsSig) return;
+  if(h === newsSig || drukt(el)) return;
   const fresh = newsSig !== '' && !!e;
   newsSig = h; el.innerHTML = h; el.className = (e ? e.k : '') + (fresh ? ' fresh' : '');
   el.title = 'Laatste melding · klik voor het logboek (L)';
@@ -144,8 +144,8 @@ function renderAlerts(){
     const on = ids.length === UI.sel.size && ids.every(id => UI.sel.has(id));
     h += '<button class="al grp' + (on ? ' on' : '') + '" data-grp="' + k + '" data-tip="Legergroep ' + k + ': ' + ids.length + (ids.length === 1 ? ' divisie' : ' divisies') + '\nKlik = selecteren, nogmaals = ernaartoe · Alt+' + k + '" aria-label="Legergroep ' + k + '"><i>' + k + '</i><b>' + ids.length + '</b></button>';
   }
-  UI.alerts = al;
-  if(h === alSig) return;
+  if(h !== alSig && drukt(host)) return;   // UI.alerts hoort bij de knoppen die er staan
+  UI.alerts = al; if(h === alSig) return;
   alSig = h; host.innerHTML = h;
 }
 $('alerts').addEventListener('click', e => {
@@ -357,7 +357,7 @@ function hudSheet(el){
         : '<p class="help" style="margin:.2rem 0 0">' + (NET.rol === 'gast' ? 'Het spel wordt bij ' + esc(netNaam(1)) + ' opgeslagen.' : 'Je spel wordt vanzelf opgeslagen.') + '</p>')
       + '<div class="sec">' + ic('wiel') + 'Instellingen</div>' + settingsH();
   }
-  if(h === sheetSig || sheetPress) return true;
+  if(h === sheetSig || drukt(el)) return true;
   sheetSig = h;
   const st = hudK === k ? el.scrollTop : 0;
   el.innerHTML = h; fuxTitles(el); el.hidden = false; el.scrollTop = st; hudK = k;
@@ -388,7 +388,7 @@ $('sheet').addEventListener('click', e => {
   else if(hb) hudAct(hb.dataset.h);
   else if(ui){ SET.ui = +ui.dataset.ui; saveSettings(); applyUiScale(); }
   else return;
-  sheetSig = ''; sheetPress = false; renderAll();
+  sheetSig = ''; renderAll();
 });
 $('sheet').addEventListener('change', e => { const i = e.target.closest('[data-set2]'); if(i){ setChange(i, false); sheetSig = ''; } });
 
@@ -452,7 +452,7 @@ function renderMenu(mode){
       + mtil('file', 'schijf', 'Laden', 'Een spel laden dat je als bestand hebt bewaard') + mtil('set', 'wiel', 'Opties', 'Geluid, muziek, weergave en speelstijl') + mtil('how', 'info', 'Uitleg', 'De regels in het kort en alle sneltoetsen') + '</div>';
   }
   h += '</div>';
-  if(h === menuSig) return;
+  if(h === menuSig || drukt(el)) return;
   menuSig = h; el.innerHTML = h; el.hidden = false; if(pg === 'online') olVul(el);
 }
 async function pickDaily(){
@@ -535,7 +535,7 @@ function renderPick(mode){
       + (nb.length ? '<div class="pnb" title="Groen: zwakker dan jij. Rood: sterker">' + nb.slice(0, 12).map(x => '<button type="button" class="pkc" data-pc="' + x + '">' + dot(rel(x)) + '<span class="wn">' + esc(cname(x)) + '</span></button>').join('') + '</div>' : '') + (c ? '<div class="pkinfo">' + pickInfoH(c, UI.diff) + '</div>' : '') + '<p class="help pdesc">' + esc(DIFF[UI.diff].name + ': ' + DIFF[UI.diff].desc) + '</p></div>';
   }
   h += c ? '<button type="button" class="btn pri wide pgo" data-pk="start">' + ic('speel') + 'Speel</button>' : '<div class="foot"><button type="button" class="btn sm" data-pk="rnd" title="Een willekeurig land">' + ic('doel') + 'Verras me</button><button type="button" class="btn sm" data-pk="daily" title="Elke dag hetzelfde land en niveau voor iedereen">' + ic('tijd') + 'Uitdaging</button></div>';
-  if(h === pickSig) return;
+  if(h === pickSig || drukt(el)) return;
   const keep = pickSig !== null && el.dataset.c === (c || '');
   pickSig = h; const top = el.scrollTop; el.innerHTML = h; el.hidden = false; el.dataset.c = c || ''; el.scrollTop = keep ? top : 0;
   // nieuw land gekozen op de kaart: zorg dat het niet achter de landkaart ligt

@@ -336,7 +336,7 @@ p.help.fux-long{display:none} p.help.fux-long.fux-open{display:block}
 @media (max-width:899px){ .fsb span{display:none} .fsb{padding:.2rem .4rem} }
 
 /* geen browserzoom: knijpen zoomt de kaart (die regelt dat zelf), de rest van de pagina scrollt alleen */
-html,body{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+html,body{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%;text-size-adjust:100%} button,a,label,summary,[data-cmd],[data-go]{touch-action:manipulation}
 
 /* ================= HOI4-achtig: korrel, klinknagels, stencilkoppen, telegrampapier, stoffen vlaggen ================= */
 :root{
