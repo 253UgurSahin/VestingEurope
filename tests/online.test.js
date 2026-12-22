@@ -130,8 +130,8 @@ test('samen spelen: haperende verbindingen, herladen en twee bevelen tegelijk', 
   await uit(b); const ids = await b.ev(`(()=>{ const ids = G.armies[0].ids.slice(0, 2); UI.army = act('neu', ids); act('plan', UI.army, 'def', CN.de.cap); act('rq', 'tank', UI.army, 1); return ids; })()`), van = await a.ev(`act('neu', G.armies[1].ids.slice(0, 3))`);
   await aan(b); await waitFor(b.page, '!NET.uit.length && UI.army < 1e6'); const nr = await b.ev('UI.army'); assert.notEqual(nr, van);
   assert.deepEqual(await a.ev(`(()=>{ const x = armyBy(${nr}), y = armyBy(${van}); return [x.ids, x.plan.k, x.plan.at === CN.de.cap, y.plan.k, y.ids.length, G.rq.find(r => r.k === 'tank').a]; })()`), [ids, 'def', true, 'vrij', 3, nr]); await gelijk(a, b, 'na twee nieuwe legers');
-  // de gast is even weg terwijl de gastheer op pauze van alles verandert: bij terugkomst ziet hij alles
-  await uit(b); t.later(20000); await waitFor(a.page, '!netAnder().length && !NET.last'); await a.ev(`(()=>{ act('oorlog', 'pl'); act('eco', 'wapen'); for(let i = 0; i < 6; i++){ moveUnits(1); G.day++; dailyTick(); } renderAll(); })()`); await wacht(300);
+  // de gast is even weg terwijl de gastheer op pauze van alles verandert: bij terugkomst ziet hij alles (pas de klok verzetten als er echt niets meer van hem onderweg is)
+  await uit(b); await waitFor(b.page, 'NET.hapert > 0'); t.later(20000); await waitFor(a.page, '!netAnder().length && !NET.last'); await a.ev(`(()=>{ act('oorlog', 'pl'); act('eco', 'wapen'); for(let i = 0; i < 6; i++){ moveUnits(1); G.day++; dailyTick(); } renderAll(); })()`); await wacht(300);
   await aan(b); await waitFor(a.page, 'netAnder().length === 1'); await gelijk(a, b, 'na een pauze van de gast');
   // de gast geeft een bevel en herlaadt terwijl de gastheer even geen verbinding heeft: het bevel komt toch aan
   await uit(a); await waitFor(a.page, 'NET.hapert > 0'); await b.ev(`act('eco', 'bouw')`); await waitFor(b.page, 'NET.uit.length && NET.l >= NET.seq'); await b.page.reload(); await waitFor(b.page, 'typeof NET !== "undefined" && NET.rol === "gast" && NET.klaar'); await wacht(600);
