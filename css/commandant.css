@@ -44,7 +44,7 @@ body:not(.strat) #bar .so,body:not(.strat) .cm,body.strat .kl{display:none!impor
 .acsep{flex:none;width:1px;align-self:stretch;margin:.4rem .15rem;background:rgba(201,164,74,.4)}
 
 /* ---- bevelpaneel ---- */
-#armypanel{position:fixed;z-index:19;left:calc(var(--rail) + .6rem);bottom:calc(.75rem + var(--sab) + var(--abh, 4.6rem));display:flex;flex-wrap:wrap;align-items:center;gap:.4rem .9rem;max-width:min(80rem, calc(100vw - var(--rail) - 17rem));padding:.45rem .6rem}
+#armypanel{position:fixed;z-index:19;left:calc(var(--rail) + .6rem);bottom:calc(.75rem + var(--sab) + var(--abh, 4.6rem));display:flex;flex-wrap:wrap;align-items:center;gap:.4rem .9rem;max-width:min(80rem, calc(100vw - var(--rail) - 20.4rem));padding:.45rem .6rem}   /* 20.4rem: blijft vrij van de kaartknoppen en de kleine kaart rechts */
 .cpg{display:flex;align-items:center;gap:.55rem;min-width:0} .cpg .gport{flex:none} .cpg .fig.big{width:2.8rem;height:2.8rem}
 .cpn{display:grid;line-height:1.15;min-width:0} .cpn b{font:600 .95rem var(--f-ui);letter-spacing:.05em;color:var(--ac,var(--ink))} .cpn small{display:inline-flex;align-items:center;gap:.25rem;font:500 .76rem var(--f-ui);color:var(--dim);white-space:nowrap} .cpn small .ic{width:.8rem;height:.8rem;color:var(--accent)}
 .cpxp{display:block;height:2px;margin-top:.15rem;background:rgba(255,255,255,.14)} .cpxp i{display:block;height:100%;background:var(--accent)}
@@ -111,6 +111,7 @@ body.strat .dprow{grid-template-columns:auto minmax(3rem,1fr) auto 3.4rem 2.3rem
   body.strat #sheet{width:100%;max-height:calc(100vh - var(--hud-h) - var(--sat) - 5rem)} body.strat.has-sheet #armybar,body.strat.has-sheet #armypanel{display:none} body.strat.has-sheet #strip{display:none}
   .ttg{grid-template-columns:repeat(auto-fill, minmax(4.7rem, 1fr))} .tt small{font-size:.7rem}
   body.strat #mapui{top:calc(var(--hud-h) + var(--sat) + .5rem);bottom:auto} body.strat #alerts{left:8px;right:auto;top:calc(var(--hud-h) + var(--sat) + .5rem);justify-content:flex-start}
+  body.strat #toasts{top:calc(var(--hud-h) + var(--sat) + 5.4rem)}   /* onder de waarschuwingen en de kaartknoppen, zodat een melding die nooit afdekt */
 }
 .pg{position:absolute;left:12%;right:12%;bottom:.12rem;height:3px;background:linear-gradient(90deg, var(--ok) var(--p,0%), rgba(255,255,255,.14) 0)} #bar .ib{position:relative}
 
@@ -131,7 +132,8 @@ body.strat .dprow{grid-template-columns:auto minmax(3rem,1fr) auto 3.4rem 2.3rem
   body.strat #dock #sheet{box-sizing:border-box;position:fixed;left:var(--rail);top:calc(var(--hud-h) + var(--sat) + .5rem);bottom:0;max-height:none;height:auto;width:var(--side);border-radius:0;border:0;border-right:1px solid rgba(201,164,74,.35);box-shadow:.4rem 0 1.4rem rgba(0,0,0,.55);padding:.7rem .9rem 1rem}
   body.strat #dock{align-items:flex-start;padding-left:calc(var(--rail) + .6rem)} body.strat.has-sheet #dock{padding-left:calc(var(--rail) + var(--side) + .6rem)}
   body.strat #strip{margin-bottom:calc(var(--abh, 4.6rem) + .25rem);max-width:min(40rem, calc(100vw - var(--rail) - 18rem));justify-content:flex-start}
-  body.strat.has-sheet #armybar,body.strat.has-sheet #armypanel{left:calc(var(--rail) + var(--side) + .6rem);max-width:calc(100vw - var(--rail) - var(--side) - 17rem)}
+  body.strat.has-sheet #armybar,body.strat.has-sheet #armypanel{left:calc(var(--rail) + var(--side) + .6rem);max-width:calc(100vw - var(--rail) - var(--side) - 20.4rem)}
+  body.strat.has-sheet #strip{max-width:min(40rem, calc(100vw - var(--rail) - var(--side) - 20.4rem))}
   body.strat #alerts{left:calc(var(--rail) + .6rem);right:auto;top:calc(var(--hud-h) + var(--sat) + 1.9rem);flex-direction:row;max-width:50vw} body.strat.has-sheet #alerts{left:calc(var(--rail) + var(--side) + .6rem)}
 }
 /* meldingen als ronde knoppen */

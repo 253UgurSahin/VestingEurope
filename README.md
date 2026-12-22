@@ -4,34 +4,45 @@ Een grand-strategyspel in de browser over Europa en de wereld in 1936. Kies een 
 
 ## Spelen
 
-Geen buildstap en geen server-code: het spel is een statische website. Open het via een webadres (de kaarten worden met
-`fetch()` geladen, en een los bestand via `file://` blokkeert de browser):
+Het spel is een statische website zonder buildstap. Open het via een webadres (de kaarten worden met `fetch()` geladen, en
+een los bestand via `file://` blokkeert de browser):
 
 ```bash
-python3 -m http.server 8000
+npm start
 ```
 
-Open daarna http://localhost:8000.
+Open daarna http://localhost:8000. Er hoeft niets geïnstalleerd te worden, alleen Node is nodig. Dit servertje doet ook
+**samen spelen** op je eigen netwerk: het toont het adres dat de anderen openen. Alleen spelen kan met elke andere
+webserver, bijvoorbeeld `python3 -m http.server 8000`.
 
 ## Op je eigen hosting zetten (shared hosting)
 
 Upload de inhoud van de repo naar een map op je website (de hoofdmap of een submap, beide werken). Nodig zijn:
 `index.html`, `.htaccess`, `manifest.webmanifest`, `sw.js`, `robots.txt`, de vier kaartbestanden (`*.json`) en de mappen
-`css/`, `js/`, `fonts/` en `icons/`. Niet nodig: `.git`, `.github`, `tests/`, `tools/`, `README.md`.
+`css/`, `js/`, `fonts/`, `icons/`, `img/` en `online/`. Niet nodig: `.git`, `.github`, `tests/`, `tools/`, `README.md`, `package.json`.
 
-- Geen PHP, database of Node nodig; elke host die bestanden serveert werkt.
+- Alleen spelen werkt op elke host die bestanden serveert. **Samen spelen** vraagt PHP 7.4 of nieuwer (dat heeft bijna elke
+  shared hosting) en verder niets: geen database, geen instellingen. Zonder PHP zegt het spel dat online hier niet kan.
 - `.htaccess` (Apache, de meeste shared hosting) pakt de bestanden in (kaarten 4 tot 5 keer kleiner), regelt de cache en zet
   beveiligingsheaders. Ook zonder `.htaccess` werkt het spel; de beveiligingsregel (CSP) staat ook in `index.html` zelf.
 - Alles staat op je eigen server: ook de lettertypes (geen verzoeken naar Google of andere diensten).
 - Via https kan het spel geïnstalleerd worden als app en daarna offline gespeeld worden (service worker `sw.js`).
 - Opgeslagen spellen staan in de browser van de speler (per website).
+- Nieuwe versie uploaden: gewoon de bestanden overschrijven, spelers krijgen ze bij het volgende bezoek. Komen er bestanden bij, zet ze dan in de lijst in `sw.js` en verhoog daar `VERSIE`.
+
+### Hoe samen spelen werkt
+
+Het spel draait bij wie de kamer opent (de gastheer). De anderen, tot drie, doen mee met een code van zes tekens of een link,
+sturen bevelen en krijgen steeds alleen door wat er veranderd is. `online/relay.php` geeft alleen berichten door: het bewaart ze
+in de tijdelijke map van de server en ruimt een kamer op na drie uur stilte. Er zijn geen accounts en er wordt niets van
+spelers bewaard, behalve de naam die ze zelf invullen. De gastheer controleert elk bevel van een gast.
 
 ## Opbouw van de code
 
 | Map / bestand | Inhoud |
 |---|---|
 | `index.html` | alleen de pagina: kop, de vaste HTML-elementen, en de stijlen en scripts in volgorde |
-| `css/basis.css` · `css/eenvoudig.css` · `css/skin.css` · `css/fonts.css` | basisopmaak · eenvoudige stand · uiterlijk (tokens, militaire stijl, strategische stand) · lettertypes |
+| `css/basis.css` · `css/eenvoudig.css` · `css/skin.css` · `css/online.css` · `css/fonts.css` | basisopmaak · eenvoudige stand · uiterlijk (tokens, militaire stijl) · samen spelen · lettertypes |
 | `js/01-kaarten.js` | kaarten laden, landkleuren |
 | `js/02-regels.js` | spelregels, spelstand, gevechtswaarden |
 | `js/03-tijd.js` | dagelijkse tik, economie, luchtmacht, gevechten, oorlogsverloop |
@@ -47,6 +58,8 @@ Upload de inhoud van de repo naar een map op je website (de hoofdmap of een subm
 | `js/13c-opbouw.js` | Commandant, opbouw: troepen bestellen, bouwen, onderzoek, aanvoer |
 | `js/13d-scherm.js` · `js/13e-wereld.js` · `css/commandant.css` | Commandant, schermen: legerkaarten, opdrachtenbalk, Troepen, Opbouw en de kaart · Acties, Wereld en Overzicht |
 | `js/14-laden.js` · `js/15-effecten.js` · `js/16-hoofdlus.js` | laden en opslaan · effecten · start en hoofdlus |
+| `js/15b-online.js` · `js/klok.js` | samen spelen: kamer, verschillen sturen, bevelen van gasten controleren · klok die doorloopt als het tabblad van de gastheer op de achtergrond staat |
+| `online/relay.php` · `tools/server.js` | doorgeefluik voor samen spelen: op je hosting (PHP) · thuis en in de tests (Node, serveert ook het spel) |
 
 De scripts zijn gewone (geen module-)scripts die in deze volgorde laden en elkaars functies en variabelen delen.
 
@@ -66,21 +79,25 @@ npm test
 ```
 
 De tests (`tests/`) openen de echte pagina met CSP in Chromium: laden zonder fouten en zonder verzoeken naar andere sites,
-200 dagen spelen in alle drie de speelstijlen, start in 1939, eigen spel, opslaan en laden als bestand, opschonen van geladen
-tekst, foutmelding bij een ontbrekende kaart, telefoonformaat. Op GitHub draaien ze bij elke push (`.github/workflows/tests.yml`).
+200 dagen spelen in alle speelstijlen, start in 1939, eigen spel, opslaan en laden als bestand, opschonen van geladen tekst en
+beschadigde spellen, foutmelding bij een ontbrekende kaart, telefoonformaat, de opdrachten en de aanvalskans in Commandant, en
+samen spelen met twee browsers via beide doorgeefluiken (het PHP-deel wordt overgeslagen als PHP ontbreekt). Op GitHub draaien
+ze bij elke push (`.github/workflows/tests.yml`).
 
 ## Wat zit erin
 
-- **Drie speelstijlen**: *Eenvoudig* (standaard), *Volledig* en *Strategisch*, te kiezen bij de landkeuze en in Menu → Instellingen. In de eenvoudige stand lopen leger en productie automatisch, zie je alleen de voortgang naar de overwinning, je divisies en je fabrieken, en kies je via Aanvallen, Diplomatie en Productie. Een adviesregel noemt steeds een aanbevolen zet en leidt je door je eerste spel. De volledige stand toont alles hieronder.
-- **Strategisch** (zoals Hearts of Iron, maar compact; de generaal regelt alles zelf tenzij je ingrijpt):
-  - *Legers met generaals*: rang, eigenschap en ervaring; per leger een houding, een front en een slagplan (pijl naar een doelprovincie).
-  - *Productielijnen en uitrusting*: fabrieken op lijnen (wapens, artillerie, vrachtwagens, pantser, luchtafweer, vliegtuigen, schepen, civiel); divisies trainen 20 dagen uit de voorraad; herstel kost uitrusting.
-  - *Marine*: zeegebieden, vloten met admiraals (taak Auto, Overwicht, Konvooien of Escorte); overwicht op zee maakt landingen en oversteken sterker of zwakker; onderzeeboten kosten de vijand productie.
-  - *Zee en lucht op de kaart*: het water is verdeeld in zeegebieden met grenzen en namen; kaartmodus Zee kleurt ze naar overwicht (landen kan vanaf 50%); tik op zee voor het kaartje van dat gebied en stuur er een vloot heen. Kaartmodus Lucht toont waar jouw jagers sterker zijn (daar kunnen parachutisten springen); vanuit een provincie stuur je jagers, grondsteun of parachutisten.
-  - *Luchtmacht*: één kaart met de eskaders en een taak (Auto, Leger of Zee).
-  - *Schermen*: aparte schermen Leger, Lucht en Marine (overzicht plus de productielijnen voor dat onderdeel); bovenaan Productie een balk met de verdeling van je fabrieken.
-  - *Infrastructuur*: wegen van niveau 1 tot 5 per provincie (sneller rijden, meer aanvoer); kaartmodus Infrastructuur, tik op een eigen provincie om aan te leggen; de generaal legt zelf wegen naar het front.
-  - *Onderzoek*: acht richtingen met drie niveaus en twee onderzoeksplaatsen (drie vanaf 20 fabrieken); geen focusboom.
+- **Speelstijlen**, te kiezen bij de start en in Menu → Instellingen:
+  - *Eenvoudig* (standaard): leger en productie lopen automatisch, jij kiest via Aanvallen, Diplomatie en Productie. Een adviesregel noemt steeds een goede zet.
+  - *Commandant*: jij maakt de plannen voor je legers. Zie hieronder.
+  - *Klassiek* (onder Meer): alle schermen en cijfers van het oorspronkelijke spel, met de auto-generaal.
+- **Commandant**, alles met tekens en figuren in plaats van tekst:
+  - *Eén opdracht per leger*: **Vrij** (de generaal beslist), **Verdedig** (+25% verdediging en sneller ingraven) of **Aanval** (kies een doel op de kaart: het leger verzamelt, bereidt zich voor en stoot door, tot +40%). De kans die erbij staat is gemeten en klopt. *Blitz* kost 25 bevelpunten en maakt een aanval sneller, sterker en langer.
+  - *Hoe hoger het niveau, hoe meer jouw plannen tellen*: op Makkelijk en Normaal doet de vrije generaal bijna alles, op Moeilijk pakt hij alleen nog makkelijke prooien en op Zwaar houdt hij alleen stand.
+  - *Vijandelijke offensieven* worden aangekondigd met een pijl op de kaart en een aftelling. Stuur een leger, bouw een bunker of schiet een raket; loopt het offensief vast, dan is de vijand twee weken kwetsbaar voor een tegenaanval.
+  - *Troepen*: tik op een figuur en die komt in de rij, voor het leger dat je kiest. *Opbouw*: verdeel je productie over troepen, bouwen en onderzoek. De generaal vult lege rijen aan; dat kun je per onderdeel uitzetten.
+  - *Vloot en luchtmacht*: elk één kaart met een taak (auto, overwicht, konvooien; auto, leger, zee). Landen over zee kan vanaf 50% overwicht.
+  - *Eerste stappen*: een nieuw spel staat op pauze en leidt je in vier stappen naar je eerste aanval.
+- **Samen spelen** (alleen in Commandant): met maximaal vier spelers hetzelfde land leiden. Verdeel de legers, stuur korte seinen, en ga verder waar je was als de verbinding wegvalt.
 - **Vormgeving**: militair (veldgrijs en messing, stafkaart met raster, NAVO-tekens op de fiches; plaatjes kan ook in de instellingen) en compact, met een schaal die de schermhoogte volgt (telefoon tot 5K2K). Meldingen staan bovenaan, één tegelijk, en alleen wat jou direct raakt; de rest staat in het logboek. Beslissingen verschijnen ook bovenaan: dringende (overgave, eigen capitulatie, kernaanval) open en met pauze, voorstellen als één regel die je openklapt en die na 14 dagen vervalt.
 - **Twee kaarten**: Europa (324 provincies, 41 landen, met West-Rusland tot de Wolga, Turkije en Cyprus; de Krim hoort bij Oekraïne) en de wereld (1576 provincies, 175 landen). Elk land heeft een kleur die duidelijk verschilt van zijn buren; rivieren, steden, terrein en **oversteekplaatsen** (zeeroutes met ankers en veertekens) staan op de kaart.
 - **Kaartmodi** (toetsen 5–9): politiek, terrein, aanvoer, diplomatie, industrie. Minimap rechtsonder.
@@ -98,20 +115,20 @@ tekst, foutmelding bij een ontbrekende kaart, telefoonformaat. Op GitHub draaien
 |---|---|
 | Spatie | Pauze / doorgaan |
 | 1–4, + / − | Snelheid |
-| P / A / D / O / L | Productie, Acties, Diplomatie, Overzicht, Logboek |
+| P / A / D / O / L | Productie (Troepen), Acties, Diplomatie (Wereld), Overzicht, Logboek; in Commandant ook B voor Opbouw |
 | 5–9 | Kaartmodus |
 | Tab | Volgend gevecht of frontstuk |
 | Home | Naar je eigen land |
-| Shift+1…9 / Alt+1…9 | Legergroep opslaan / selecteren |
-| H / F / G | Selectie: halt, naar het front, terug naar de generaal |
 | Esc | Annuleren, sluiten, deselecteren |
 | ? | Alle sneltoetsen |
 
-## Bestanden
+In Commandant: Shift+1…9 kiest een leger; daarna T (aanval, kies het doel), Enter (nu beginnen), F (verdedigen), G (vrij),
+H (stop) en C (toon op de kaart). In Klassiek: Shift+1…9 / Alt+1…9 voor legergroepen, en H / F / G voor de selectie.
+
+## Kaartbestanden
 
 | Bestand | Inhoud |
 |---|---|
-| `index.html` | Het volledige spel (HTML, CSS en JavaScript) |
 | `europe.json` / `europe-hd.json` | Kaartdata Europa (standaard / hoge resolutie) |
 | `world.json` / `world-hd.json` | Kaartdata wereld (standaard / hoge resolutie) |
 

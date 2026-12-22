@@ -713,7 +713,7 @@ $('sheet').addEventListener('click', e => {
     qSig = null; sheetSig = ''; sheetPress = false; renderAll(); return;
   }
   const q = e.target.closest('[data-q]'), s = e.target.closest('[data-s]'), ral = e.target.closest('[data-rally]');
-  const ng = e.target.closest('[data-neg]'), dl = e.target.closest('[data-deal]'), au = e.target.closest('[data-auto]'), act = e.target.closest('[data-act]');
+  const ng = e.target.closest('[data-neg]'), dl = e.target.closest('[data-deal]'), au = e.target.closest('[data-auto]'), ab = e.target.closest('[data-act]');   // niet 'act' noemen: zo heet de bevelfunctie
   if(ral){ G.rally = ral.dataset.rally; }
   else if(q && !q.disabled){ n.q.push({k:q.dataset.q, p:0}); qSig = null; }
   else if(s && !s.disabled){
@@ -734,12 +734,12 @@ $('sheet').addEventListener('click', e => {
     const [k, v] = e.target.closest('[data-gen]').dataset.gen.split(':'), g = genCfg();
     if(k === 'mode') g.mode = v; else if(k === 'focus') g.focus = v || null; else if(k === 'prep') g.prep = v || null; else if(k === 'own') g[v] = !g[v];
   }
-  else if(act){
-    if(act.dataset.act === 'focus'){ fitCountry(me); }
-    else if(act.dataset.act === 'intro'){ UI.intro = 1; UI.sheet = null; G.paused = true; stripSig = null; }
-    else if(act.dataset.act === 'endcard'){ UI.winShown = true; G.paused = true; UI.sheet = null; }
-    else if(act.dataset.act === 'tdone'){ UI.editT = null; }
-    else if(act.dataset.act === 'new'){ if(UI.confirm === 'new'){ UI.confirm = null; toPick(); return; } UI.confirm = 'new'; }
+  else if(ab){
+    if(ab.dataset.act === 'focus'){ fitCountry(me); }
+    else if(ab.dataset.act === 'intro'){ UI.intro = 1; UI.sheet = null; G.paused = true; stripSig = null; }
+    else if(ab.dataset.act === 'endcard'){ UI.winShown = true; G.paused = true; UI.sheet = null; }
+    else if(ab.dataset.act === 'tdone'){ UI.editT = null; }
+    else if(ab.dataset.act === 'new'){ if(UI.confirm === 'new'){ UI.confirm = null; toPick(); return; } UI.confirm = 'new'; }
   }
   sheetSig = ''; sheetPress = false; renderAll();
 });
@@ -1199,6 +1199,7 @@ $('endcard').addEventListener('click', e => {
   const b = e.target.closest('[data-e]'); if(!b) return;
   sfx('tap');
   if(b.dataset.e === 'new'){ toPick(); }
+  else if(b.dataset.e === 'cmd'){ const c = G.player; toPick(); UI.pick = c; ezSetMode(2); return; }   // gewonnen in Eenvoudig: zelfde land, volgende speelstijl
   else if(b.dataset.e === 'menu'){ toMenu(); }
   else if(b.dataset.e === 'share'){
     const txt = 'Vesting Europa: ' + score() + ' punten (' + rankOf(score()) + ') met ' + cname(G.player) + ' op ' + DIFF[G.diff].name + (G.won ? ' — overwinning!' : '') + (G.daily ? ' · uitdaging van ' + G.daily : '') + ' · ' + location.href.split('#')[0];

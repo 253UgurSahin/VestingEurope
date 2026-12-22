@@ -205,7 +205,8 @@ function offH(o){
     + (n.ro > 0 && o.A && o.A[0] ? '<button type="button" class="btn" data-cmd="spec:rocket:' + o.A[0] + '"' + (ready(G.player, 'rocket') && validTarget(G.player, 'rocket', o.A[0]) ? '' : ' disabled') + tipA('Raket op hun verzamelplaats: breekt de voorbereiding') + '>' + ic('rocket') + 'Raket</button>' : '') + cbtn('toonp:' + (t || o.goal), 'oog', 'Toon op de kaart') + '</div>';
 }
 function cmdStripH(){   // null = de gewone strook van het spel
-  if(G.over || UI.winShown || UI.intro) return null; const T = UI.target || '', a = armyBy(UI.army);
+  if(G.over || UI.winShown || UI.intro) return null; const a = armyBy(UI.army); if(!a && UI.target && UI.target.startsWith('aim')) UI.target = null;   // geen leger meer (weggeklikt of opgeheven): dan ook geen doel kiezen
+  const T = UI.target || '';
   if(T.startsWith('b:')){ const k = T.slice(2), b = bldBest(k); return '<div class="ih">' + (BLD[k].o3 ? figH(BLD[k].o3) : '<i class="fig fi0">' + ic(BLD[k].ic) + '</i>') + '<span class="ihn"><b>' + BLD[k].nm + '</b><small>tik op een gele provincie</small></span><span class="chips">' + chipT('info', '', BLD[k].tip) + '</span><button class="xclose" data-cmd="notarget" aria-label="Klaar">×</button></div><div class="ia">' + (b ? '<button type="button" class="btn sm" data-cmd="bld:' + k + ':' + b + '"' + tipA('De beste plek volgens je staf') + '>' + ic('gen') + esc(plek(b)) + '</button>' : '<span class="mut">geen plek vrij</span>') + '<button type="button" class="btn sm pri" data-cmd="notarget">' + ic('check') + 'Klaar</button></div>'; }
   if(T === 'aim:att' && a) return '<div class="ih" style="--ac:' + a.col + '"><i class="acn">' + a.id + '</i><span class="ihn"><b>Kies het doel</b><small>tik op de kaart</small></span><button class="xclose" data-cmd="notarget" aria-label="Annuleer">×</button></div><div class="ia"><span class="cg war">' + (goalTips(a).map(([p, o]) => '<button type="button" class="ach gt" data-cmd="plan:' + a.id + ':att:' + p + '"' + tipA(plek(p) + ': ' + o.n + ' provincies ver\nKans met voorbereiding: ' + oddPct(o.k) + '%') + '><i class="cdot" style="background:' + colorOf(G.ctrl[p]) + '"></i>' + esc(plek(p)) + oddH(o.k) + '</button>').join('') || '<span class="mut">Tik op een land dat je wilt aanvallen</span>') + '</span></div>';
   if(T.startsWith('wijs:')) return '<div class="ih"><i class="fig fi0">' + ic(NETP[T.slice(5)][0]) + '</i><span class="ihn"><b>' + NETP[T.slice(5)][1] + '</b><small>tik op de kaart</small></span><button class="xclose" data-cmd="notarget" aria-label="Annuleer">×</button></div>';
@@ -304,7 +305,7 @@ function cmdHover(p){   // muis boven een provincie met een leger gekozen: wat g
 function cmdDo(v){
   const s = v.split(':'), k = s[0], n = +s[1], me = G.player;
   if(k === 'door'){ selArmy(n); UI.target = 'aim:att'; const a = armyBy(n); if(a) aimShow(a); }
-  else if(k === 'army'){ if(UI.army === n && !UI.info && !UI.sel.size && !UI.off){ UI.army = null; } else { selArmy(n); const a = armyBy(n), us = a && armyU(a); if(us && us.length){ const [x, y] = opAt(us), [sx, sy] = toScreen(x, y); if(sx < 40 || sy < 60 || sx > CW - 40 || sy > CH - 120) armyShow(a); } } }
+  else if(k === 'army'){ if(UI.army === n && !UI.info && !UI.sel.size && !UI.off){ selArmy(null); } else { selArmy(n); const a = armyBy(n), us = a && armyU(a); if(us && us.length){ const [x, y] = opAt(us), [sx, sy] = toScreen(x, y); if(sx < 40 || sy < 60 || sx > CW - 40 || sy > CH - 120) armyShow(a); } } }
   else if(k === 'fleet'){ const was = UI.fleet === n; selArmy(null); UI.fleet = was ? null : n; }
   else if(k === 'air'){ const was = UI.airp; selArmy(null); UI.airp = !was; }
   else if(k === 'close'){ selArmy(null); }

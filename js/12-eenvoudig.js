@@ -401,7 +401,7 @@ function ezEnd(){
   const h = '<div class="ez-end">' + (win ? ezIc('ster', 'ez-endi') : '<span class="ez-endg">' + EZ_GEN + '</span>') + '<b class="ez-ct">' + (win ? (G.total ? 'Totale overwinning' : 'Overwinning') : 'Je land is verslagen.') + '</b>'
     + '<p class="ez-cp">' + (win ? (G.total ? 'Heel ' + ezMapNm() + ' is van jou, op dag ' + G.total + '.' : 'Je hebt <b>' + ezShare() + '%</b> van ' + ezMapNm() + '.') : 'Je vijanden waren te sterk.') + '</p>'
     + '<p class="ez-cp">Je score: <b>' + sc + '</b> punten.' + medal + '</p><div class="ez-cb">'
-    + (win ? '<button type="button" class="kbtn go big wide" data-e="cont">' + (G.total ? 'Bekijk je rijk' : 'Speel verder') + '</button><button type="button" class="kbtn big wide" data-e="new">Nieuw spel</button>'
+    + (win ? '<button type="button" class="kbtn go big wide" data-e="cont">' + (G.total ? 'Bekijk je rijk' : 'Speel verder') + '</button><button type="button" class="kbtn gold big wide" data-e="cmd" title="Hetzelfde land, maar nu maak jij de plannen voor je legers">' + ezIc('zwaard') + '<span>Volgende stap: Commandant</span></button><button type="button" class="kbtn big wide" data-e="new">Nieuw spel</button>'
       : '<button type="button" class="kbtn go big wide" data-e="again">Opnieuw met ' + ezNm(G.player) + '</button><button type="button" class="kbtn big wide" data-e="new">Kies een ander land</button>')
     + '<button type="button" class="kbtn ghost wide" data-e="menu">Hoofdmenu</button></div></div>';
   if(EZ.endS !== h || !el.querySelector('.ez-end')){ EZ.endS = h; el.innerHTML = h; }

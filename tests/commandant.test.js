@@ -20,6 +20,14 @@ test('een nieuw spel beginnen met de knoppen, en de vier eerste stappen', async 
   assert.deepEqual(errors, []);
 });
 
+test('gewonnen in Eenvoudig: de knop naar de volgende stap opent hetzelfde land in Commandant', async t => {
+  const { page, errors, ev } = await open(t);
+  await ev(`(()=>{ SET.easy = true; SET.strat = false; newGame('nl', 0); onGameLoaded(true); ezTutOff(); G.won = G.day = 200; UI.winShown = true; G.paused = true; renderAll(); })()`);
+  await waitFor(page, `!$('endcard').hidden`); await page.click('#endcard [data-e="cmd"]');
+  assert.deepEqual(await ev('[!!G, UI.pick, SET.easy, SET.strat, UI.diff]'), [false, 'nl', false, true, 1]);
+  await page.click('[data-pk="start"]'); await waitFor(page, 'G && stratOn()'); assert.equal(await ev('G.player'), 'nl'); assert.deepEqual(errors, []);
+});
+
 test('op dag 0 ligt er nog geen oorlogsdoel klaar: meteen oorlog is een verrassingsaanval met een prijs', async t => {
   const { page, errors, ev } = await open(t); await ev(begin('de', 1)); await ev(`(()=>{ UI.info = CN.pl.cap; renderAll(); })()`);
   assert.deepEqual(await ev(`['just:pl', 'war:pl', 'decl:pl'].map(a => !!document.querySelector('[data-act="' + a + '"]'))`), [true, true, false]);
@@ -60,7 +68,19 @@ test('een plan van vóór de oorlog blijft staan, na de vrede stopt het; doelen 
   await ev(`(()=>{ makePeace('de', 'pl', true); (G.truce ||= {})[wk('de', 'pl')] = G.day + 300; })()`); await play(ev, 1); assert.equal(await ev('G.armies[0].plan.k'), 'def', 'na de vrede bereidt het leger niet eindeloos voor');
   // de camera staat ver weg: na 'Aanval' staat minstens het beste doel in het vrije deel van het scherm
   const zicht = await ev(`(()=>{ delete G.truce[wk('de', 'pl')]; declare('de', 'pl'); V.cx = 0; V.cy = 0; V.k = 0.3; UI.target = null; cmdDo('army:' + G.armies[0].id); V.cx = 0; V.cy = 0; V.k = 0.3; TW = null; cmdDo('aim:att'); if(TW){ Object.assign(V, TW.to); TW = null; } const v = vrijVak(); return goalTips(G.armies[0]).filter(x => inVak(x[0], v)).length; })()`);
-  assert.ok(zicht > 0, 'geen doel in beeld'); assert.deepEqual(errors, []);
+  assert.ok(zicht > 0, 'geen doel in beeld');
+  // tijdens het kiezen het leger wegklikken, of het leger verdwijnt: het kiezen stopt zonder fout
+  for (const weg of [`cmdDo('army:' + UI.army)`, `(G.armies = G.armies.filter(a => a.id !== UI.army), 1)`]) { await ev(`(()=>{ UI.target = null; UI.info = null; UI.army = null; cmdDo('army:' + G.armies[0].id); cmdDo('aim:att'); renderAll(); ${weg}; stripSig = null; renderAll(); })()`); assert.deepEqual(await ev('[UI.target, UI.army]'), [null, null]); }
+  assert.deepEqual(errors, []);
+});
+
+test('een vrede tekenen vanuit het overzicht, in Commandant en in Klassiek', async t => {
+  const { page, errors, ev } = await open(t);
+  for (const strat of [true, false]) {
+    await ev(`(()=>{ ${zaad(2)}; SET.easy = false; SET.strat = ${strat}; newGame('de', 1); onGameLoaded(true); G.paused = true; declare('de', 'pl'); G.day += 200; clearToasts(); UI.sheet = 'info'; UI.neg = 'pl'; sheetSig = ''; renderAll(); })()`);
+    await page.click('#sheet [data-deal^="white"]'); assert.equal(await ev(`atWar('de', 'pl')`), false, 'witte vrede getekend, strat ' + strat);
+  }
+  assert.deepEqual(errors, []);
 });
 
 test('troepen bestellen: de rij levert op volgorde en vult het gekozen leger aan', async t => {
