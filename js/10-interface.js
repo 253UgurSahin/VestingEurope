@@ -422,7 +422,6 @@ $('strip').addEventListener('click', async e => {
     else UI.confirm = a;
   }
   else if(a.startsWith('decl:')){ declare(G.player, a.slice(5)); }
-  else if(a.startsWith('sz:') || a.startsWith('szr:')){ const [k, fid, z] = a.split(':'), f = G.fleets.find(x => x.id === +fid); if(f){ act('vloot', f.id, 'z', +z); act('vloot', f.id, 'm', k === 'szr' ? 'raid' : 'sup'); sfx('order'); toast(f.nm + ' gaat naar ' + navZones()[+z].nm + (k === 'szr' ? ' (konvooien)' : ' (overwicht)'), 'good', 'fleet'); overDirty = true; baseDirty = true; AB.sig = ''; } }
   else if(a.startsWith('afi:') || a.startsWith('acas:')){ const [k, p] = a.split(':'), t = k === 'afi' ? 'fi' : 'cas'; UI.selAir = new Set(G.air.filter(w => w.c === G.player && w.t === t).map(w => w.id)); orderAir(p); UI.selAir = new Set(); overDirty = true; }
   else if(a.startsWith('apara:')){ const p = a.slice(6); let n = 0; for(const u of (UBY[G.player] || []).filter(u => u.t === 'para')) if(canDrop(u, p)){ doDrop(u, p); n++; } if(n) toast(n + ' divisies parachutisten landen in ' + P[p].n, 'good'); }
   else if(a.startsWith('fabq:')){
@@ -692,7 +691,7 @@ $('sheet').addEventListener('change', e => {
   sheetSig = '';
 });
 $('sheet').addEventListener('click', e => {
-  if(e.target.closest('.setrow')) return;   // instellingen: het change-event doet het werk, niet opnieuw renderen
+  if(e.target.closest('.setrow, [data-cmd]')) return;   // instellingen: het change-event doet het werk; data-cmd: zie 13d
   if(e.target.closest('button')) sfx('tap');
   const me = G && G.player; if(!me) return;
   const n = nat(me);

@@ -184,6 +184,39 @@ function opStep(o, us){
 
 /* ---- jouw legers: elke dag de opdracht uitvoeren ---- */
 const planSet = (a, p) => { a.plan = p; for(const id of a.ids){ const u = unitById(id); if(u){ u.man = false; u.hold = false; } } a.ord = null; if(p.k === 'att') p.c = G.player; DEFS = null; opIndex(); };
+/* Een bewaard, geladen of (online) ontvangen spel kan oude of kapotte gegevens bevatten. Alles wat Commandant leest wordt hier één keer
+   nagekeken: onbekende soorten, provincies en landen verdwijnen, getallen die geen getal zijn krijgen hun beginwaarde. */
+const hasK = (o, k) => (typeof k === 'string' || typeof k === 'number') && Object.prototype.hasOwnProperty.call(o, k);
+function cmdSane(){
+  const num = (v, d, lo, hi) => Number.isFinite(v) ? clamp(v, lo, hi) : d, arr = v => Array.isArray(v) ? v : [], isO = v => !!v && typeof v === 'object' && !Array.isArray(v), obj = v => isO(v) ? v : {};
+  const prov = p => hasK(P, p), provs = v => arr(v).filter(prov), hex = (v, d) => /^#[0-9a-f]{6}$/i.test(v) ? v : d;
+  const boss = (g, T) => { g = obj(g); g.nm = String(g.nm || 'Reserve').slice(0, 40); g.sk = Math.round(num(g.sk, 1, 1, 5)); if(!hasK(T, g.tr)) g.tr = Object.keys(T)[0]; g.xp = num(g.xp, 0, 0, 1e6); return g; };
+  const ids = v => arr(v).filter(Number.isFinite), uniq = L => { const s = new Set(); return L.filter(x => isO(x) && Number.isFinite(x.id) && !s.has(x.id) && s.add(x.id)); };
+  G.armies = uniq(arr(G.armies)); G.aid = G.armies.reduce((m, a) => Math.max(m, a.id), num(G.aid, 0, 0, 1e9));
+  G.armies.forEach((a, i) => {
+    a.nm = String(a.nm || a.id + 'e Leger').slice(0, 40); a.gen = boss(a.gen, GEN_TR); a.ids = ids(a.ids); a.col = hex(a.col, ARMY_COL[i % ARMY_COL.length]); if(a.mom != null) a.mom = num(a.mom, 0, 0, 1e6);
+    if(a.sec != null){ const s = {}; for(const p in obj(a.sec)) if(prov(p)) s[p] = num(a.sec[p], 1, 0, 99); a.sec = s; }
+    const o = a.plan; if(o == null) return;
+    if(!isO(o) || !hasK(ORD, o.k) || o.k === 'att' && !prov(o.goal)) a.plan = {k:'vrij'};
+    else if(o.k === 'def'){ if(!prov(o.at)) o.at = null; }
+    else if(o.k === 'att'){ o.st = o.st === 'go' ? 'go' : 'prep'; o.pr = num(o.pr, 0, 0, 1); if(o.st === 'go') o.m = num(o.m, 0.5, 0, 1); o.A = provs(o.A); o.rt = provs(o.rt); if(!o.rt.length){ o.rt = null; o.st = 'prep'; } }
+  });
+  if(G.fleets != null){
+    const nz = navZones().length; G.fleets = uniq(arr(G.fleets)); G.fid = G.fleets.reduce((m, f) => Math.max(m, f.id), num(G.fid, 0, 0, 1e9));
+    for(const f of G.fleets){ f.nm = String(f.nm || f.id + 'e Vloot').slice(0, 40); f.adm = boss(f.adm, ADM_TR); f.col = hex(f.col, '#8FB0C8'); const s = obj(f.ships); f.ships = {}; for(const t in NSHIP) f.ships[t] = num(s[t], 0, 0, 999); if(!hasK(NMODE, f.mode)) f.mode = 'auto'; if(!hasK(NMODE, f.task)) delete f.task; if(!Number.isInteger(f.zone) || f.zone < 0 || f.zone >= nz) f.zone = null; }
+  }
+  if(G.navy != null){ const o = obj(G.navy); G.navy = {}; for(const c in o) if(hasK(CN, c)){ const s = obj(o[c]); G.navy[c] = {}; for(const t in NSHIP) G.navy[c][t] = num(s[t], 0, 0, 999); } G.fleets ||= []; const r = obj(G.raid); G.raid = {}; for(const c in r) if(hasK(CN, c)) G.raid[c] = num(r[c], 0, 0, 1); }
+  if(G.rq != null){
+    G.rq = arr(G.rq).filter(x => isO(x) && hasK(RQ_D, x.k)).slice(0, 40); for(const x of G.rq){ x.p = num(x.p, 0, 0, 1e5); if(!Number.isFinite(x.a)) x.a = null; }
+    G.bq = arr(G.bq).filter(b => isO(b) && hasK(BLD, b.k) && prov(b.p)).slice(0, 40); for(const b of G.bq) b.pr = num(b.pr, 0, 0, 1e5);
+    const h = obj(G.bld); G.bld = {}; for(const p in h) if(prov(p) && isO(h[p])) G.bld[p] = h[p]; if(!hasK(ECO, G.eco)) G.eco = 'mix'; G.bank = num(G.bank, 0, 0, 1e5);
+  }
+  if(G.res != null){ const r = obj(G.res), lv = obj(r.lv), kp = obj(r.keep); r.lv = {}; r.keep = {}; for(const k in RES){ if(lv[k]) r.lv[k] = Math.round(num(lv[k], 0, 0, 3)); if(kp[k]) r.keep[k] = num(kp[k], 60, 0, 999); } r.slots = arr(r.slots).filter(s => isO(s) && hasK(RES, s.k)).slice(0, 4); for(const s of r.slots){ s.t = num(s.t, 60, 1, 999); s.d = num(s.d, s.t, 0, s.t); } if(r.sp != null) r.sp = num(r.sp, 0, 0, 1e5); G.res = r; }
+  if(G.infra != null){ const o = obj(G.infra); G.infra = {}; for(const p of PIDS) G.infra[p] = num(o[p], 2, 1, 5); }
+  G.off = uniq(arr(G.off)).filter(o => hasK(CN, o.c) && prov(o.goal)); for(const o of G.off){ o.ids = ids(o.ids); o.A = provs(o.A); o.rt = provs(o.rt); if(!o.rt.length) o.rt = [o.goal]; o.k = 'att'; o.st = o.st === 'go' ? 'go' : 'prep'; for(const k of ['pr', 'm', 'd0', 'dgo', 'see']) o[k] = num(o[k], 0, 0, 1e6); }
+  G.weak = arr(G.weak).filter(w => isO(w) && hasK(CN, w.c) && Number.isFinite(w.t)); for(const w of G.weak) w.ps = provs(w.ps);
+  if(G.airMode != null && !hasK(AMODE, G.airMode)) G.airMode = 'auto'; if(G.fs != null && !isO(G.fs)) G.fs = {};
+}
 function planClean(a){   // spel van een oudere versie: houding, front en slagplan worden een opdracht
   if(a.plan) return;
   const g = a.goal && P[a.goal] && G.ctrl[a.goal] !== G.player ? a.goal : null;

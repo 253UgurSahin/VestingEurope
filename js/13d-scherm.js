@@ -325,6 +325,7 @@ function cmdDo(v){
   else if(k === 'spec'){ if(act('spec', s[1], s[2])) sfx('order'); }
   else if(k === 'sp') specTap(s[1]);
   else if(k === 'am') act('lucht', s[1]); else if(k === 'fm') act('vloot', n, 'm', s[2]); else if(k === 'fs'){ const id = act('vloot', n, 's'); if(id) UI.fleet = id; } else if(k === 'fb'){ const id = act('vloot', n, 'b'); if(id) UI.fleet = id; }
+  else if(k === 'fz'){ const f = (G.fleets || []).find(x => x.id === n); if(f && act('vloot', n, 'z', +s[2])){ sfx('order'); toast(f.nm + ' → ' + navZones()[+s[2]].nm.replace('Zee bij ', ''), 'good', 'fleet'); } } else if(k === 'nosea') UI.seaz = null;
   else if(k === 'mode'){ setMode(mapMode() === s[1] ? 'pol' : s[1]); } else if(k === 'sheet'){ UI.sheet = UI.sheet === s[1] ? null : s[1]; }
   else if(k === 'info'){ UI.info = s[1]; jumpTo(s[1]); } else if(k === 'off'){ UI.off = n; UI.info = null; UI.sel = new Set(); const o = (G.off || []).find(x => x.id === n); if(o) jumpTo(o.rt && o.rt[0] || o.goal); }
   else if(k === 'fsc') fscDo(s[1]);

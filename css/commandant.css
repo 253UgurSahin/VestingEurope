@@ -21,7 +21,7 @@ body:not(.strat) #bar .so,body:not(.strat) .cm,body.strat .kl{display:none!impor
 .cb:focus-visible,.ac:focus-visible,.ord:focus-visible,.ach:focus-visible,.tt:focus-visible,.rqi:focus-visible,.bbt:focus-visible,.sw:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 /* legernummer als knop */
 .ach{display:inline-flex;align-items:center;gap:.3rem;height:2.1rem;padding:0 .5rem 0 .25rem;border:1px solid var(--ac,var(--a3));border-radius:var(--r-m);background:var(--a1);color:var(--ink);font:600 .85rem var(--f-ui);font-variant-numeric:tabular-nums;cursor:pointer;white-space:nowrap}
-.ach > i:not(.cdot),.acn{display:grid;place-items:center;min-width:1.3rem;height:1.3rem;padding:0 .2rem;background:var(--ac);color:#14130C;font:700 .85rem/1 var(--f-ui);font-style:normal;border-radius:1px}
+.ach > i:not(.cdot):not(.fig),.acn{display:grid;place-items:center;min-width:1.3rem;height:1.3rem;padding:0 .2rem;background:var(--ac);color:#14130C;font:700 .85rem/1 var(--f-ui);font-style:normal;border-radius:1px}
 .ach > b:first-child{padding-left:.25rem} .ach:hover{background:var(--a3)} .ach.on{background:rgba(201,164,74,.24);box-shadow:inset 0 0 0 1px var(--ac,var(--accent))} .ach.gt{padding-left:.5rem}
 /* schakelaar met generaal: laat hem dit deel doen */
 .shk .sw,.sec .sw,.sw[data-cmd]{display:inline-flex;align-items:center;gap:.3rem;width:auto;height:1.7rem;padding:0 .4rem;border:1px solid var(--a3);border-radius:1rem;background:rgba(0,0,0,.25);color:var(--dim);cursor:pointer}

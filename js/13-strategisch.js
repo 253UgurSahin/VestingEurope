@@ -17,7 +17,7 @@ function stratGen(){
 function stratNewArmy(ids){ G.aid = (G.aid || 0) + 1; return {id:G.aid, nm:G.aid + 'e Leger', gen:stratGen(), ids:ids.slice(), plan:{k:'vrij'}, col:ARMY_COL[(G.aid - 1) % ARMY_COL.length]}; }
 function stratInit(){
   if(!G) return;
-  G.armies ||= [];
+  cmdSane();
   const me = G.player;
   if(!G.armies.length){   // begin: twee legers, verdeeld van west naar oost
     const us = G.units.filter(u => u.c === me).sort((a, b) => P[a.loc].a[0] - P[b.loc].a[0]), h = Math.ceil(us.length / 2);
@@ -381,22 +381,16 @@ function drawSeaNames(ctx, u1){
   ctx.restore();
 }
 // kaartje van een zeegebied: wie is er sterk, waar zijn je vloten, en stuur er een vloot heen
-function seaCardH(id){
-  const me = G.player, z = navZones()[id]; if(!z) return '';
-  if(!ZP) navCalc();
-  const {A, X} = seaSides(id), s = A + X >= 0.5 ? A / (A + X) : null, zp = ZP.zp[id] || {};
-  const pw = Object.entries(zp).filter(e => e[1] >= 0.3).sort((a, b) => b[1] - a[1]).slice(0, 5);
-  let chips = '<span class="chip2 ' + (s == null ? '' : s >= 0.5 ? 'good' : 'hot') + '" title="Overwicht: jij en wie met jouw vijanden vecht, tegen je vijanden. Landingen over deze zee kunnen vanaf 50%.">' + ic('vloot') + (s == null ? 'niemand' : Math.round(s * 100) + '% overwicht') + '</span>'
-    + pw.map(([n, v]) => '<span class="chip2' + (atWar(me, n) ? ' hot' : '') + '" title="Vloot en vliegtuigen in de buurt"><span class="cdot" style="background:' + colorOf(n) + '"></span>' + esc(n === me ? 'Jij' : cname(n)) + ' ' + Math.round(v) + '</span>').join('');
-  let h = '<div class="sel"><span class="sb"><b>' + esc(z.nm) + '</b></span><span class="chips">' + chips + '</span></div><div class="acts">';
-  const here = (G.fleets || []).filter(f => f.zone === id && f.mode !== 'esc');
-  if(here.length) h += '<span class="chip2 good">' + ic('vloot') + here.map(f => esc(f.nm)).join(', ') + '</span>';
-  for(const f of (G.fleets || []).filter(f => !(f.zone === id && f.mode === 'sup'))){
-    const subs = (f.ships.sub || 0) >= shipN(f.ships) * 0.6;
-    h += '<button class="btn two" data-act="' + (subs ? 'szr:' : 'sz:') + f.id + ':' + id + '" title="' + esc(f.nm + (subs ? ': konvooien aanvallen in dit gebied' : ': overwicht bevechten in dit gebied')) + '">' + ic(subs ? 'sub' : 'vloot') + '<span>' + esc(f.nm) + ' hierheen<small>' + Math.round(shipN(f.ships)) + ' schepen · ' + (subs ? 'konvooien' : 'overwicht') + '</small></span></button>';
-  }
-  if(!(G.fleets || []).length) h += '<span class="chip2">Geen vloot: bouw schepen in Marine</span>';
-  return h + '<button class="btn sm ghost" data-act="clear" aria-label="Sluiten">×</button></div>';
+function seaCardH(id){   // tik op zee: wie heeft hier de baas, en welke vloot stuur je erheen?
+  const me = G.player, z = navZones()[id]; if(!z) return ''; if(!ZP) navCalc();
+  const {A, X} = seaSides(id), s = A + X >= 0.5 ? A/(A + X) : null, zp = ZP.zp[id] || {}, pw = Object.entries(zp).filter(e => e[1] >= 0.3).sort((x, y) => y[1] - x[1]).slice(0, 4);
+  const fl = (G.fleets || []).filter(f => shipN(f.ships) >= 0.5);
+  return '<div class="ih"><i class="fig fi0">' + ic('vloot') + '</i><span class="ihn"><b>' + esc(z.nm.replace('Zee bij ', '')) + '</b><small>zeegebied</small></span><span class="chips">'
+    + (s == null ? '' : chipT('schild', Math.round(100*s) + '%', 'Overwicht op zee: jij en je medestanders tegen je vijanden\nLanden over deze zee kan vanaf 50%', s >= 0.5 ? 'good' : 'hot'))
+    + pw.map(([n, v]) => '<span class="chip2' + (atWar(me, n) ? ' hot' : '') + '" data-tip="Schepen en vliegtuigen van ' + esc(cname(n)) + ' in de buurt"><i class="cdot" style="background:' + colorOf(n) + '"></i>' + Math.round(v) + '</span>').join('')
+    + '</span><button class="xclose" data-cmd="nosea" aria-label="Sluiten">×</button></div><div class="ia">'
+    + (fl.length ? '<span class="cg"' + tipA('Welke vloot vaart hierheen?') + '>' + ic('pijl') + fl.slice(0, 6).map(f => '<button type="button" class="ach' + (f.zone === id && f.mode !== 'esc' ? ' on' : '') + '" data-cmd="fz:' + f.id + ':' + id + '" style="--ac:' + f.col + '"' + tipA(f.nm + ': ' + Math.round(shipN(f.ships)) + ' schepen') + '>' + figH(fleetFig(f), 'mini') + '<b>' + Math.round(shipN(f.ships)) + '</b></button>').join('') + '</span>'
+      : '<span class="cpt mut">Geen vloot</span>') + cbtn('sheet:prod', 'plus', 'Schepen bouwen') + '</div>';
 }
 // kaartmodus Lucht: groen waar jouw jagers sterker zijn (parachutisten kunnen springen), rood waar die van de vijand dat zijn
 function airFill(p, c, j){
