@@ -64,10 +64,14 @@ function o3top(p, k){
   const b = o3bld(k)*clamp(pw/90, 0.62, 1)*(ct.startsWith('stad') ? 0.88 : 1); return b < 33*REM/16 ? 0 : b*O3BH[ct];   // te klein is alleen een vlek: dan liever de ster of de stip
 }
 const o3city = p => CAPS.has(p) && CN[P[p].c].cap === p ? 'hoofdstad' : STAR[p] >= 3 ? 'grootstad' : STAR[p] >= 2 ? ['stad', 'stad2', 'stad3'][Math.floor(fxjHash(p)*7) % 3] : '';
-// de vakken op het scherm waar stadsgebouwen staan (bij een hoofdstad met ruimte voor de naam erboven, en eronder voor het leger): landnamen wijken daarvoor uit
+// de vakken op het scherm waar stadsgebouwen staan (met eronder ruimte voor het leger) en, erboven, de stadsnaam met de sterretjes: landnamen wijken daarvoor uit
 function objVakken(cam, bw, bh){
-  const k = cam.k, uit = []; if(!o3on() || k > O3BK) return uit;
-  for(const p of STARP){ const a = P[p].a, X = (a[0] - cam.cx)/k + bw/2, Y = (a[1] - cam.cy)/k + bh/2; if(X < -400 || X > bw + 400 || Y < -120 || Y > bh + 120) continue; const h = o3top(p, k), ct = h && o3city(p); if(h){ const b = h/O3BH[ct]; uit.push([X - b*0.46, Y - h - (ct === 'hoofdstad' ? 14*REM/16 : 0), X + b*0.46, Y + b*0.24 + (G ? 34*REM/16 : 0)]); } }
+  const k = cam.k, u = REM/16, ez = SET.easy && !!G, nm = (G && !ez ? 20 : 13)*u, uit = []; if(!o3on() || k > O3BK) return uit;
+  for(const p of STARP){
+    const a = P[p].a, X = (a[0] - cam.cx)/k + bw/2, Y = (a[1] - cam.cy)/k + bh/2; if(X < -400 || X > bw + 400 || Y < -120 || Y > bh + 120) continue;
+    const h = o3top(p, k); if(!h) continue; const ct = o3city(p), b = h/O3BH[ct];
+    uit.push([X - b*0.46, Y - h, X + b*0.46, Y + b*0.24 + (G ? 34*u : 0), 1.8]); if(k < 0.52 && (!ez || ct === 'hoofdstad')){ const hw = (cityName(p).length*2.8 + 9)*u; uit.push([X - hw, Y - h - nm, X + hw, Y - h, 0.6]); }   // het laatste getal is het gewicht: een stadsnaam kan zelf nog opschuiven, een gebouw dekt de landnaam echt af
+  }
   return uit;
 }
 let O3HV = null, O3HVD = null;

@@ -147,7 +147,7 @@ function computePolitical(){
     let best = a.ps[0], bd = Infinity;
     for(const p of a.ps){ const d = (P[p].a[0]-cx)**2 + (P[p].a[1]-cy)**2; if(d < bd){ bd = d; best = p; } }
     const inside = bd < 900;
-    LABELS.push({x: inside ? cx : P[best].a[0], y: inside ? cy : P[best].a[1], fs: clamp(Math.sqrt(a.ar)*kf, minFs, 30), t: cname(c).toUpperCase()});
+    LABELS.push({c, x: inside ? cx : P[best].a[0], y: inside ? cy : P[best].a[1], fs: clamp(Math.sqrt(a.ar)*kf, minFs, 30), t: cname(c).toUpperCase()});
   }
   mapDirty = false; POLSTALE = false;
 }
@@ -715,9 +715,11 @@ function drawCities(ctx, cam, bw, bh, x0, y0, x1, y1, taken, part){
   }
 }
 // landnamen: groot, gespatieerd, met een donkere rand zodat ze op elke kleur leesbaar zijn; geeft de bezette vakken terug
-// Staat er een 3D-gebouw of een andere landnaam op de plek van de naam, dan schuift hij net genoeg omhoog of omlaag.
+// Staat er een 3D-gebouw, een stadsnaam of een andere landnaam op de plek van de naam, dan schuift hij net genoeg omhoog of omlaag.
 let LPOS = {L:null, id:'', l:[]};
 const labelFont = (ctx, fs) => { ctx.font = '700 ' + fs.toFixed(1) + 'px ' + FONT_UI; if('letterSpacing' in ctx) ctx.letterSpacing = (fs*0.09).toFixed(1) + 'px'; };
+// welk deel van de naam ligt op deze plek boven een ander land? Oneindig als er niets boven het eigen land ligt: zo belandt een naam nooit bij de buren (boven zee mag wel)
+const naamVreemd = (l, x, y, w, cam, bw, bh) => { let eigen = 0, ander = 0; for(const f of [-0.4, -0.2, 0, 0.2, 0.4]){ const p = fxeProvAt((x + f*w - bw/2)*cam.k + cam.cx, (y - bh/2)*cam.k + cam.cy); if(p) ownerNow(p) === l.c ? eigen++ : ander++; } return ander && !eigen ? Infinity : ander/5; };
 function labelPos(ctx, cam, bw, bh, weer){   // weer = bij het bijwerken van één provincie: dezelfde plekken als toen de hele kaart getekend werd
   const id = [cam.cx, cam.cy, cam.k, bw, bh].join(); if(weer && LPOS.L === LABELS && LPOS.id === id) return LPOS.l;
   const uit = [], vak = typeof objVakken === 'function' ? objVakken(cam, bw, bh) : [];
@@ -726,9 +728,9 @@ function labelPos(ctx, cam, bw, bh, weer){   // weer = bij het bijwerken van é�
     if(fs < 7.5 || x < -300 || x > bw + 300 || y < -60 || y > bh + 60) continue;
     const deep = fs > 34;   // ver ingezoomd: de landnaam mag de steden en fiches niet overschreeuwen
     if(!deep){
-      labelFont(ctx, fs); w = ctx.measureText(l.t).width; const h = fs*0.84, M = clamp(fs*1.3, 22, 40), na = vak.filter(v => v[0] < x + w/2 && v[2] > x - w/2 && v[1] < y0 + h/2 + M && v[3] > y0 - h/2 - M);
-      const vol = q => { let n = 0; for(const v of na){ const ox = Math.min(x + w/2, v[2]) - Math.max(x - w/2, v[0]), oy = Math.min(q + h/2, v[3]) - Math.max(q - h/2, v[1]); if(oy > 0) n += ox*oy; } return n/(w*h); };   // welk deel van de naam bedekt is
-      let best = na.length ? vol(y0) : 0; if(best > 0.02) for(let d = 4; d <= M; d += 4) for(const e of [d, -d]){ const c = vol(y0 + e) + d*0.0035; if(c < best){ best = c; y = y0 + e; } }
+      labelFont(ctx, fs); w = ctx.measureText(l.t).width; const h = fs*0.84, M = clamp(fs*1.3, 22, 40), MM = M + 30*REM/16, na = vak.filter(v => v[0] < x + w/2 && v[2] > x - w/2 && v[1] < y0 + h/2 + MM && v[3] > y0 - h/2 - MM);
+      const vol = q => { let n = 0; for(const v of na){ const ox = Math.min(x + w/2, v[2]) - Math.max(x - w/2, v[0]), oy = Math.min(q + h/2, v[3]) - Math.max(q - h/2, v[1]); if(oy > 0) n += ox*oy*(v[4] || 1); } return n/(w*h); };   // welk deel van de naam bedekt is
+      let best = na.length ? vol(y0) : 0; if(best > 0.02) for(let d = 4; d <= MM; d += 4) for(const e of [d, -d]){ let c = vol(y0 + e) + d*0.0035 + Math.max(0, d - M)*0.002; if(c < best && d > 12) c += naamVreemd(l, x, y0 + e, w, cam, bw, bh)*0.15; if(c < best){ best = c; y = y0 + e; } }
       vak.push([x - w/2, y - h/2, x + w/2, y + h/2]);
     }
     uit.push({t:l.t, fs, x, y, w, deep});
