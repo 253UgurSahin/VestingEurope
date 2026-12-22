@@ -690,6 +690,7 @@ function drawCities(ctx, cam, bw, bh, x0, y0, x1, y1, taken, part){
       for(const d of [0, -14*u, -23*u]) if(!hit(sx - hw, sy + d - fs*0.6, sx + hw, sy + d + fs*0.6)){ oy = d; ok = true; break; }
       if(!ok){ name = ''; tw = 0; }
     }
+    if(G && !ez) taken.push([sx - STAR[p]*3.4*u, sy + 7*u, sx + STAR[p]*3.4*u, sy + 15*u]);   // de sterretjes onder de naam (09-tekenen.js): daar komt geen andere naam overheen
     const stil = !cap && geb(p) > 0; if(stil && !name) continue;   // het gebouw zelf wijst de stad al aan
     const mx = stil ? sx - tw/2 - r - 3.5*u : name ? sx - (tw + r + 4*u)/2 + r/2 : sx, syy = sy + oy;
     if(name) taken.push([sx - (tw + r)/2 - 4*u, syy - fs*0.6, sx + (tw + r)/2 + 4*u, syy + fs*0.6]); else taken.push([mx - r, syy - r, mx + r, syy + r]);

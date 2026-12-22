@@ -225,7 +225,8 @@ function o3render(mesh, o){
     const h = j*S + i, k = h*5, a0 = r[k+4]; let e = 0, sh = 0;
     if(a0 < 0.999){
       if(lw > 0){ for(let y = -LW; y <= LW; y++) for(let x = -LW; x <= LW; x++){ const a = i + x, b = j + y; if(a < 0 || b < 0 || a >= S || b >= S) continue; const d = Math.hypot(x, y); if(d < lw + 0.5) e = Math.max(e, sol[b*S + a]*Math.min(1, lw + 0.5 - d)); } e *= o.randje ?? .5; }
-      if(!o.noshadow){ const X = (i + 0.5 - X0)/s1, z = -(Y0 - j - 0.5)/s1/sp; if(Math.hypot(X, z) < R*2.4){ const zon = 1 - lit(X, 0, z, 4, 3), op = lift ? 0 : 1 - hemel(cw*X - sw*z, 0, sw*X + cw*z, 0, 1, 0); sh = 1 - (1 - zon*(o.sh ?? 0.46))*(1 - .62*Math.pow(op, 1.25)); } }
+      if(!o.noshadow){ const X = (i + 0.5 - X0)/s1, z = -(Y0 - j - 0.5)/s1/sp; if(Math.hypot(X, z) < R*2.4){ const zon = 1 - lit(X, 0, z, 4, 3), op = lift ? 0 : 1 - hemel(cw*X - sw*z, 0, sw*X + cw*z, 0, 1, 0); sh = 1 - (1 - zon*(o.sh ?? 0.46))*(1 - .62*Math.pow(op, 1.25)); }
+        const rd = Math.min(i, j, S - 1 - i, S - 1 - j)/(S*0.13); if(rd < 1) sh *= rd*rd*(3 - 2*rd); }   // de schaduw dooft uit voor de rand van het plaatje: anders zie je op een egale kaart een vaag vierkant
     }
     const a = 1 - (1 - a0)*(1 - e)*(1 - sh); r[k+4] = a; if(a > 0) for(let q = 0; q < 4; q++) r[k+q] /= a;
   }

@@ -20,7 +20,13 @@ function vuurBeeld(k, i){
   g.uniform2f(u.uKring, o.kring || 0, o.stijg || 0); g.drawArrays(g.TRIANGLES, 0, 3);
   const f = document.createElement('canvas'); f.width = W; f.height = H; const x = f.getContext('2d'); x.imageSmoothingQuality = 'high';
   if(v.puin) vuPuin(x, v, t, W, H, 0); x.drawImage(c, 0, 0, W, H); if(v.puin) vuPuin(x, v, t, W, H, 1);
-  if(v.na) v.na(x, t, i, W, H); return f;
+  if(v.na) v.na(x, t, i, W, H); vuRand(x, W, H, H*Math.min(.13, (1 - v.voet[1])*.8)); return f;
+}
+// naar de randen van het beeldje uitdoven (onderaan over een strook van r punten): anders eindigt een stofwolk op de grond in een rechte snede
+function vuRand(x, W, H, r){
+  x.globalCompositeOperation = 'destination-in';
+  for(const [n, a, b, g] of [[H, 3, r, x.createLinearGradient(0, 0, 0, H)], [W, 3, 3, x.createLinearGradient(0, 0, W, 0)]]){ g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1/n, 'rgba(0,0,0,0)'); g.addColorStop((1 + a)/n, '#000'); for(let i = 0; i <= 8; i++){ const q = i/8; g.addColorStop(1 - (1 + b*(1 - q))/n, `rgba(0,0,0,${1 - q*q*(3 - 2*q)})`); } g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, W, H); }
+  x.globalCompositeOperation = 'source-over';
 }
 // rondvliegende kluiten met een spoortje, in een boog
 function vuPuin(x, v, t, W, H, voor){
