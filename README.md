@@ -52,7 +52,9 @@ hoeveel er mag blijven liggen) staan bovenin `online/relay.php`.
 | `js/05-ai.js` | de computerlanden en de generaal, routes |
 | `js/06-vrede.js` | vrede, verdragen, kernwapen, kleine landen, speciale acties |
 | `js/07-kaart.js` · `js/08-invoer.js` · `js/09-tekenen.js` | kaart opbouwen, camera · muis/aanraken/toetsen · bovenlaag tekenen, kaartmodi |
-| `js/09b-objecten.js` · `img/objecten.webp` | 3D-figuren op de kaart: troepen, vliegtuigen, schepen, steden, bunkers. De modellen staan in `tools/objecten` (`node tools/objecten/maak.js` maakt het plaatje opnieuw) |
+| `js/09b-objecten.js` · `img/objecten.webp` | 3D-figuren: steden, bunkers en havens op de kaart, troepen op de knoppen, en de plaatjes met aantallen. De modellen staan in `tools/objecten` (`node tools/objecten/maak.js` maakt het plaatje opnieuw) |
+| `js/09c-beweging.js` · `img/beweging.webp` · `img/vloot.webp` | figuren in beweging: rijden, marcheren, varen en vliegen, in alle richtingen (`node tools/objecten/maakbeweging.js` maakt de plaatjes opnieuw) |
+| `js/15a-strijd.js` · `img/vuur.webp` · `img/atoom.webp` | gevechten in beeld: schoten, inslagen, explosies, rook en brand (`node tools/objecten/maakvuur.js` maakt de plaatjes opnieuw) |
 | `js/10-interface.js` · `js/11-spelschil.js` | geluid, meldingen, balk, panelen · topbalk, hoofdmenu, logboek |
 | `js/12-eenvoudig.js` | de speelstijl Eenvoudig |
 | `js/13-strategisch.js` | Commandant, basis: legers, vloten, vliegvelden en luchtoorlog |
@@ -101,6 +103,7 @@ PHP ontbreekt). Op GitHub draaien ze bij elke push (`.github/workflows/tests.yml
   - *Eerste stappen*: een nieuw spel staat op pauze en leidt je in vier stappen naar je eerste aanval.
 - **Samen spelen** (alleen in Commandant): met maximaal vier spelers hetzelfde land leiden. Verdeel de legers, stuur korte seinen, en ga verder waar je was als de verbinding wegvalt.
 - **Vormgeving**: militair (veldgrijs en messing, stafkaart met raster, NAVO-tekens op de fiches; plaatjes kan ook in de instellingen) en compact, met een schaal die de schermhoogte volgt (telefoon tot 5K2K). Meldingen staan bovenaan, één tegelijk, en alleen wat jou direct raakt; de rest staat in het logboek. Beslissingen verschijnen ook bovenaan: dringende (overgave, eigen capitulatie, kernaanval) open en met pauze, voorstellen als één regel die je openklapt en die na 14 dagen vervalt.
+- **Kaart die leeft**: elk leger is één figuur in de kleur van zijn land, met een plaatje dat zegt hoeveel divisies erin zitten. Legers rijden, varen en vliegen echt, en wie vecht staat in linie te schieten: met inslagen, explosies, rook en wrakken. Hoe verder uitgezoomd, hoe meer legers samen één plaatje worden. Uit te zetten met *Effecten* (de figuren staan dan stil) of *3D-figuren* (gewone fiches).
 - **Twee kaarten**: Europa (324 provincies, 41 landen, met West-Rusland tot de Wolga, Turkije en Cyprus; de Krim hoort bij Oekraïne) en de wereld (1576 provincies, 175 landen). Elk land heeft een kleur die duidelijk verschilt van zijn buren; rivieren, steden, terrein en **oversteekplaatsen** (zeeroutes met ankers en veertekens) staan op de kaart.
 - **Kaartmodi** (toetsen 5–9): politiek, terrein, aanvoer, diplomatie, industrie. Minimap rechtsonder.
 - **Leger**: divisies uit bataljons (eigen ontwerpen), frontbreedte, aanvoer, ingraven, bunkers, luchtmacht met missiezones, parachutisten en mariniers.

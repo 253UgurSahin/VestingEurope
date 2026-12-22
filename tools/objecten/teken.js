@@ -1,16 +1,16 @@
 'use strict';
 /* ================= 3D-objecten: de tekenaar ================= */
-/* Rekent de 3D-modellen (modellen.js) uit tot plaatjes: dieptebuffer, licht van linksboven (net als het reliëf op de kaart), echte schaduw,
-   donkere hoeken en een dunne contour. Dit draait niet in het spel maar in maak.js; het spel laadt alleen het resultaat, img/objecten.webp.
+/* Rekent de 3D-modellen (modellen.js) uit tot plaatjes: dieptebuffer, zon van linksboven (net als het reliëf op de kaart), hemellicht,
+   echte schaduw, en verf met vlekken, stof en sleet. Dit draait niet in het spel maar in maak.js; het spel laadt alleen het resultaat, img/objecten.webp.
    Assen van een model: x naar rechts, y omhoog, z naar de kijker toe; het staat op de grond op y = 0. */
 const O3 = {S:192, SS:4, PITCH:0.66, L:null, lut:null, unlut:null};
 { const l = [-0.6, 1.24, 0.46], n = Math.hypot(...l); O3.L = l.map(v => v/n); }
 { O3.lut = new Uint8ClampedArray(4097); for(let i = 0; i <= 4096; i++) O3.lut[i] = Math.round(255*Math.pow(i/4096, 1/2.2)); }   // lineair licht → schermkleur
 const o3lin = h => [1, 3, 5].map(i => Math.pow(parseInt(h.slice(i, i + 2), 16)/255, 2.2));
 
-// materialen: kleur (of c = kleur van het land, met een factor), glans (s, macht g), doorzichtig (a), geeft licht (e)
+// materialen: vaste kleur, c = hoeveel van de landkleur daar nog bij komt, glans (s, macht g), doorzichtig (a), geeft licht (e), t = soort oppervlak (o3vel)
 const O3MAT = {};
-const o3mat = (k, col, o) => { O3MAT[k] = Object.assign({k, col:col ? o3lin(col) : [0, 0, 0], c:0, s:0.06, g:14, a:1, e:0}, o); };
+const o3mat = (k, col, o) => { O3MAT[k] = Object.assign({k, col:col ? o3lin(col) : [0, 0, 0], c:0, s:0.06, g:14, a:1, e:0}, o, o && o.col2 ? {col2:o3lin(o.col2)} : {}); };
 
 class O3Mesh{
   constructor(){ this.p = []; this.n = []; this.m = []; this.M = [1,0,0,0, 0,1,0,0, 0,0,1,0]; this.st = []; }
@@ -119,6 +119,44 @@ function o3ears(pt){
   if(id.length === 3) out.push(id); return out;
 }
 
+/* ---- het oppervlak: ruis die aan het model vastzit, dus in alle richtingen dezelfde vlekken ---- */
+const o3zacht = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a)/(b - a))); return t*t*(3 - 2*t); };
+function o3ruis(x, y, z){
+  const X = Math.floor(x), Y = Math.floor(y), Z = Math.floor(z), f = t => t*t*(3 - 2*t), u = f(x - X), v = f(y - Y), w = f(z - Z);
+  const h = (a, b, c) => { let n = Math.imul(a, 374761393) + Math.imul(b, 668265263) + Math.imul(c, 1274126177) | 0; n = Math.imul(n ^ n >>> 13, 1103515245); return ((n ^ n >>> 16) >>> 0)/4294967296; }, m = (a, b, t) => a + (b - a)*t;
+  return m(m(m(h(X, Y, Z), h(X+1, Y, Z), u), m(h(X, Y+1, Z), h(X+1, Y+1, Z), u), v), m(m(h(X, Y, Z+1), h(X+1, Y, Z+1), u), m(h(X, Y+1, Z+1), h(X+1, Y+1, Z+1), u), v), w);
+}
+const o3wolk = (x, y, z, n) => { let s = 0, a = .5, t = 0; for(let i = 0; i < n; i++){ s += a*o3ruis(x, y, z); t += a; a *= .5; x = x*2.03 + 7.1; y = y*2.03 + 3.3; z = z*2.03 + 5.7; } return s/t; };
+const O3STOF = o3lin('#8D7B5C');
+// kleur van materiaal m op plek (x, y, z) van het model: [r, g, b, deel landkleur]
+function o3vel(m, x, y, z){
+  let [r, g, b] = m.col, c = m.c, f = 1; const mix = (q, t) => { r += (q[0] - r)*t; g += (q[1] - g)*t; b += (q[2] - b)*t; };
+  if(m.t === 'verf'){   // geschilderd staal: camouflagevlekken, sleet, en opgespat stof onderaan
+    if(m.col2) mix(m.col2, o3zacht(.5, .57, o3wolk(x*1.9 + 11, y*1.9, z*1.9 + 4, 2))*(m.vlek ?? .8)); f = .8 + .4*o3wolk(x*9, y*9, z*9, 3);
+    const st = m.stof === 0 ? 0 : o3zacht(.5, .02, y)*(.3 + .7*o3wolk(x*5, y*8, z*5, 2))*.6; mix(O3STOF, st); c *= 1 - st;
+  } else if(m.t === 'rups'){ f = .7 + .6*o3wolk(x*13, y*13, z*13, 2); mix(O3STOF, .5*o3zacht(.42, 0, y)*o3wolk(x*6 + 3, y*6, z*6, 2)); }
+  else if(m.t === 'doek') f = .78 + .44*o3wolk(x*13, y*13, z*13, 3);
+  else if(m.t === 'dak') f = (.68 + .64*o3wolk(x*5.5 + 3, y*5.5, z*5.5, 3))*(.95 + .08*Math.sin(y*170));
+  else if(m.t === 'muur') f = (.8 + .4*o3wolk(x*7, y*4, z*7, 3))*(.82 + .18*o3zacht(0, .12, y));
+  else if(m.t === 'beton') f = .72 + .56*o3wolk(x*6, y*3.4, z*6, 4);
+  else if(m.t === 'blad') f = .55 + .9*o3wolk(x*16, y*16, z*16, 2);
+  else if(m.t === 'aarde') f = .62 + .76*o3wolk(x*8, y*8, z*8, 4);
+  return [r*f, g*f, b*f, c*f];
+}
+// hemelkoepel: vanaf een heleboel kanten van de hemel, welk punt van het model ligt vooraan? Daaruit volgt hoe open elk plekje ligt:
+// naden, wielkasten en de grond onder een tank worden vanzelf donker. Eén keer per model, in de stand van het model zelf.
+function o3koepel(mesh, K = 52, SN = 210){
+  if(mesh.hemel) return mesh.hemel; const nt = mesh.m.length, P = mesh.p, dicht = mesh.m.map(k => (O3MAT[k] || O3MAT.staal).a === 1); let R = .5; for(let i = 0; i < nt*3; i++) R = Math.max(R, Math.hypot(P[i*3], P[i*3+1], P[i*3+2])); R *= 1.03;
+  const ks = SN/(2*R), D = [];
+  for(let i = 0; i < K; i++){
+    const y = (i + .5)/K, r = Math.sqrt(1 - y*y), t = i*2.39996323, L = [r*Math.cos(t), y, r*Math.sin(t)], l = Math.hypot(L[2], L[0]) || 1, U = [L[2]/l, 0, -L[0]/l], W = [L[1]*U[2], L[2]*U[0] - L[0]*U[2], -L[1]*U[0]], d = new Float32Array(SN*SN).fill(-1e9);
+    const q = i => { const x = P[i*3], y = P[i*3+1], z = P[i*3+2]; return [(x*U[0] + z*U[2] + R)*ks, (x*W[0] + y*W[1] + z*W[2] + R)*ks, x*L[0] + y*L[1] + z*L[2]]; };
+    for(let t = 0; t < nt; t++) if(dicht[t]) o3tri(q(t*3), q(t*3+1), q(t*3+2), SN, (k, z) => { if(z > d[k]) d[k] = z; });
+    D.push([L, U, W, d, .45 + .55*y]);
+  }
+  return mesh.hemel = (x, y, z, n0, n1, n2) => { let s = 0, t = 0; for(const [L, U, W, d, h] of D){ const w = (n0*L[0] + n1*L[1] + n2*L[2])*h; if(w <= 0) continue; t += w; const a = (x*U[0] + z*U[2] + R)*ks | 0, b = (x*W[0] + y*W[1] + z*W[2] + R)*ks | 0; if(a < 0 || b < 0 || a >= SN || b >= SN || d[b*SN + a] <= x*L[0] + y*L[1] + z*L[2] + .03) s += w; } return t ? s/t : 1; };
+}
+
 /* ---- van model naar plaatje ----
    Geeft per beeldpunt: kleur zonder landkleur (r, g, b), hoeveel landkleur (t) en de dekking (a), alles in lineair licht. */
 function o3render(mesh, o){
@@ -128,54 +166,48 @@ function o3render(mesh, o){
     const x = mesh.p[i*3], y = mesh.p[i*3+1], z = mesh.p[i*3+2]; wp[i*3] = cw*x + sw*z; wp[i*3+1] = y + lift; wp[i*3+2] = -sw*x + cw*z;
     const a = mesh.n[i*3], b = mesh.n[i*3+1], c = mesh.n[i*3+2]; wn[i*3] = cw*a + sw*c; wn[i*3+1] = b; wn[i*3+2] = -sw*a + cw*c;
   }
-  const mats = mesh.m.map(k => O3MAT[k] || O3MAT.staal), L = O3.L;
+  const mats = mesh.m.map(k => O3MAT[k] || O3MAT.staal), L = O3.L, hemel = o3koepel(mesh);
   // schaduwkaart: diepte gezien vanuit het licht
-  const SN = 640; let R = 0.5; for(let i = 0; i < nt*3; i++) R = Math.max(R, Math.hypot(wp[i*3], wp[i*3+1], wp[i*3+2])); R *= 1.04;
+  const SN = 1000; let R = 0.5; for(let i = 0; i < nt*3; i++) R = Math.max(R, Math.hypot(wp[i*3], wp[i*3+1], wp[i*3+2])); R *= 1.04;
   const ul = Math.hypot(L[2], L[0]), U = [L[2]/ul, 0, -L[0]/ul], W = [L[1]*U[2] - L[2]*U[1], L[2]*U[0] - L[0]*U[2], L[0]*U[1] - L[1]*U[0]], sm = new Float32Array(SN*SN).fill(-1e9), ks = SN/(2*R);
   const lp = i => { const x = wp[i*3], y = wp[i*3+1], z = wp[i*3+2]; return [(x*U[0] + z*U[2] + R)*ks, (x*W[0] + y*W[1] + z*W[2] + R)*ks, x*L[0] + y*L[1] + z*L[2]]; };
   for(let t = 0; t < nt; t++) if(mats[t].a === 1) o3tri(lp(t*3), lp(t*3+1), lp(t*3+2), SN, (k, z) => { if(z > sm[k]) sm[k] = z; });
-  const lit = (x, y, z, r) => {   // deel van het licht dat hier komt (0..1), met zachte rand
+  const lit = (x, y, z, r, st) => {   // deel van het zonlicht dat hier komt (0..1), met zachte rand
     const u = (x*U[0] + z*U[2] + R)*ks, v = (x*W[0] + y*W[1] + z*W[2] + R)*ks, d = x*L[0] + y*L[1] + z*L[2] + 0.018; let c = 0, n = 0;
-    for(let j = -r; j <= r; j++) for(let i = -r; i <= r; i++){ const a = Math.floor(u + i*1.6), b = Math.floor(v + j*1.6); n++; if(a < 0 || b < 0 || a >= SN || b >= SN || sm[b*SN + a] <= d) c++; }
+    for(let j = -r; j <= r; j++) for(let i = -r; i <= r; i++){ const a = Math.floor(u + i*st), b = Math.floor(v + j*st); n++; if(a < 0 || b < 0 || a >= SN || b >= SN || sm[b*SN + a] <= d) c++; }
     return c/n;
   };
   // dieptebuffer van het beeld
-  const zb = new Float32Array(N*N).fill(-1e9), nb = new Float32Array(N*N*3), mb = new Int16Array(N*N).fill(-1);
+  const zb = new Float32Array(N*N).fill(-1e9), nb = new Float32Array(N*N*3), mb = new Int32Array(N*N).fill(-1);
   const vp = i => { const x = wp[i*3], y = wp[i*3+1], z = wp[i*3+2]; return [cx + x*sc, cy - (y*cp - z*sp)*sc, y*sp + z*cp]; };
   const nx = i => [wn[i*3], wn[i*3+1], wn[i*3+2]];
   for(let t = 0; t < nt; t++){
     if(mats[t].a < 1) continue; const a = nx(t*3), b = nx(t*3+1), c = nx(t*3+2);
-    o3tri(vp(t*3), vp(t*3+1), vp(t*3+2), N, (k, z, w0, w1, w2) => { if(z > zb[k]){ zb[k] = z; mb[k] = t; nb[k*3] = w0*a[0] + w1*b[0] + w2*c[0]; nb[k*3+1] = w0*a[1] + w1*b[1] + w2*c[1]; nb[k*3+2] = w0*a[2] + w1*b[2] + w2*c[2]; } });
+    o3tri(vp(t*3), vp(t*3+1), vp(t*3+2), N, (k, z, w0, w1, w2) => { if(z > zb[k]){ zb[k] = z; mb[k] = t; let q0 = w0*a[0] + w1*b[0] + w2*c[0], q1 = w0*a[1] + w1*b[1] + w2*c[1], q2 = w0*a[2] + w1*b[2] + w2*c[2]; const l = (Math.hypot(q0, q1, q2) || 1)*(q1*sp + q2*cp < 0 ? -1 : 1); nb[k*3] = q0/l; nb[k*3+1] = q1/l; nb[k*3+2] = q2/l; } });
   }
-  // belichten
-  const out = new Float32Array(N*N*5), V = [0, sp, cp], H = [L[0] + V[0], L[1] + V[1], L[2] + V[2]], hl = Math.hypot(...H); for(let i = 0; i < 3; i++) H[i] /= hl;
-  const shade = (k, m, x, y, z, n0, n1, n2, ao) => {
-    const l = Math.hypot(n0, n1, n2) || 1; n0 /= l; n1 /= l; n2 /= l;
+  // belichten: zon van linksboven, blauwig hemellicht op alles wat open ligt, en wat warm licht dat van de grond terugkaatst
+  const out = new Float32Array(N*N*5), H = [L[0], L[1] + sp, L[2] + cp], hl = Math.hypot(...H); for(let i = 0; i < 3; i++) H[i] /= hl;
+  const shade = (m, x, y, z, n0, n1, n2, rand) => {
     if(n1*sp + n2*cp < 0){ n0 = -n0; n1 = -n1; n2 = -n2; }
-    const nl = n0*L[0] + n1*L[1] + n2*L[2], sh = nl > 0 ? lit(x, y, z, 1) : 0, df = Math.max(0, nl)*sh, up = n1*0.5 + 0.5, rim = Math.pow(1 - Math.max(0, n1*sp + n2*cp), 3)*0.09;
-    const am = (0.2 + 0.3*up)*ao, sun = 1.28*df, sp2 = m.s*Math.pow(Math.max(0, n0*H[0] + n1*H[1] + n2*H[2]), m.g)*sh*1.6 + rim*ao*(0.4 + m.s*2);
-    const lr = am*0.95 + sun*1.04 + m.e, lg = am*1 + sun + m.e, lb = am*1.12 + sun*0.9 + m.e;
-    return m.c ? [sp2, sp2, sp2, m.c*(lr + lg + lb)/3] : [m.col[0]*lr + sp2, m.col[1]*lg + sp2, m.col[2]*lb + sp2, 0];
+    const X = cw*x - sw*z, Z = sw*x + cw*z, Y = y - lift, ao = hemel(X, Y, Z, cw*n0 - sw*n2, n1, sw*n0 + cw*n2), nl = n0*L[0] + n1*L[1] + n2*L[2], sh = nl > 0 ? lit(x, y, z, 2, 1.3) : 0, df = Math.max(0, nl)*sh, up = n1*0.5 + 0.5;
+    const sky = .66*ao*up, gr = .25*(1 - up)*(.35 + .65*ao), k = 1.36*df, rim = Math.pow(1 - Math.max(0, n1*sp + n2*cp), 4)*.05*ao, sp2 = m.s*Math.pow(Math.max(0, n0*H[0] + n1*H[1] + n2*H[2]), m.g)*sh*1.5 + rim*(.3 + m.s*3);
+    const lr = k*1.06 + sky*.9 + gr*1.06 + m.e, lg = k + sky*.98 + gr*.96 + m.e, lb = k*.88 + sky*1.14 + gr*.8 + m.e, c = o3vel(m, X, Y, Z), f = 1 + rand;
+    return [c[0]*lr*f + sp2, c[1]*lg*f + sp2, c[2]*lb*f + sp2, c[3]*(lr + lg + lb)/3*f];
   };
-  const ar = Math.max(2, Math.round(sc*0.075)), AO = [[1,0],[-1,0],[0,1],[0,-1],[.7,.7],[-.7,.7],[.7,-.7],[-.7,-.7],[.45,0],[-.45,0],[0,.45],[0,-.45]].map(([a, b]) => [Math.round(a*ar*2), Math.round(b*ar*2)]);
   for(let j = 0; j < N; j++) for(let i = 0; i < N; i++){
-    const k = j*N + i, X = (i + 0.5 - cx)/sc, Yv = (cy - j - 0.5)/sc;
-    if(mb[k] < 0) continue;
-    const z = zb[k]; let oc = 0;   // hoeken en naden iets donkerder
-    for(const [a, b] of AO){ const x = i + a, y = j + b; if(x < 0 || y < 0 || x >= N || y >= N) continue; const q = zb[y*N + x] - z; if(q > 0.02 && q < 0.7) oc += Math.min(1, (0.75 - q)*1.6); }
-    const wy = Yv*cp + z*sp, wz = -Yv*sp + z*cp, m = mats[mb[k]];
-    let ed = 1;   // knik in de diepte: donker lijntje, zodat onderdelen loskomen van elkaar
-    for(const q of [k - 1, k + 1, k - N, k + N]) if(q >= 0 && q < N*N && zb[q] - z > 0.11) ed = 0.62;
-    const c = shade(k, m, X, wy, wz, nb[k*3], nb[k*3+1], nb[k*3+2], (1 - 0.6*oc/AO.length)*ed);
-    out[k*5] = c[0]*ed; out[k*5+1] = c[1]*ed; out[k*5+2] = c[2]*ed; out[k*5+3] = c[3]*ed; out[k*5+4] = 1;
+    const k = j*N + i, X = (i + 0.5 - cx)/sc, Yv = (cy - j - 0.5)/sc; if(mb[k] < 0) continue;
+    const z = zb[k], wy = Yv*cp + z*sp, wz = -Yv*sp + z*cp, m = mats[mb[k]]; let rand = 0;   // bolle randen vangen net wat meer licht, holle wat minder
+    if(i > 1 && j > 1 && i < N - 2 && j < N - 2){ const q = (a, b, e) => Math.abs(zb[a] - z) < .06 && Math.abs(zb[b] - z) < .06 ? e : 0, v = h => nb[h*3+1]*cp - nb[h*3+2]*sp; rand = Math.max(-.22, Math.min(.3, .16*(q(k + 2, k - 2, nb[(k + 2)*3] - nb[(k - 2)*3]) + q(k - 2*N, k + 2*N, v(k - 2*N) - v(k + 2*N))))); }
+    const c = shade(m, X, wy, wz, nb[k*3], nb[k*3+1], nb[k*3+2], rand);
+    out[k*5] = c[0]; out[k*5+1] = c[1]; out[k*5+2] = c[2]; out[k*5+3] = c[3]; out[k*5+4] = 1;
   }
-  // doorzichtige delen (ruiten, propeller, schuim) eroverheen, van achter naar voren
+  // doorzichtige delen (propeller, schuim, rook) eroverheen, van achter naar voren
   const tr = []; for(let t = 0; t < nt; t++) if(mats[t].a < 1) tr.push(t);
   tr.sort((a, b) => vp(a*3)[2] - vp(b*3)[2]);
   for(const t of tr){ const m = mats[t], a = nx(t*3), b = nx(t*3+1), c = nx(t*3+2);
     o3tri(vp(t*3), vp(t*3+1), vp(t*3+2), N, (k, z, w0, w1, w2) => {
       if(z <= zb[k] - 0.002) return;
-      const i = k % N, j = (k - i)/N, X = (i + 0.5 - cx)/sc, Yv = (cy - j - 0.5)/sc, q = shade(k, m, X, Yv*cp + z*sp, -Yv*sp + z*cp, w0*a[0] + w1*b[0] + w2*c[0], w0*a[1] + w1*b[1] + w2*c[1], w0*a[2] + w1*b[2] + w2*c[2], 1), A = m.a, o5 = k*5, a0 = out[o5+4], aN = A + a0*(1 - A), f = a0*(1 - A)/aN, g = A/aN;
+      const i = k % N, j = (k - i)/N, X = (i + 0.5 - cx)/sc, Yv = (cy - j - 0.5)/sc, n = [0, 1, 2].map(e => w0*a[e] + w1*b[e] + w2*c[e]), l = Math.hypot(...n) || 1, q = shade(m, X, Yv*cp + z*sp, -Yv*sp + z*cp, n[0]/l, n[1]/l, n[2]/l, 0), A = m.a, o5 = k*5, a0 = out[o5+4], aN = A + a0*(1 - A), f = a0*(1 - A)/aN, g = A/aN;
       for(let e = 0; e < 4; e++) out[o5+e] = out[o5+e]*f + q[e]*g; out[o5+4] = aN;
     }); }
   // verkleinen: r = kleur maal dekking; sol = hoeveel van het beeldpunt echt model is
@@ -185,13 +217,15 @@ function o3render(mesh, o){
     for(let y = 0; y < ss; y++) for(let x = 0; x < ss; x++){ const h = (j*ss + y)*N + i*ss + x, a = out[h*5+4]; if(!a) continue; A += a; for(let e = 0; e < 4; e++) r[k+e] += out[h*5+e]*a; if(mb[h] >= 0) sa++; }
     for(let e = 0; e < 4; e++) r[k+e] /= q2; r[k+4] = A/q2; sol[j*S + i] = sa/q2;
   }
-  // eronder: een donkere contour (het model blijft op elke kleur kaart leesbaar) en de schaduw op de grond
-  const lw = o.line ?? 1.5, LW = Math.ceil(lw), s1 = sc/ss, X0 = cx/ss, Y0 = cy/ss;
+  // iets verscherpen: op de kaart staan ze klein, dan blijven de details leesbaar
+  { const v = r.slice(), sch = o.scherp ?? .45; for(let j = 1; j < S - 1; j++) for(let i = 1; i < S - 1; i++){ const k = (j*S + i)*5, a = v[k+4]; if(a < .6) continue; for(let e = 0; e < 4; e++){ let g = 0, w = 0; for(const d of [-5, 5, -S*5, S*5]) if(v[k+d+4] > .6){ g += v[k+d+e]/v[k+d+4]; w++; } if(w > 2) r[k+e] = Math.max(0, v[k+e]*(1 + sch) - g/w*a*sch); } } }
+  // eronder: een dun donker randje (zo komt het model los van elke kleur kaart) en de schaduw op de grond
+  const lw = o.line ?? .8, LW = Math.ceil(lw), s1 = sc/ss, X0 = cx/ss, Y0 = cy/ss;
   for(let j = 0; j < S; j++) for(let i = 0; i < S; i++){
     const h = j*S + i, k = h*5, a0 = r[k+4]; let e = 0, sh = 0;
     if(a0 < 0.999){
-      if(lw > 0){ for(let y = -LW; y <= LW; y++) for(let x = -LW; x <= LW; x++){ const a = i + x, b = j + y; if(a < 0 || b < 0 || a >= S || b >= S) continue; const d = Math.hypot(x, y); if(d < lw + 0.5) e = Math.max(e, sol[b*S + a]*Math.min(1, lw + 0.5 - d)); } e *= 0.78; }
-      if(!o.noshadow){ const X = (i + 0.5 - X0)/s1, z = -(Y0 - j - 0.5)/s1/sp; if(Math.hypot(X, z) < R*2.4) sh = (1 - lit(X, 0, z, 3))*(o.sh ?? 0.46); }
+      if(lw > 0){ for(let y = -LW; y <= LW; y++) for(let x = -LW; x <= LW; x++){ const a = i + x, b = j + y; if(a < 0 || b < 0 || a >= S || b >= S) continue; const d = Math.hypot(x, y); if(d < lw + 0.5) e = Math.max(e, sol[b*S + a]*Math.min(1, lw + 0.5 - d)); } e *= o.randje ?? .5; }
+      if(!o.noshadow){ const X = (i + 0.5 - X0)/s1, z = -(Y0 - j - 0.5)/s1/sp; if(Math.hypot(X, z) < R*2.4){ const zon = 1 - lit(X, 0, z, 4, 3), op = lift ? 0 : 1 - hemel(cw*X - sw*z, 0, sw*X + cw*z, 0, 1, 0); sh = 1 - (1 - zon*(o.sh ?? 0.46))*(1 - .62*Math.pow(op, 1.25)); } }
     }
     const a = 1 - (1 - a0)*(1 - e)*(1 - sh); r[k+4] = a; if(a > 0) for(let q = 0; q < 4; q++) r[k+q] /= a;
   }

@@ -227,7 +227,13 @@ function navTick(){
   ZP = null;
   const mm = mapMode(); if(mm === 'zee' || mm === 'air'){ modeFills(); baseDirty = true; MM.full = true; }
 }
-// kaart: per betwist zeegebied een balk met het overwicht; jouw vloten als anker met het aantal schepen
+// de sterkste vijandelijke vloot in een zeegebied: {c, t = grootste schip, n = hoeveel schepen daar ongeveer zijn, r = hoe sterk jij er bent}
+function zeeVijand(id){
+  const zp = ZP.zp[id], me = G.player; let c = null, X = 0; for(const n in zp) if(zp[n] > 0.05 && atWar(me, n)){ X += zp[n]; if(G.navy[n] && shipN(G.navy[n]) >= 0.5 && (!c || zp[n] > zp[c])) c = n; }
+  if(!c) return null; const s = G.navy[c], d = Math.min(1, zp[c] / Math.max(0.01, shipPow(s)));
+  return {c, t:['bb', 'cr', 'dd', 'sub'].find(q => s[q]*d >= 0.5) || 'dd', n:Math.max(1, Math.round(shipN(s)*d)), r:(zp[me] || 0) / ((zp[me] || 0) + X)};
+}
+// kaart: per betwist zeegebied een balk met het overwicht; jouw vloten als schepen die er rondvaren, en vechten als er een vijandelijke vloot is
 function drawFleets(ctx, u1){
   if(!G.navy) return;
   if(!ZP) navCalc();
@@ -243,29 +249,29 @@ function drawFleets(ctx, u1){
     ctx.fillStyle = '#B9472F'; ctx.fillRect(x - w/2, y + 9*u1, w, h); ctx.fillStyle = '#93AC59'; ctx.fillRect(x - w/2, y + 9*u1, w * s, h);
   }
   if(en.length){   // oversteken: groen = je hebt overwicht (landing kan), rood = niet
-    ctx.lineWidth = 3.2*u1; ctx.setLineDash([7*u1, 5*u1]);
+    ctx.lineWidth = 1.9*u1; ctx.setLineDash([5*u1, 5*u1]);
     for(const z of Z){
       let A = 0, X = 0; const zp = ZP.zp[z.id]; for(const n in zp){ if(n === me || (!atWar(n, me) && en.some(e => atWar(n, e)))) A += zp[n]; else if(atWar(n, me)) X += zp[n]; }
       const enC = [...z.ps].some(p => atWar(me, G.ctrl[p])); if(!enC || A + X < 0.5) continue;
-      ctx.strokeStyle = A / (A + X) >= 0.5 ? 'rgba(147,172,89,.85)' : 'rgba(205,70,50,.85)';
-      for(const i of z.r){ const r = ROUTES[i]; const a = toScreen(r[2], r[3]), b = toScreen(r[4], r[5]); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); }
-      ctx.setLineDash([7*u1, 5*u1]);
-      ctx.lineWidth = 3.2*u1; ctx.setLineDash([7*u1, 5*u1]);
+      ctx.strokeStyle = A / (A + X) >= 0.5 ? 'rgba(160,190,95,.8)' : 'rgba(215,84,62,.8)';
+      const geo = routeGeo(); for(const i of z.r){ const r = geo[i], a = toScreen(r.x1, r.y1), b = toScreen(r.x2, r.y2), c = toScreen(r.cx, r.cy); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.quadraticCurveTo(c[0], c[1], b[0], b[1]); ctx.stroke(); }   // over de route zelf, dus geen tweede lijn ernaast
     }
     ctx.setLineDash([]);
   }
-  const at = {};
+  const at = {}, o3 = o3on(), fig = o3 && V.k < BWVER && bwLaad(BWV), e = bwE(), s1 = u1*(V.k > 1.6 ? .9 : 1), groot = s => ['bb', 'cr', 'dd', 'sub'].find(q => s[q] >= 0.5) || 'dd';
   for(const f of G.fleets){
     if(f.zone == null || !Z[f.zone]) continue;
-    const z = Z[f.zone], k = at[z.id] = (at[z.id] || 0) + 1, [x0, y0] = toScreen(z.lx ?? z.x, z.ly ?? z.y), n = Math.round(shipN(f.ships)), sel = UI.fleet === f.id;
-    if(o3on()){   // het grootste schip van de vloot, met het aantal schepen eronder
-      const sz = o3usz(V.k)*1.15, x = x0 + (k - 1)*sz*0.8, y = y0 + 6*u1, t = ['bb', 'cr', 'dd', 'sub'].find(q => f.ships[q] >= 0.5) || 'dd', col = o3col(me);
-      if(sel){ ctx.beginPath(); ctx.ellipse(x, y, sz*0.5, sz*0.26, 0, 0, Math.PI*2); ctx.fillStyle = 'rgba(255,214,102,.25)'; ctx.fill(); ctx.strokeStyle = '#FFD666'; ctx.lineWidth = 2.4; ctx.stroke(); }
-      if(f.ships.dd + f.ships.cr > 3 && t !== 'sub') o3draw(ctx, 'dd', col, x - sz*0.3, y - sz*0.16, sz*0.62, Q2);
-      if(!o3draw(ctx, t, col, x, y, sz, Q2)) overDirty = true;
-      const w = (n > 9 ? 19 : 14)*u1, h = 13*u1, yy = y + sz*0.13; rrect(ctx, x - w/2 - 1.2, yy - 1.2, w + 2.4, h + 2.4, 3.4); ctx.fillStyle = sel ? '#FFD666' : 'rgba(12,12,7,.92)'; ctx.fill(); rrect(ctx, x - w/2, yy, w, h, 2.6); ctx.fillStyle = f.task === 'raid' ? '#5A3A14' : '#1D3A52'; ctx.fill();
-      ctx.fillStyle = '#fff'; ctx.font = '700 ' + (11*u1).toFixed(1) + 'px ' + FONT_UI; ctx.fillText(String(n), x, yy + h/2 + .6);
-      HITS.push({kind:'fleet', key:f.id, x0:x - sz*0.45, x1:x + sz*0.45, y0:y - sz*0.4, y1:yy + h + 3});
+    const z = Z[f.zone], k = at[z.id] = (at[z.id] || 0) + 1, zx = z.lx ?? z.x, zy = z.ly ?? z.y, [x0, y0] = toScreen(zx, zy), n = Math.max(1, Math.round(shipN(f.ships))), sel = UI.fleet === f.id;
+    if(o3){   // het grootste schip van de vloot vaart rondjes in zijn zeegebied, met het aantal schepen eronder. Uitgezoomd: alleen het plaatje
+      const t = groot(f.ships), col = o3col(me), w = o3plw({n}, !fig), vij = f.task !== 'esc' && k === 1 ? zeeVijand(z.id) : null; let x = x0 + (k - 1)*(w*s1 + 5), y = y0 + 4*u1, py = y - 7*s1;
+      if(fig){
+        const s = bwVaar('v' + f.id, zx + ((k - 1)*62 - (vij ? 36 : 0))*e*V.k, zy + 6*e*V.k, f.id*2.1), mee = f.ships.dd + f.ships.cr > 3 && t !== 'sub', c = Math.cos(s.a), q = Math.sin(s.a); [x, y] = s.z; py = y + 11*e;
+        if(sel) o3kies(ctx, x, y, 29*e); const S = [[t, 0, 0]]; if(mee) S.push(['dd', (-34*c + 13*q)*e, (-34*q - 13*c)*.75*e]); S.sort((a, b) => a[2] - b[2]);
+        S.forEach(o => { if(!bwSchip(ctx, s, o[0], col, o[1], o[2], o[0] === t ? 0 : 1)) overDirty = true; });
+        if(vij){ const v = bwVaar('x' + z.id, zx + 40*e*V.k, zy - 4*e*V.k, f.id*2.1 + Math.PI); if(!bwSchip(ctx, v, vij.t, o3col(vij.c), 0, 0, 0)) overDirty = true; strijdZee(ctx, z.id, S.map(o => [x + o[1], y + o[2]]), [v.z], vij.r); o3plaatje(ctx, v.z[0], v.z[1] + 11*e, s1, {w:o3plw(vij), foe:true, vak:o3col(vij.c), n:vij.n, hp:100}); }
+      }
+      o3plaatje(ctx, x, py, s1, {w, kies:sel, vak:col, sil:fig ? '' : t, n, hp:100}); const b = Math.max(w*s1/2 + 3, isTouch ? 17 : 0, fig ? 24*e : 0);
+      HITS.push({kind:'fleet', key:f.id, x0:x - b, x1:x + b, y0:fig ? y - 16*e : py - 3, y1:py + 17*s1});
       continue;
     }
     const x = x0 + (k - 1) * 34*u1, y = y0 - 4*u1, w = 32*u1, h = 15*u1;

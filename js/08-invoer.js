@@ -247,8 +247,8 @@ function hover(e, kp){
   if(G && c !== G.player && atWar(G.player, c)) h += ' <span class="warc">oorlog</span>';
   else if(G && c !== G.player) h += dipTipH(c);
   if(G && UI.selAir.size){
-    const w = airById([...UI.selAir][0]);
-    if(w){ const km = Math.round(distKm(w.base, p)); h += ' <span class="' + (km <= AIR[w.t].range ? 'okc' : 'warc') + '">' + km + ' km</span>'; }
+    const ws = [...UI.selAir].map(airById).filter(Boolean);
+    if(ws.length){ const km = Math.round(distKm(ws[0].base, p)); h += ' <span class="' + (ws.some(w => distKm(w.base, p) <= AIR[w.t].range) ? 'okc' : 'warc') + '">' + km + ' km</span>'; }
   }
   if(G && TER[p]) h += ' <span class="mut">· ' + TER_NM[TER[p]] + '</span>';
   if(G) h += tipPeace(p);

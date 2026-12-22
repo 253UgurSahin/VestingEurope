@@ -400,7 +400,6 @@ function battles(){
   }
   if(G.player && G.battles.some(b => (b.att === G.player || b.def === G.player) && !PREVB[b.t])) sfx('battle');
   PREVB = {}; for(const b of G.battles) PREVB[b.t] = 1;
-  fxjBattles();   // effect: knal-ster waar een gevecht beslist is
   if(G.units.some(u => u.dead)){
     G.units = G.units.filter(u => !u.dead);
     for(const id of [...UI.sel]) if(!unitById(id)) UI.sel.delete(id);

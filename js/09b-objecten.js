@@ -1,45 +1,48 @@
 'use strict';
 /* ================= 3D-objecten op de kaart ================= */
-/* Legers, vliegtuigen, schepen en gebouwen als kleine 3D-figuren. Ze zijn vooraf uitgerekend (tools/objecten) en staan samen in
+/* Steden, gebouwen, legers, vliegtuigen en schepen als kleine 3D-figuren. Ze zijn vooraf uitgerekend (tools/objecten) en staan samen in
    img/objecten.webp: boven de vaste kleuren met schaduw, onder hoeveel landkleur elk beeldpunt krijgt. Hier zetten we een figuur één
    keer in de kleur van een land en op de goede maat; daarna is tekenen niet meer dan een plaatje neerzetten.
-   Gebouwen gaan in de kaartbuffer (objDrawBase, vanuit 07-kaart.js), troepen in de bovenlaag (09-tekenen.js). */
+   Gebouwen gaan in de kaartbuffer (objDrawBase, vanuit 07-kaart.js), troepen in de bovenlaag (09-tekenen.js): die staan in alle
+   richtingen in img/beweging.webp (09c-beweging.js). De legers en schepen in dit plaatje zijn voor de schermen en knoppen. */
 const O3S = 176, O3COLS = 7;
-const O3K2 = ['inf', 'mot', 'tank', 'art', 'mar', 'para', 'aa', 'fi', 'cas', 'bo', 'dd', 'cr', 'bb', 'sub', 'kon'], O3K1 = ['stad', 'grootstad', 'hoofdstad', 'fabriek', 'bunker', 'bunker2', 'bunker3', 'haven', 'vliegveld', 'radar', 'doel', 'alarm', 'egels', 'loopgraaf', 'raket', 'bom', 'dyn', 'weg'];
-const O3IX = {}; [...O3K2.flatMap(k => [k, k + '<']), ...O3K1].forEach((k, i) => { O3IX[k] = i; });
+const O3K2 = ['inf', 'mot', 'tank', 'art', 'mar', 'para', 'aa', 'fi', 'cas', 'bo', 'dd', 'cr', 'bb', 'sub', 'kon'], O3K1 = ['stad', 'grootstad', 'hoofdstad', 'fabriek', 'bunker', 'bunker2', 'bunker3', 'haven', 'vliegveld', 'radar', 'doel', 'alarm', 'egels', 'loopgraaf', 'raket', 'bom', 'dyn', 'weg', 'stad2', 'stad3'];
+const O3IX = {}; [...O3K2, ...O3K1].forEach((k, i) => { O3IX[k] = i; });
 // waar de voet van het figuur in het plaatje staat (deel van de breedte en hoogte)
-const O3FT = {inf:[.5, .8], mot:[.48, .67], tank:[.48, .66], art:[.46, .68], mar:[.46, .68], para:[.47, .81], aa:[.47, .72], fi:[.5, .8], cas:[.5, .8], bo:[.5, .8], dd:[.5, .6], cr:[.5, .63], bb:[.5, .67], sub:[.5, .58], kon:[.5, .62],
-  stad:[.5, .72], grootstad:[.5, .76], hoofdstad:[.5, .76], fabriek:[.5, .78], bunker:[.5, .7], bunker2:[.5, .7], bunker3:[.5, .7], haven:[.5, .7], vliegveld:[.5, .62], radar:[.5, .82], doel:[.42, .84], alarm:[.5, .86], egels:[.5, .66], loopgraaf:[.5, .66], raket:[.48, .84], bom:[.5, .74], dyn:[.5, .7], weg:[.5, .6]};
+const O3FT = {inf:[.5, .78], mot:[.5, .62], tank:[.48, .62], art:[.48, .62], mar:[.5, .62], para:[.5, .84], aa:[.47, .72], fi:[.5, .72], cas:[.5, .74], bo:[.5, .74], dd:[.5, .58], cr:[.5, .6], bb:[.5, .63], sub:[.5, .56], kon:[.5, .62],
+  stad:[.5, .66], stad2:[.5, .66], stad3:[.5, .66], grootstad:[.5, .7], hoofdstad:[.5, .68], fabriek:[.5, .7], bunker:[.5, .66], bunker2:[.5, .66], bunker3:[.5, .66], haven:[.5, .64], vliegveld:[.5, .58], radar:[.5, .84], doel:[.36, .86], alarm:[.5, .86], egels:[.5, .64], loopgraaf:[.5, .64], raket:[.52, .88], bom:[.5, .72], dyn:[.5, .68], weg:[.5, .56]};
 const o3on = () => O3A.ok && SET.o3 !== false;
-const O3A = {img:new Image(), ok:false, x:null, full:new Map(), px:new Map(), nieuw:0};
-O3A.img.onload = () => { O3A.ok = true; const c = document.createElement('canvas'); c.width = O3S; c.height = O3S*2; O3A.x = c.getContext('2d', {willReadFrequently:true}); baseDirty = true; overDirty = true; if(window.__VE) renderAll(); };
-O3A.img.src = 'img/objecten.webp';
+const O3A = {img:null, ok:false, px:new Map(), tijd:0};   // tijd = hoeveel ms er in dit beeld al geverfd is: na een paar ms wacht de rest op het volgende beeld
+// een plaatje ophalen en uitgepakt klaarleggen (naast het spel om): anders pakt de browser het pas uit als het voor het eerst getekend wordt, en dat hapert
+const o3haal = (url, klaar) => fetch(url).then(r => r.ok ? r.blob() : Promise.reject()).then(b => createImageBitmap(b)).then(klaar, () => { const i = new Image(); i.onload = () => klaar(i); i.src = url; });
+o3haal('img/objecten.webp', i => { O3A.img = i; O3A.ok = true; baseDirty = true; overDirty = true; if(window.__VE) renderAll(); });
 const O3LIN = Float32Array.from({length:256}, (_, i) => Math.pow(i/255, 2.2)), O3SRG = Uint8ClampedArray.from({length:2049}, (_, i) => Math.round(255*Math.pow(i/2048, 1/2.2)));
-// figuur k in kleur col, op volle grootte
-function o3paint(k, col){
-  const id = k + col, h = O3A.full.get(id); if(h) return h;
-  const i = O3IX[k], X = (i % O3COLS)*O3S, Y = Math.floor(i/O3COLS)*O3S, x = O3A.x, S = O3S;
-  x.clearRect(0, 0, S, S*2); x.drawImage(O3A.img, X, Y, S, S, 0, 0, S, S); x.drawImage(O3A.img, X, Y + O3A.img.height/2, S, S, 0, S, S, S);
-  const im = x.getImageData(0, 0, S, S), d = im.data, t = x.getImageData(0, S, S, S).data, C = hex2rgb(col).map(v => O3LIN[v]*2);
-  for(let q = 0; q < d.length; q += 4){ const w = t[q]; if(!d[q+3] || w < 4) continue; const f = O3LIN[w]; for(let e = 0; e < 3; e++) d[q+e] = O3SRG[Math.min(2048, (O3LIN[d[q+e]] + f*C[e])*2048 | 0)]; }
-  const c = document.createElement('canvas'); c.width = c.height = S; c.getContext('2d').putImageData(im, 0, 0);
-  if(O3A.full.size > 260) O3A.full.clear(); O3A.full.set(id, c); return c;
+const O3W = [0, 1].map(() => { const c = document.createElement('canvas'); c.width = O3S; c.height = O3S*2; return c.getContext('2d', {willReadFrequently:true}); });
+// een figuur uit een plaatje verven in kleur col, meteen op de maat w waarop het in beeld komt. (X, Y) = plek, S = maat in het plaatje; H lager staat
+// hoeveel landkleur elk punt krijgt. 'wrak' = uitgebrand, 'schaduw' = alleen de omtrek
+function o3verf(img, X, Y, S, H, w, col){
+  const t0 = performance.now(); let g, b = img, n = S, i = 0;
+  do { const m = n > w*2 ? Math.ceil(n/2) : w; g = O3W[i ^= 1]; g.clearRect(0, 0, m, m*2); g.drawImage(b, X, Y, n, n, 0, 0, m, m); g.drawImage(b, X, Y + H, n, n, 0, m, m, m); b = g.canvas; X = Y = 0; H = n = m; } while(n !== w);   // hooguit half zo groot per stap: dan blijft het scherp
+  const N = w*w*4, q = g.getImageData(0, 0, w, w*2).data, im = new ImageData(w, w), u = im.data, wrak = col === 'wrak', leeg = col === 'schaduw', [cr, cg, cb] = leeg ? [0, 0, 0] : hex2rgb(wrak ? '#2C2622' : col).map(v => O3LIN[v]*4096), v = 2048*(wrak ? .16 : 1);
+  for(let j = 0; j < N; j += 4){
+    if(!q[j+3]) continue; u[j+3] = q[j+3]; if(leeg) continue; const l = q[j+N]; if(l < 4 && !wrak){ u[j] = q[j]; u[j+1] = q[j+1]; u[j+2] = q[j+2]; continue; }
+    const f = O3LIN[l]; u[j] = O3SRG[Math.min(2048, O3LIN[q[j]]*v + f*cr) | 0]; u[j+1] = O3SRG[Math.min(2048, O3LIN[q[j+1]]*v + f*cg) | 0]; u[j+2] = O3SRG[Math.min(2048, O3LIN[q[j+2]]*v + f*cb) | 0];
+  }
+  const c = document.createElement('canvas'); c.width = c.height = w; c.getContext('2d').putImageData(im, 0, 0); O3A.tijd += performance.now() - t0; return c;
 }
-// klaar om neer te zetten: precies px beeldpunten groot (in halve stappen verkleind, dan blijft het scherp). null = nog niet klaar.
+// figuur k klaar om neer te zetten: precies px beeldpunten groot. null = nog niet klaar
 function o3spr(k, col, px){
   if(!O3A.ok) return null;
-  px = Math.max(8, Math.round(px)); const id = k + col + px; let c = O3A.px.get(id); if(c) return c;
-  if(O3A.nieuw > 10){ overDirty = true; return null; }   // niet te veel nieuwe figuren in één beeld: de rest volgt zo
-  O3A.nieuw++;
-  let s = o3paint(k, col), w = O3S; const mk = n => { const q = document.createElement('canvas'); q.width = q.height = n; const g = q.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(s, 0, 0, w, w, 0, 0, n, n); return q; };
-  while(w/2 >= px*1.15){ s = mk(w/2); w /= 2; }
-  c = mk(px); if(O3A.px.size > 700) O3A.px.clear(); O3A.px.set(id, c); return c;
+  px = clamp(Math.round(px), 8, O3S); const id = k + col + px; let c = O3A.px.get(id); if(c) return c;
+  if(O3A.tijd > 5){ overDirty = true; return null; }
+  const i = O3IX[k]; c = o3verf(O3A.img, (i % O3COLS)*O3S, Math.floor(i/O3COLS)*O3S, O3S, O3A.img.height/2, px, col);
+  if(O3A.px.size > 700) O3A.px.clear(); O3A.px.set(id, c); return c;
 }
 // figuur met de voet op (x, y), sz groot in schermpixels; q = beeldpunten per schermpixel. Tekent op hele beeldpunten: scherp.
 function o3draw(ctx, k, col, x, y, sz, q, a){
   const s = o3spr(k, col, sz*q); if(!s) return false;
-  const f = O3FT[k.replace('<', '')], fx = k.endsWith('<') ? 1 - f[0] : f[0];
-  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); if(a != null) ctx.globalAlpha = a; ctx.drawImage(s, Math.round(x*q - fx*s.width), Math.round(y*q - f[1]*s.width)); ctx.restore(); return true;
+  const f = O3FT[k];
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); if(a != null) ctx.globalAlpha = a; ctx.drawImage(s, Math.round(x*q - f[0]*s.width), Math.round(y*q - f[1]*s.width)); ctx.restore(); return true;
 }
 // kleur van een land voor zijn figuren: helderder dan op de kaart, zodat ze loskomen van hun eigen gebied (grijs wordt lichtgrijs)
 const O3COL = {};
@@ -51,19 +54,20 @@ function o3col(c){
 }
 
 /* ---- gebouwen: steden, fabrieken, bunkers en havens, in de kaartbuffer ---- */
-const o3bld = k => clamp(35*Math.pow(k, -0.6), 28, 92) * REM/16;   // grootte bij zoom k
-const O3BK = 0.8, O3BS = 0.6;   // verder uitgezoomd: alleen sterren en stippen, zoals op een stafkaart; gewone steden pas dichterbij
+const o3bld = k => clamp(34*Math.pow(k, -0.6), 30, 92) * REM/16;   // grootte bij zoom k
+const O3BK = 0.56, O3BS = 0.38;   // verder uitgezoomd: alleen sterren en stippen, zoals op een stafkaart; gewone steden pas dichterbij
+const O3BH = {hoofdstad:.31, grootstad:.55, stad:.45, stad2:.4, stad3:.45};   // hoe hoog een stad boven haar voet uitkomt
 // is er bij deze zoom een gebouw getekend voor stad p? Zo ja: hoe hoog het is (dan hoort de naam erboven en vervalt het stipje)
 function o3top(p, k){
   if(!o3on() || k > O3BK) return 0;
-  const ct = o3city(p), bb = BBOX[p], pw = Math.min(bb[2] - bb[0], (bb[3] - bb[1])*1.5)/k; if(!ct || !(k <= O3BS || ct !== 'stad' && pw > 34)) return 0;
-  return o3bld(k)*clamp(pw/90, 0.62, 1)*(ct === 'hoofdstad' ? 0.5 : ct === 'stad' ? 0.5 : 0.62);
+  const ct = o3city(p), bb = BBOX[p], pw = Math.min(bb[2] - bb[0], (bb[3] - bb[1])*1.5)/k; if(!ct || !(k <= O3BS || !ct.startsWith('stad') && pw > 40)) return 0;
+  return o3bld(k)*clamp(pw/90, 0.62, 1)*(ct.startsWith('stad') ? 0.88 : 1)*O3BH[ct];
 }
-const o3city = p => CAPS.has(p) && CN[P[p].c].cap === p ? 'hoofdstad' : STAR[p] >= 3 ? 'grootstad' : STAR[p] >= 2 ? 'stad' : '';
-// de vakken op het scherm waar stadsgebouwen staan (bij een hoofdstad met ruimte voor de naam erboven): landnamen wijken daarvoor uit
+const o3city = p => CAPS.has(p) && CN[P[p].c].cap === p ? 'hoofdstad' : STAR[p] >= 3 ? 'grootstad' : STAR[p] >= 2 ? ['stad', 'stad2', 'stad3'][Math.floor(fxjHash(p)*7) % 3] : '';
+// de vakken op het scherm waar stadsgebouwen staan (bij een hoofdstad met ruimte voor de naam erboven, en eronder voor het leger): landnamen wijken daarvoor uit
 function objVakken(cam, bw, bh){
   const k = cam.k, uit = []; if(!o3on() || k > O3BK) return uit;
-  for(const p of STARP){ const a = P[p].a, X = (a[0] - cam.cx)/k + bw/2, Y = (a[1] - cam.cy)/k + bh/2; if(X < -400 || X > bw + 400 || Y < -120 || Y > bh + 120) continue; const h = o3top(p, k), ct = h && o3city(p); if(h){ const b = h/(ct === 'grootstad' ? 0.62 : 0.5); uit.push([X - b*0.4, Y - h - (ct === 'hoofdstad' ? 14*REM/16 : 0), X + b*0.4, Y + b*0.2]); } }
+  for(const p of STARP){ const a = P[p].a, X = (a[0] - cam.cx)/k + bw/2, Y = (a[1] - cam.cy)/k + bh/2; if(X < -400 || X > bw + 400 || Y < -120 || Y > bh + 120) continue; const h = o3top(p, k), ct = h && o3city(p); if(h){ const b = h/O3BH[ct]; uit.push([X - b*0.46, Y - h - (ct === 'hoofdstad' ? 14*REM/16 : 0), X + b*0.46, Y + b*0.24 + (G ? 34*REM/16 : 0)]); } }
   return uit;
 }
 let O3HV = null, O3HVD = null;
@@ -74,27 +78,26 @@ function o3haven(p){   // één haven per provincie: het beginpunt van een echte
 function objDrawBase(ctx, cam, bw, bh, x0, y0, x1, y1){
   if(!o3on() || cam.k > O3BK) return;
   const k = cam.k, B = o3bld(k), m = B*1.2*k, ez = SET.easy && !!G, out = [];
-  O3A.nieuw = -1e9;   // in de kaartbuffer mag alles meteen
+  O3A.tijd = -1e9;   // in de kaartbuffer mag alles meteen
   for(const p of PIDS){
     const a = P[p].a; if(a[0] < x0 - m || a[0] > x1 + m || a[1] < y0 - m || a[1] > y1 + m) continue;
     const bb = BBOX[p], pw = Math.min(bb[2] - bb[0], (bb[3] - bb[1])*1.5)/k, X = (a[0] - cam.cx)/k + bw/2, Y = (a[1] - cam.cy)/k + bh/2, col = o3col(ownerNow(p)), ct = o3city(p);
     const s = clamp(pw/90, 0.62, 1);   // kleine provincie: kleiner gebouw
-    if(ct && (k <= O3BS || ct !== 'stad' && pw > 34)) out.push([ct, col, X, Y + 1, B*s*(ct === 'stad' ? 0.86 : 1)]);
+    if(o3top(p, k)) out.push([ct, col, X, Y + 1, B*s*(ct.startsWith('stad') ? 0.88 : 1)]);
     if(!G || ez) continue;
     const f = G.fac[p] || 0, w = G.forts && G.forts[p] || 0;
-    if(f >= 2.5 && k < 0.62 && pw > 70) out.push(['fabriek', col, X + (ct ? B*0.62*s : 0), Y + (ct ? -B*0.2*s : 2), B*0.7*s]);
-    if(w) out.push(['bunker' + (w > 2 ? 3 : w > 1 ? 2 : ''), col, X - B*(ct ? 0.6 : 0.3)*s, Y + B*0.14*s, B*0.66*Math.max(.8, s)]);
-    const bl = G.bld && G.bld[p]; if(bl && k < 0.75){ if(bl.rad) out.push(['radar', col, X + B*0.52*s, Y - B*0.3*s, B*0.62*s]); if(bl.veld) out.push(['vliegveld', col, X - B*0.08*s, Y + B*0.52*s, B*0.78*s]); }   // gebouwd in de stand Commandant
-    if(k < 0.42){ const h = o3haven(p); if(h) out.push(['haven', col, (h[0] - cam.cx)/k + bw/2, (h[1] - cam.cy)/k + bh/2, B*0.62]); }
+    if(f >= 2.5 && k < 0.36 && pw > 100) out.push(['fabriek', col, X + (ct ? B*0.8*s : 0), Y - B*0.16*s, B*0.72*s]);
+    if(w && k < 0.5) out.push(['bunker' + (w > 2 ? 3 : w > 1 ? 2 : ''), col, X - B*(ct ? 0.74 : 0.42)*s, Y + B*0.12*s, B*0.6*Math.max(.8, s)]);
+    const bl = G.bld && G.bld[p]; if(bl && k < 0.5){ if(bl.rad) out.push(['radar', col, X - B*0.6*s, Y - B*0.24*s, B*0.56*s]); if(bl.veld) out.push(['vliegveld', col, X + B*0.72*s, Y + B*0.2*s, B*0.8*s]); }   // gebouwd in de stand Commandant
+    if(k < 0.25){ const h = o3haven(p); if(h) out.push(['haven', col, (h[0] - cam.cx)/k + bw/2, (h[1] - cam.cy)/k + bh/2, B*0.6]); }
   }
   out.sort((a, b) => a[3] - b[3]);
   for(const o of out) o3draw(ctx, o[0], o[1], o[2], o[3], o[4], Q);
-  O3A.nieuw = 0;
+  O3A.tijd = 0;
 }
 
-/* ---- troepen: een figuur per groep, met een plaatje eronder: het nummer van het leger, het aantal divisies en de sterkte ---- */
-const o3usz = k => clamp(34*Math.pow(k, -0.62), 25, 84) * REM/16;   // grootte bij zoom k
-const O3R = {inf:.31, mot:.42, tank:.43, art:.39, mar:0, para:.29, aa:.39};   // straal van het voetje
+/* ---- troepen: één figuur per leger (09c-beweging.js), met een plaatje eronder: het legernummer, het aantal divisies en de sterkte ---- */
+const o3usz = k => clamp(34*Math.pow(k, -0.62), 25, 84) * REM/16;   // grootte van losse figuren en van de rijen bij zoom k
 const O3VOOR = {tank:7, mar:6, para:5, mot:4, art:3, aa:2, inf:1};
 let O3DIR = {sig:'', d:{}};
 // welke kant kijkt een land op? Naar zijn vijand (anders naar het midden van de kaart)
@@ -118,41 +121,49 @@ function seaPos(a, b, t){   // plek op deel t van de tocht: eerst naar de haven,
   if(t < H) return mix(A[0], A[1], r[0], r[1], t/H); if(t > 1 - H) return mix(r[4], r[5], B[0], B[1], (t - 1 + H)/H);
   const s = (t - H)/(1 - 2*H), u = 1 - s; return [u*u*r[0] + 2*u*s*r[2] + s*s*r[4], u*u*r[1] + 2*u*s*r[3] + s*s*r[5], true];
 }
-function o3group(ctx, g, u1, sz, now){
-  const me = G.player, foe = g.c !== me && !isAlly(g.c), col = o3col(g.c), x = g.sx, y = g.sy + g.oy, gsel = g.sel || g.army && UI.army === g.army.id;
-  const u0 = unitById(g.ids[0]), to = u0 && (u0.att || u0.path[0]), dir = to && P[to] ? (P[to].a[0] >= P[u0.loc].a[0] ? '' : '<') : o3dir(g.c);
-  const T = g.sea ? [g.sea] : g.types.slice().sort((a, b) => (g.ty[b]*2 + O3VOOR[b]) - (g.ty[a]*2 + O3VOOR[a]));
-  if(gsel || g.army && UI.ahov === g.army.id){   // gekozen: een gouden ring om de voet
-    ctx.beginPath(); ctx.ellipse(x, y, sz*0.44, sz*0.28, 0, 0, Math.PI*2); ctx.fillStyle = 'rgba(255,214,102,.28)'; ctx.fill(); ctx.lineWidth = 2.6; ctx.strokeStyle = '#FFD666'; ctx.stroke();
-  }
-  if(g.oos){ ctx.beginPath(); ctx.ellipse(x, y, sz*0.47, sz*0.3, 0, 0, Math.PI*2); ctx.setLineDash([4, 3]); ctx.strokeStyle = '#F0962E'; ctx.lineWidth = 2; ctx.stroke(); ctx.setLineDash([]); }
-  // grote groep: meer figuren (hooguit drie), de sterkste soort voorop
-  const extra = V.k < 1.15 ? [] : null; if(extra){ if(T[1]) extra.push(T[1]); else if(g.n >= 4) extra.push(T[0]); if(T[2]) extra.push(T[2]); else if(g.n >= 8) extra.push(T[1] || T[0]); }
-  let ok = true;
-  // rand om de voet: licht = van jou, rood = vijand, blauw = bondgenoot
-  if(O3R[T[0]] && !gsel){ ctx.beginPath(); ctx.ellipse(x, y - sz*0.015, sz*O3R[T[0]], sz*O3R[T[0]]*0.66, 0, 0, Math.PI*2); ctx.fillStyle = foe ? '#E2513B' : g.c === me ? '#FFF6DA' : '#7CC4F2'; ctx.fill(); ctx.lineWidth = 1.2; ctx.strokeStyle = 'rgba(12,12,7,.75)'; ctx.stroke(); }
-  if(extra) extra.forEach((t, i) => { ok = o3draw(ctx, t + dir, col, x + (i ? 1 : -1)*sz*0.36, y - sz*0.13, sz*0.8, Q2) && ok; });
-  ok = o3draw(ctx, T[0] + dir, col, x, y, sz, Q2) && ok;
-  // het plaatje: legernummer · divisies, met de sterkte als streepje eronder
-  const hp = clamp(g.hp/g.n, 0, 100), s = u1*(V.k > 1.8 ? 0.88 : 1), nw = g.n > 9 ? 17 : 12, aw = g.army ? 12 : 0, w = aw + nw + 4, h = 13.5, X = x - w*s/2, Yy = y + sz*0.13;
-  ctx.save(); ctx.translate(X, Yy); ctx.scale(s, s);
-  rrect(ctx, -1.2, -1.2, w + 2.4, h + 2.4, 3.2); ctx.fillStyle = gsel ? '#FFD666' : foe ? '#E2614A' : 'rgba(12,12,7,.92)'; ctx.fill();
-  rrect(ctx, 0, 0, w, h, 2.4); ctx.fillStyle = foe ? '#5A1C14' : g.c === me ? '#23251B' : '#1D3A52'; ctx.fill();
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '700 11.5px ' + FONT_UI;
-  if(g.army){ ctx.fillStyle = g.army.col; ctx.fillRect(1.4, 1.4, aw - 1, h - 2.8); ctx.fillStyle = '#14130C'; ctx.fillText(String(g.army.id), aw/2 + .9, h/2 + .7); }
-  ctx.fillStyle = '#fff'; ctx.fillText(String(g.n), aw + (w - aw)/2, h/2 + (hp < 97 ? -.4 : .7));
-  if(hp < 97){ ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(aw + 2, h - 3.4, w - aw - 4, 2.2); ctx.fillStyle = hpCol(hp); ctx.fillRect(aw + 2, h - 3.4, (w - aw - 4)*hp/100, 2.2); }
-  ctx.restore();
-  HITS.push({kind:'ctr', key:g.key, loc:g.loc, x0:x - sz*0.4, x1:x + sz*0.4, y0:y - sz*0.62, y1:Yy + 16*s});
+const o3kies = (ctx, x, y, r) => { ctx.beginPath(); ctx.ellipse(x, y, r, r*0.56, 0, 0, Math.PI*2); ctx.fillStyle = 'rgba(255,214,102,.2)'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#FFD666'; ctx.stroke(); };   // gekozen: een gouden ring op de grond
+function o3group(ctx, g, u1, sz){
+  g.gsel = g.sel || g.army && UI.army === g.army.id; const vis = g.st ? g.st.vis : 0; let ok = true;
+  g.T = g.types.slice().sort((a, b) => (g.ty[b]*2 + O3VOOR[b]) - (g.ty[a]*2 + O3VOOR[a]));
+  if(vis > .02){ const e = bwE(); if(g.gsel || g.army && UI.ahov === g.army.id) o3kies(ctx, g.sx, g.sy + g.oy, 27*e); ok = bwGroep(ctx, g, sz); }
+  if(g.fig) strijdMeld(g); else o3plaat(ctx, g, u1);   // wie vecht: het plaatje komt later, boven de rook
   return ok;
 }
-// eskaders boven hun vliegveld
-function o3wing(ctx, g, u1, sz, now){
-  const foe = g.c !== G.player, col = o3col(g.c), bob = Math.sin(now/900 + g.sx)*1.6, hp = clamp(g.hp/g.n, 0, 100), dir = foe ? o3dir(g.c) : (() => { const z = Object.keys(g.zones)[0]; return z && P[z] ? (P[z].a[0] >= P[g.loc].a[0] ? '' : '<') : o3dir(g.c); })();
-  if(g.sel){ ctx.beginPath(); ctx.arc(g.sx, g.sy, sz*0.42, 0, Math.PI*2); ctx.fillStyle = 'rgba(255,214,102,.3)'; ctx.fill(); ctx.strokeStyle = '#FFD666'; ctx.lineWidth = 2; ctx.stroke(); }
-  o3draw(ctx, g.t + dir, col, g.sx, g.sy + sz*0.36 + bob*(o3still() ? 0 : 1), sz, Q2);
-  ctx.save(); ctx.translate(g.sx + sz*0.28, g.sy + sz*0.1); ctx.scale(u1, u1); const w = g.n > 9 ? 18 : 13; rrect(ctx, -1.2, -1.2, w + 2.4, 14.4, 7); ctx.fillStyle = g.sel ? '#FFD666' : foe ? '#E2614A' : 'rgba(12,12,7,.92)'; ctx.fill(); rrect(ctx, 0, 0, w, 12, 6); ctx.fillStyle = foe ? '#5A1C14' : '#243646'; ctx.fill();
-  ctx.fillStyle = hp < 60 ? hpCol(hp) : '#fff'; ctx.font = '700 10.5px ' + FONT_UI; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(g.n), w/2, 6.6); ctx.restore();
-  HITS.push({kind:'air', key:g.key, loc:g.loc, x0:g.sx - sz*0.4, x1:g.sx + sz*0.45, y0:g.sy - sz*0.35, y1:g.sy + sz*0.35});
+// het plaatje: kleur van het land (of het legernummer) · bij kleine groepen de soort · aantal divisies, met de sterkte als streepje eronder.
+// Staat er één divisie als figuur, dan is een streepje in de landkleur genoeg: zo lang als ze sterk is
+const o3kaal = (g, sil) => g.n < 2 && !sil && !g.army, o3plw = (g, sil) => o3kaal(g, sil) ? 15 : (g.army ? 13 : 4.5) + (sil ? 16 : 0) + (g.n < 2 ? sil ? 1.5 : 0 : g.n > 99 ? 24 : g.n > 9 ? 17 : 12.5);
+const o3los = (ctx, w) => { ctx.translate(w + 7.5, 0); ctx.beginPath(); ctx.moveTo(0, .5); ctx.lineTo(6.5, 13); ctx.lineTo(-6.5, 13); ctx.closePath(); ctx.fillStyle = '#F0962E'; ctx.strokeStyle = '#0E0F0A'; ctx.lineWidth = 1.2; ctx.lineJoin = 'round'; ctx.stroke(); ctx.fill(); ctx.fillStyle = '#14130C'; ctx.fillRect(-.8, 4.6, 1.6, 4.4); ctx.fillRect(-.8, 10, 1.6, 1.6); };   // afgesneden van de aanvoer
+// de plaatjes worden onthouden: elk beeld opnieuw tekenen kost op een telefoon meer dan alle figuren samen
+const O3PL = new Map();
+function o3plaatje(ctx, x, y, s, o){   // (x, y) = midden boven, in schermpixels; o = {w, foe, bond, kies, vak, nr, sil, n, hp, los}
+  const hp = o.hp < 97 ? Math.max(5, Math.round(o.hp/5)*5) : 100, q = s*Q2, id = o.n + '/' + hp + o.vak + (o.nr ?? '') + '/' + (o.sil || '') + (o.foe ? 'v' : o.bond ? 'b' : '') + (o.kies ? 'k' : '') + (o.los ? 'l' : '') + (SET.nato ? 'n' : '') + q.toFixed(2); let c = O3PL.get(id);
+  if(!c){ if(O3PL.size > 400) O3PL.clear(); c = document.createElement('canvas'); c.width = Math.ceil((o.w + 8 + (o.los ? 15 : 0))*q); c.height = Math.ceil(20*q); const g = c.getContext('2d'); g.setTransform(q, 0, 0, q, 4*q, 3*q); o3plaatTeken(g, o, hp); O3PL.set(id, c); }
+  ctx.drawImage(c, Math.round((x - (o.w/2 + 4)*s)*Q2)/Q2, Math.round((y - 3*s)*Q2)/Q2, c.width/Q2, c.height/Q2);
+}
+function o3plaatTeken(ctx, o, hp){
+  const {w, foe} = o, rand = o.kies ? '#FFD666' : foe ? '#C9503A' : o.bond ? '#5E93BE' : '#0E0F0A', h = 14, va = o.nr != null ? 13 : 4.5;
+  if(o.n < 2 && !o.sil && o.nr == null){ rrect(ctx, -1.3, .7, w + 2.6, 6.2, 2.4); ctx.fillStyle = rand; ctx.fill(); rrect(ctx, 0, 2, w, 3.6, 1.2); ctx.fillStyle = '#17180F'; ctx.fill(); rrect(ctx, 0, 2, Math.max(2.5, w*hp/100), 3.6, 1.2); ctx.fillStyle = o.vak; ctx.fill(); if(o.los) o3los(ctx, w); return; }
+  rrect(ctx, -.6, .6, w + 1.2, h + 1.6, 2.6); ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.fill();   // schaduw op de kaart
+  rrect(ctx, -1.1, -1.1, w + 2.2, h + 2.2, 2.6); ctx.fillStyle = rand; ctx.fill();
+  rrect(ctx, 0, 0, w, h, 1.6); ctx.fillStyle = foe ? '#3A1712' : '#25271D'; ctx.fill(); ctx.fillStyle = 'rgba(255,250,225,.1)'; ctx.fillRect(va, 0, w - va, 1);
+  ctx.fillStyle = o.vak; ctx.fillRect(0, 0, va, h); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '700 11.5px ' + FONT_UI; if(o.nr != null){ ctx.fillStyle = '#14130C'; ctx.fillText(String(o.nr), va/2, h/2 + .7); }
+  const zw = hp < 97; if(o.sil) drawSil(ctx, o.sil, va + 9, h/2 - (zw ? .8 : 0), 13, foe ? '#3A1712' : '#25271D', '#D9D6C6');
+  if(o.n > 1){ ctx.fillStyle = '#fff'; ctx.fillText(String(o.n), va + (o.sil ? 16 : 0) + (w - va - (o.sil ? 16 : 0))/2, h/2 + (zw ? -.5 : .7)); }
+  if(zw){ const bx = w > va + 6 ? va + 1.5 : 1.5, bb = w - bx - 1.5; ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(bx, h - 3.2, bb, 2); ctx.fillStyle = hpCol(hp); ctx.fillRect(bx, h - 3.2, bb*hp/100, 2); }
+  if(o.los) o3los(ctx, w);
+}
+const BWLAAG = {inf:1, para:1, mar:1};   // soldaten: het plaatje mag er vlak onder
+function o3plaat(ctx, g, u1){
+  const me = G.player, bond = g.c !== me && isAlly(g.c), v = g.fig && g.st, vis = g.st ? g.st.vis : 0, e = bwE(), sil = vis < .5, s = u1*(V.k > 1.6 ? .9 : 1), w = o3plw(g, sil), hx = g.sx, hy = g.sy + g.oy;
+  const x = hx - (v ? Math.cos(v.a)*30*e : 0), y = sil ? hy - 7*s : hy - (v ? Math.sin(v.a)*22*e : 0) + (g.T[0] in BWLAAG ? 6.5 : 10)*e;
+  o3plaatje(ctx, x, y, s, {w, foe:g.c !== me && !bond, bond, kies:g.gsel, vak:g.army ? g.army.col : o3col(g.c), nr:g.army ? legNr(g.army) : null, sil:!sil ? '' : g.sea === 'kon' ? 'dd' : g.sea || g.T[0], n:g.n, hp:clamp(g.hp/g.n, 0, 100), los:g.oos});
+  const b = Math.max(w*s/2 + 3, isTouch ? 17 : 0); HITS.push({kind:'ctr', key:g.key, loc:g.loc, x0:Math.min(x - b, vis > .5 ? hx - 22*e : x), x1:Math.max(x + b, vis > .5 ? hx + 22*e : x), y0:Math.min(y - 3, vis > .5 ? hy - 22*e : y), y1:Math.max(y + 17*s, v ? hy + 14*e : 0)});
+}
+// de vliegtuigen van een basis: één toestel naast de stad, met het aantal eronder
+function o3wing(ctx, g, u1){
+  const foe = g.c !== G.player, e = bwE(), U = bwU()*.78, fig = g.fig3 && BWA.ok, s = u1*(V.k > 1.6 ? .9 : 1), sil = !fig, w = o3plw(g, sil), x = g.sx, y = g.sy, hp = clamp(g.hp/g.n, 0, 100); let ok = true;
+  if(fig){ if(g.sel) o3kies(ctx, x, y, 21*e); const r = o3dir(g.c) ? 7 : 1; ctx.globalAlpha = .38; ok = bwDraw(ctx, g.t, r, 'schaduw', x + 2.5*e, y + 2*e, U); ctx.globalAlpha = 1; ok = bwDraw(ctx, g.t, r, o3col(g.c), x, y - 2*e, U) && ok; }
+  const py = fig ? y + 9*e : y - 7*s; o3plaatje(ctx, x, py, s, {w, foe, kies:g.sel, vak:o3col(g.c), sil:sil ? g.t : '', n:g.n, hp});
+  HITS.push({kind:'air', key:g.key, loc:g.loc, x0:x - Math.max(w*s/2 + 2, fig ? 17*e : 0), x1:x + Math.max(w*s/2 + 2, fig ? 17*e : 0), y0:fig ? y - 15*e : py - 2, y1:py + 16*s}); return ok;
 }
 const o3still = () => typeof fxjRM !== 'undefined' && fxjRM.matches || !G || G.paused;

@@ -288,7 +288,7 @@ function settingsH(){
     + chk('data-set', 'cb', SET.cb, 'Kleurenblind', 'Dikke grenzen en patronen op de kaart')
     + chk('data-set2', 'o3', SET.o3 !== false, '3D-figuren', 'Steden, troepen en schepen als figuren op de kaart')
     + chk('data-set2', 'nato', SET.nato !== false, 'NAVO-tekens', 'Kaders met een kruis in plaats van plaatjes, zoals op een stafkaart')
-    + chk('data-set2', 'fx', SET.fx !== false, 'Effecten', 'Beweging op de kaart, confetti en schudden')
+    + chk('data-set2', 'fx', SET.fx !== false, 'Effecten', 'Rijden, vechten en explosies op de kaart, confetti en schudden')
     + chk('data-set2', 'fxmore', SET.fxmore === true, 'Extra effecten', 'Ook bij andere landen: golven, rook en sporen. Kost meer rekenkracht.')
     + chk('data-set2', 'banner', SET.banner === true, 'Grote meldingen', 'Midden in beeld bij oorlog en verovering')
     + chk('data-set2', 'tips', SET.tips !== false, 'Uitleg', 'Tekstballon bij aanwijzen of vasthouden')

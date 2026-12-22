@@ -88,7 +88,7 @@ test('landnamen staan niet onder gebouwen, en Denemarken heet op de wereldkaart 
       const vol = (l, y) => { let s = 0; const h = l.fs*.84; for(const v of vak){ const ox = Math.min(l.x + l.w/2, v[2]) - Math.max(l.x - l.w/2, v[0]), oy = Math.min(y + h/2, v[3]) - Math.max(y - h/2, v[1]); if(ox > 0 && oy > 0) s += ox*oy; } return Math.min(1, s/(l.w*h)); };
       for(const l of L) if(!l.deep){ const q = LABELS.find(z => z.t === l.t); n++; met += vol(l, l.y); zonder += vol(l, (q.y - cam.cy)/k + BH/2); } }
     return {n, met:met/n, zonder:zonder/n, zelfde}; })()`);
-  const eu = await meet([['nl', .42], ['rs', .4], ['cz', .6], ['de', .5]]);
+  const eu = await meet([['nl', .36], ['rs', .34], ['cz', .5], ['de', .3], ['fr', .36]]);   // zoomstanden waarbij er gebouwen staan
   assert.ok(eu.n > 40 && eu.zonder > 0.1, JSON.stringify(eu)); assert.ok(eu.met < eu.zonder*0.35, 'de namen wijken uit: ' + JSON.stringify(eu)); assert.equal(eu.zelfde, true);
   await ev(`loadMap('world')`); assert.deepEqual(await ev(`[cname('grl'), cityName(CN.grl.cap)]`), ['Denemarken', 'Kopenhagen']);
   assert.deepEqual(errors, []);

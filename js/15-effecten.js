@@ -1,8 +1,8 @@
 'use strict';
 /* ================= effecten en spelgevoel ================= */
 // Puur beeld en geluid: niets hiervan komt in de spelstand G en niets beïnvloedt de simulatie (eigen toeval, eigen klok).
-// - #fxj: eigen canvas boven de kaart. Kortlevende effecten in kaartcoördinaten (lijst FXJ, hard begrensd), gevechten,
-//   marssporen en de levende kaart (golfjes, wolkenschaduwen, vlag op je hoofdstad). Elk beeld getekend en opgeruimd.
+// - #fxj: eigen canvas boven de kaart. Kortlevende effecten in kaartcoördinaten (lijst FXJ, hard begrensd) en de levende kaart
+//   (golfjes, wolkenschaduwen, vlag op je hoofdstad). Elk beeld getekend en opgeruimd. Gevechten en explosies: 15a-strijd.js.
 // - #fxjm: grote momenten als kort toneel (wachtrij, vangt geen klikken op), #fxjc: confetti.
 // - knoppen en getallen die antwoord geven, en de extra geluiden (fxjSfx).
 // Uit met de instelling Effecten (SET.fx); bij prefers-reduced-motion alleen de rustige varianten.
@@ -29,6 +29,7 @@ Object.assign(SIL, {duif:{p:'M2.2 9.6 5.3 8.5C6 6.6 7.9 5.8 9.7 6.6L11 8C11.5 4.
 // ---- haakjes vanuit de simulatie: allemaal begrensd, zonder beeld stapelt er niets op ----
 function fxjFx(p, kind){   // de oude ringen voor inname, verlies en nieuwe troepen neemt deze laag over
   if(!fxjOn() || (kind !== 'cap' && kind !== 'loss' && kind !== 'spawn')) return false;
+  if(kind === 'spawn' && G) strijdFx(p, 'bunker');   // nieuwe troepen: een stofwolk
   if(kind === 'spawn' && fxjMore() && G && P[p]){ const w = G.air[G.air.length - 1]; fxjPush({k:'pop', x:P[p].a[0], y:P[p].a[1], d:1500, ic:w && w.id === G.nid - 1 && SIL[w.t] ? w.t : 'leger'}); }
   return true;
 }
@@ -63,22 +64,6 @@ function fxjPeace(a, b){   // vrede: belletje, witte ringen en een duif bij beid
   if(!fxjOn()) return;
   for(const c of [a, b]){ const q = P[CN[c].cap]; if(!q || (!inv && (!fxjMore() || fxjBusy() || !fxjVis(q.a[0], q.a[1], 40)))) continue; fxjPush({k:'peace', x:q.a[0], y:q.a[1], d:1700, big:inv}); }
 }
-let FXJB = {}, fxjBG = null;   // gevechten van de vorige dag: doel → [aanvaller, verdediger]
-function fxjBattles(){   // beslissing in een gevecht: korte knal-ster
-  if(fxjBG !== G){ fxjBG = G; FXJB = {}; }
-  const cur = {}; for(const b of G.battles) cur[b.t] = [b.att, b.def];
-  if(fxjOn()){
-    const me = G.player;
-    for(const t in FXJB){
-      if(cur[t] || !P[t]) continue;
-      const o = FXJB[t], a = P[t].a, inv = o[0] === me || o[1] === me, won = G.ctrl[t] !== o[1];
-      if(!fxjMore() || (!inv && (fxjBusy() || !fxjVis(a[0], a[1], 30)))) continue;
-      fxjPush({k:'boom', x:a[0], y:a[1], d:650, tone:!inv ? 0 : (won ? o[0] === me : o[1] === me) ? 1 : 2});
-    }
-  }
-  FXJB = cur;
-}
-
 // ---- de laag zelf ----
 const fxjC = document.createElement('canvas'); fxjC.id = 'fxj'; fxjC.setAttribute('aria-hidden', 'true'); stage.appendChild(fxjC);
 const fxjX = fxjC.getContext('2d');
@@ -107,69 +92,8 @@ function fxjSwords(ctx, x, y, s, ph, badge, col){
   if(sn < -0.6){ ctx.fillStyle = '#FFF6C8'; fxjStar(ctx, 0, -1, 4.6*(-sn - 0.6)/0.4, ph, 4, 0.3); ctx.fill(); }   // vonk als de klingen sluiten
   ctx.restore();
 }
-// rook en flitsen: geen lijst maar uitgerekend uit de klok (staat stil bij pauze, kan dus nooit opstapelen)
-let fxjClock = 0;
-function fxjPuffs(ctx, x, y, u, seed, n){
-  for(let i = 0; i < n; i++){
-    const T = 780 + 230*i, ph = (fxjClock + seed*611 + i*357) / T, cyc = Math.floor(ph), f = ph - cyc;
-    const ra = fxjRnd(seed + cyc, i), rb = fxjRnd(seed + cyc, i + 5), an = ra*FXJ_TAU, rad = (9 + 13*rb)*u;
-    const px = x + Math.cos(an)*rad, py = y + Math.sin(an)*rad*0.65 - 3*u;
-    if(f > 0.12){   // rookpufje stijgt op en lost op
-      const a2 = (f - 0.12)/0.88, r = (3.4 + 6*a2)*u, sx = px + 3*u*a2, sy = py - 13*u*a2;
-      ctx.globalAlpha = 0.78*(1 - a2); ctx.fillStyle = '#D9DCE0'; ctx.strokeStyle = 'rgba(30,36,44,.5)'; ctx.lineWidth = 0.9*u;
-      ctx.beginPath(); ctx.arc(sx, sy, r, 0, FXJ_TAU); ctx.arc(sx + r*0.9, sy + r*0.35, r*0.7, 0, FXJ_TAU); ctx.fill(); ctx.stroke();
-    }
-    if(f < 0.24){   // flits
-      const a1 = f/0.24, r = (5.5 + 6.5*a1)*u; ctx.globalAlpha = 1 - a1*a1;
-      ctx.fillStyle = '#FF9A3D'; fxjStar(ctx, px, py, r, ra*3, 6, 0.42); ctx.fill();
-      ctx.fillStyle = '#FFF6C8'; fxjStar(ctx, px, py, r*0.58, ra*3 + 0.5, 6, 0.42); ctx.fill();
-    }
-  }
-  ctx.globalAlpha = 1;
-}
 const FXJH = {};
 const fxjHash = id => FXJH[id] ??= (() => { let h = 7; for(let i = 0; i < id.length; i++) h = (h*31 + id.charCodeAt(i)) % 9973; return h / 97; })();
-function fxjFights(ctx, u, t, calm){
-  const bs = G.battles; if(!bs || !bs.length) return;
-  const me = G.player, few = bs.length <= 14 && !fxjLite; let nOther = 0, nPuff = 0;   // veel gevechten of snelheid 4: alleen eigen gevechten roken
-  for(const b of bs){
-    if(!P[b.t] || !P[b.from]) continue;
-    const A = toScreen(P[b.from].a[0], P[b.from].a[1]), B = toScreen(P[b.t].a[0], P[b.t].a[1]);
-    const x = b.air ? B[0] : (A[0] + B[0])/2, y = b.air ? B[1] + 12*u : (A[1] + B[1])/2;
-    if((x < -40 || x > CW + 40 || y < -40 || y > CH + 40) && (B[0] < -40 || B[0] > CW + 40 || B[1] < -40 || B[1] > CH + 40)) continue;
-    const mine = b.att === me || b.def === me, sd = fxjHash(b.t);
-    const more = fxjMore();
-    if(!mine && (!more || ++nOther > 24)) continue;
-    if(!calm && (more ? (mine || few) && nPuff++ < 16 : mine && nPuff++ < 7)) fxjPuffs(ctx, B[0], B[1], u, sd, more ? (mine ? 4 : 2) : 3);   // rook en flitsen bij je eigen gevechten
-    fxjSwords(ctx, x, y, (mine ? 1 : 0.66)*u, calm ? 0.4 : more ? t/1000*5.4 + sd : t/1000*1.6 + sd, mine, '#E5484D');
-  }
-}
-// marsspoor: wie onderweg is laat stippen achter (op afstand, niet op tijd: bij pauze komt er niets bij)
-const fxjDust = []; let fxjTrk = new Map();
-function fxjTrail(ctx, u, now, run){
-  if(run){
-    const nt = new Map(), gap = (G.speed === 4 ? 16 : 10)*u*V.k;
-    for(const key in GROUPS){
-      if(key.indexOf('>') < 0) continue;
-      const g = GROUPS[key]; if(!g || !g.n) continue;
-      const x = g.x/g.n, y = g.y/g.n, o = fxjTrk.get(key);
-      if(!o){ nt.set(key, [x, y]); continue; }
-      const d = Math.hypot(x - o[0], y - o[1]);
-      if(d < gap){ nt.set(key, o); continue; }
-      if(d < 5*gap && fxjDust.length < 70 && fxjVis(o[0], o[1], 20)) fxjDust.push([o[0], o[1], now]);
-      nt.set(key, [x, y]);
-    }
-    fxjTrk = nt;
-  }
-  for(let i = fxjDust.length - 1; i >= 0; i--){
-    const q = fxjDust[i], a = (now - q[2])/1400;
-    if(a >= 1){ fxjDust.splice(i, 1); continue; }
-    const s = toScreen(q[0], q[1]);
-    ctx.globalAlpha = 0.85*(1 - a*a); ctx.beginPath(); ctx.arc(s[0], s[1] + 9*u, (2.6 + 1.6*a)*u, 0, FXJ_TAU);
-    ctx.fillStyle = '#FFF3D6'; ctx.fill(); ctx.lineWidth = 1*u; ctx.strokeStyle = 'rgba(40,30,20,.7)'; ctx.stroke();
-  }
-  ctx.globalAlpha = 1;
-}
 // ---- levende kaart: golfjes op zee, wolkenschaduwen, vlag op de eigen hoofdstad ----
 let fxjSea = null, fxjCloudS = null;
 function fxjSeaStep(){   // zeepunten zoeken, een beetje per beeld (isLand is duur op de wereldkaart)
@@ -257,16 +181,6 @@ function fxjDraw(ctx, e, a, u, calm){
         ctx.fillStyle = e.mine ? '#7BE08A' : '#FF6B5E'; ctx.fillText(tx, x + 26*u, ty);
       }
       break; }
-    case 'boom': {   // knal-ster bij een beslissing
-      if(calm) break;
-      const r = (6 + 15*fxjOut(a))*u, c1 = e.tone === 1 ? '#FFD75E' : e.tone === 2 ? '#FF7A5C' : '#FFE9B0';
-      ctx.globalAlpha = 1 - a*a; ctx.fillStyle = c1; fxjStar(ctx, x, y, r, e.s, 8, 0.5); ctx.fill();
-      ctx.lineWidth = 1.2*u; ctx.strokeStyle = 'rgba(10,15,20,.55)'; ctx.stroke();
-      ctx.fillStyle = '#fff'; fxjStar(ctx, x, y, r*0.52, e.s + 0.4, 8, 0.5); ctx.fill();
-      ctx.strokeStyle = c1; ctx.lineWidth = 1.8*u; ctx.beginPath();
-      for(let i = 0; i < 6; i++){ const an = e.s + i*FXJ_TAU/6, r0 = r*1.15, r1 = r0 + 7*u*(1 - a); ctx.moveTo(x + r0*Math.cos(an), y + r0*Math.sin(an)); ctx.lineTo(x + r1*Math.cos(an), y + r1*Math.sin(an)); }
-      ctx.stroke();
-      break; }
     case 'stars': {   // sterrenregen: hoofdstad gevallen of land verslagen
       const ts = a*e.d/1000, col = e.bad ? '#FF7A5C' : '#FFD75E', R = e.big ? 1.35 : 1;
       if(calm){ ctx.globalAlpha = fade(0.5); ctx.fillStyle = col; fxjStar(ctx, x, y - 16*u, 9*u*R, 0, 5); ctx.fill(); ctx.lineWidth = 1.4*u; ctx.strokeStyle = '#fff'; ctx.stroke(); break; }
@@ -312,20 +226,19 @@ function fxjFrame(t){
     if(fxjPS && fxjPS.g === G && now - fxjUserT < 450){ if(G.paused !== fxjPS.p && !G.over) sfx(G.paused ? 'pauze' : 'start'); if(G.speed !== fxjPS.s) sfx('tempo'); }
     fxjPS = {g:G, p:G.paused, s:G.speed};
   }
-  if(fxjG !== G){ fxjG = G; FXJ.length = 0; fxjDust.length = 0; fxjTrk = new Map(); }
+  if(fxjG !== G){ fxjG = G; FXJ.length = 0; }
   if(fxjC.width !== drwC.width || fxjC.height !== drwC.height){ fxjC.width = drwC.width; fxjC.height = drwC.height; fxjDirty = false; }
   const ctx = fxjX, clear = () => { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, fxjC.width, fxjC.height); fxjDirty = false; };
-  if(!fxjOn() || !DATA || !CW || UI.loading){ if(fxjDirty) clear(); FXJ.length = 0; fxjDust.length = 0; return; }
-  const calm = fxjRM.matches, run = !!G && !G.paused && !G.over, live = !!G && !G.over;
-  if(run) fxjClock += dt * (1 + 0.2*(G.speed - 1));
+  if(!fxjOn() || !DATA || !CW || UI.loading){ if(fxjDirty) clear(); FXJ.length = 0; return; }
+  const calm = fxjRM.matches, live = !!G && !G.over;
   for(let i = FXJ.length - 1; i >= 0; i--) if(now - FXJ[i].t0 > FXJ[i].d) FXJ.splice(i, 1);
   fxjLite = FT > 36 || FXJ.length > 60 || (!!G && G.speed === 4);   // druk of traag: minder en goedkopere effecten
-  const amb = fxjMore() && !calm && FT < 34, busy = FXJ.length > 0 || fxjDust.length > 0 || (live && G.battles && G.battles.length > 0) || run;
+  const amb = fxjMore() && !calm && FT < 34, busy = FXJ.length > 0;
   if(amb) fxjSeaStep();
   if(!busy && !amb){ if(fxjDirty) clear(); return; }
   const vw = V.cx + ':' + V.cy + ':' + V.k;
   if(!busy && vw === fxjVw && ++fxjTog % (isTouch ? 3 : 2)) return;   // alleen de levende kaart: op halve snelheid tekenen
-  // rook en vonken hoeven niet elk beeld opnieuw: ertussenin schuift de laag gewoon met de kaart mee
+  // de effecten hoeven niet elk beeld opnieuw: ertussenin schuift de laag gewoon met de kaart mee
   if(fxjCam && t - fxjT < (FT > 34 ? 66 : isTouch ? 45 : 24)){ if(fxjDirty) camTransform(fxjC, fxjCam); return; }
   fxjT = t; fxjCam = {cx:V.cx, cy:V.cy, k:V.k}; if(fxjC.style.transform) fxjC.style.transform = '';
   fxjVw = vw;
@@ -344,12 +257,7 @@ function fxjFrame(t){
     if(!fxjLite){ ctx.globalAlpha = 1 - a; ctx.lineWidth = 2.2*k; ctx.strokeStyle = '#fff'; ctx.lineJoin = 'round'; ctx.stroke(PATH[e.p]); }
   }
   if(nf){ ctx.globalAlpha = 1; ctx.setTransform(Q2, 0, 0, Q2, 0, 0); }
-  if(!live || calm) fxjDust.length = 0;
-  if(live){
-    if(!calm && fxjMore()) fxjTrail(ctx, u, now, run); else fxjDust.length = 0;
-    if(amb) fxjFlag(ctx, t, u);
-    fxjFights(ctx, u, t, calm);
-  }
+  if(live && amb) fxjFlag(ctx, t, u);
   for(const e of FXJ) fxjDraw(ctx, e, Math.max(0, (now - e.t0)/e.d), u, calm);
 }
 function fxjLoop(t){
@@ -521,6 +429,8 @@ function fxjSfx(k, t){
     case 'pauze': tone(700, t, 0.06, 'triangle', 0.09); tone(466, t + 0.06, 0.11, 'triangle', 0.09); break;
     case 'tempo': { const s = G ? G.speed : 1; for(let i = 0; i < s; i++) tone(520 + 110*s, t + i*0.05, 0.035, 'square', 0.03); break; }
     case 'tel': tone(1250, t, 0.025, 'square', 0.018); break;
+    case 'inslag': noise(t, 0.34, 0.05, 240); tone(62, t, 0.3, 'sine', 0.05, 34); break;   // geschut in de verte
+    case 'dreun': noise(t, 0.55, 0.15, 300); noise(t, 0.09, 0.07, 1700); tone(74, t, 0.5, 'sine', 0.2, 30); break;   // zware explosie
     case 'ting': tone(1568, t, 0.28, 'sine', 0.09); tone(3136, t, 0.16, 'sine', 0.03); break;
   }
 }

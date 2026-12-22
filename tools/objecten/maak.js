@@ -7,7 +7,7 @@ const dir = __dirname, S = 176, COLS = 7;
 (async () => {
   const src = ['teken.js', 'modellen.js'].map(f => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n'), b = await chromium.launch();
   const run = part => b.newPage().then(async p => { p.on('pageerror', e => { console.error(e); process.exitCode = 1; }); await p.setContent('<body></body>'); await p.addScriptTag({ content: src });
-    return p.evaluate(({ part, S }) => { const o = {}; O3ORD.forEach((id, i) => { if(i % part.n !== part.i) return; const im = o3model(id.replace('<', ''), id.endsWith('<'), S), a = new Uint8ClampedArray(S*S*4), t = new Uint8ClampedArray(S*S*4);
+    return p.evaluate(({ part, S }) => { const o = {}; O3ORD.forEach((id, i) => { if(i % part.n !== part.i) return; const im = o3model(id, S), a = new Uint8ClampedArray(S*S*4), t = new Uint8ClampedArray(S*S*4);
       for(let q = 0; q < S*S; q++){ const k = q*5; for(let e = 0; e < 3; e++) a[q*4+e] = O3.lut[Math.min(4096, Math.max(0, im.d[k+e]*4096 | 0))]; a[q*4+3] = Math.round(255*Math.min(1, im.d[k+4])); const v = O3.lut[Math.min(4096, Math.max(0, im.d[k+3]/2*4096 | 0))]; t[q*4] = t[q*4+1] = t[q*4+2] = v; t[q*4+3] = 255; }
       const c = document.createElement('canvas'); c.width = S; c.height = S*2; const x = c.getContext('2d'); x.putImageData(new ImageData(a, S, S), 0, 0); x.putImageData(new ImageData(t, S, S), 0, S); o[i] = c.toDataURL('image/png'); }); return o; }, { part, S }); });
   const N = 4, all = Object.assign({}, ...await Promise.all(Array.from({ length: N }, (_, i) => run({ i, n: N }))));

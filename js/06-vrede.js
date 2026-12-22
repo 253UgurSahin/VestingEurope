@@ -536,7 +536,7 @@ function doSpecial(c, k, p){
     const ds = defendersAt(p); let lost = 0;
     for(const d of ds){ const h0 = d.hp; d.hp = Math.max(3, d.hp - 30); lost += h0 - d.hp; d.ent = 0; }
     G.fac[p] = Math.max(0, G.fac[p] - 0.3); G.dmg[p] = G.day + 45;
-    fx(p, 'bomb');
+    fx(p, 'raket');
     msg = ds.length ? ds.length + ' divisie' + (ds.length === 1 ? '' : 's') + ' samen −' + Math.round(lost) + '% sterkte, ingraven weg, industrie 45 dagen half' : 'industrie 45 dagen half stil';
   } else if(k === 'sabot'){
     G.dmg[p] = G.day + 60; G.fac[p] = Math.max(0, G.fac[p] - 0.15); fx(p, 'bomb');

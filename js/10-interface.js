@@ -6,7 +6,7 @@ const SET = Object.assign({sound:true, music:true, vol:0.6, cb:false, nato:true}
 function saveSettings(){ try{ localStorage.setItem(SETTINGS_KEY, JSON.stringify(Object.assign({}, SET, NET.set))); }catch(e){} }
 let AC = null, MASTER = null, MUSIC = null, musicTimer = 0;
 const SFX_LAST = {};
-const SFX_MIN = {tap:60, cap:140, capbig:300, lossmin:400, loss:600, build:300, battle:3000, order:120, attack:200, card:500, war:600, win:2000, lose:2000, ach:800};
+const SFX_MIN = {inslag:1500, dreun:500, tap:60, cap:140, capbig:300, lossmin:400, loss:600, build:300, battle:3000, order:120, attack:200, card:500, war:600, win:2000, lose:2000, ach:800};
 function audioInit(){
   if(AC) return true;
   const Ctx = window.AudioContext || window.webkitAudioContext; if(!Ctx) return false;
@@ -324,12 +324,12 @@ function renderStrip(){
     h = '<div class="txt"><b>' + nm + '</b><span class="mut">' + how + '</span></div><div class="acts"><button class="btn" data-act="cancelT">Annuleer</button></div>';
   } else if(UI.selAir.size){
     const ws = [...UI.selAir].map(airById).filter(Boolean);
-    const t = ws[0] ? ws[0].t : 'fi';
-    const hp = Math.round(ws.reduce((s,w) => s + w.hp, 0) / Math.max(1, ws.length));
-    const zn = ws[0] && ws[0].zone ? esc(plek(ws[0].zone)) : 'Boven de basis';
-    h = '<div class="sel"><span class="sico">' + ic(t) + '</span><span class="sb"><b>' + ws.length + '× ' + AIR[t].name + '</b>' + meter(hp, 100, hp > 60 ? 'ok' : hp > 30 ? 'warn' : 'hot')
-      + '<span class="chip2">' + ic('doel') + zn + '</span><span class="chip2">' + ic('prov') + AIR[t].range + ' km</span></span></div>'
-      + '<div class="acts"><button class="btn sm" data-act="airhome" title="Terug naar de basis">' + ic('stad') + 'Basis</button><button class="btn sm pri" data-act="clear">' + ic('check') + 'Klaar</button></div>';
+    const nt = {}; for(const w of ws) nt[w.t] = (nt[w.t] || 0) + 1; const ts = Object.keys(AIR).filter(q => nt[q]), mix = ts.length > 1, t = ts[0] || 'fi';   // een basis is één groep op de kaart: kies hier één soort
+    const hp = Math.round(ws.reduce((s,w) => s + w.hp, 0) / Math.max(1, ws.length)), zs = new Set(ws.map(w => w.zone || ''));
+    const zn = zs.size > 1 ? zs.size + ' doelen' : ws[0] && ws[0].zone ? esc(plek(ws[0].zone)) : 'Boven de basis', ver = ts.map(q => AIR[q].range), v0 = Math.min(...ver), v1 = Math.max(...ver);
+    h = '<div class="sel"><span class="sico">' + ic(t) + '</span><span class="sb"><b>' + ws.length + '× ' + (mix ? 'vliegtuigen' : AIR[t].name) + '</b>' + meter(hp, 100, hp > 60 ? 'ok' : hp > 30 ? 'warn' : 'hot')
+      + '<span class="chip2">' + ic('doel') + zn + '</span><span class="chip2">' + ic('prov') + (v0 < v1 ? v0 + '–' : '') + v1 + ' km</span></span></div>'
+      + '<div class="acts">' + (mix ? ts.map(q => '<button class="btn sm" data-act="aonly:' + q + '" title="Alleen: ' + AIR[q].name + '">' + ic(q) + nt[q] + '</button>').join('') : '') + '<button class="btn sm" data-act="airhome" title="Terug naar de basis">' + ic('stad') + 'Basis</button><button class="btn sm pri" data-act="clear">' + ic('check') + 'Klaar</button></div>';
   } else if(UI.sel.size){
     h = armyPanelH();   // legerpaneel: zie het blok "spelschil"
   } else if(UI.seaz != null && G.navy && stratOn()){
@@ -412,6 +412,7 @@ $('strip').addEventListener('click', async e => {
     else if(k === 'gen'){ const n = nat(me); n.auto = true; for(const u of G.units) if(u.c === me){ u.man = false; u.g = null; } UI.sheet = 'info'; sheetSig = ''; toast('De generaal neemt het leger over. Zijn opdrachten staan in Overzicht', 'good', 'fs'); }
   }
   else if(a === 'clear'){ clearSel(); UI.info = null; UI.confirm = null; }
+  else if(a.startsWith('aonly:')) UI.selAir = new Set([...UI.selAir].filter(id => (airById(id) || {}).t === a.slice(6)));
   else if(a === 'airhome'){ for(const id of UI.selAir){ const w = airById(id); if(w){ w.zone = null; w.man = false; } } }
   else if(a === 'drop'){ UI.target = 'drop'; UI.sheet = null; }
   else if(a === 'halt') act('halte', [...UI.sel]);
@@ -1038,7 +1039,7 @@ function drawMarks(ctx, u1){
     drawSil(ctx, 'nuke', x, y, 15*u1, '#F2D34B', '#182341');
     if(lab){ ctx.font = '700 ' + (12*u1).toFixed(1) + 'px ' + FONT_UI; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(13,19,36,.85)'; ctx.strokeText(lab, x, y + 26*u1); ctx.fillStyle = '#fff'; ctx.fillText(lab, x, y + 26*u1); }
   }
-  if(marks.length) overDirty = true;   // blijft pulseren
+  if(marks.length){ overDirty = true; bwLaad(VUT); }   // blijft pulseren; de paddenstoelwolk staat dan alvast klaar
   if(G.rad) for(const p in G.rad){
     if(!(G.rad[p] > G.day) || !P[p]) continue;
     const bb = P[p].b; if(bb && (bb[2] - bb[0]) / V.k < 30*u1) continue;   // te klein in beeld
@@ -1048,6 +1049,7 @@ function drawMarks(ctx, u1){
   }
 }
 function drawNukeFx(ctx, f, now){
+  if(atoomTeken(ctx, f, now)) return;   // zolang de wolk nog niet geladen is: de getekende versie
   const a = (now - f.t0) / 3600, [x, y] = toScreen(P[f.p].a[0], P[f.p].a[1]), R = Math.max(REM * 3.2, 110 / KM / V.k);
   ctx.save();
   for(let i = 0; i < 3; i++){   // schokgolven

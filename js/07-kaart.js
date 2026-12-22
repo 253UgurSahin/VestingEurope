@@ -244,7 +244,6 @@ function jobStep(J){
   ctx.setTransform(J.s, 0, 0, J.s, J.tx, J.ty);
   drawRoutes(ctx, J.vx0, J.vy0, J.vx1, J.vy1, k, true);
   ctx.setTransform(Q, 0, 0, Q, 0, 0);
-  for(const m of RMARK){ const mx = (m[0] - J.cam.cx)/k + J.bw/2, my = (m[1] - J.cam.cy)/k + J.bh/2; taken.push([mx - 9, my - 9, mx + 9, my + 9]); }
   drawObjects(ctx, J.cam, J.bw, J.bh, J.vx0, J.vy0, J.vx1, J.vy1);
   if(mode === 'sup' || mode === 'ind') drawModeNums(ctx, J.cam, J.bw, J.bh, J.vx0, J.vy0, J.vx1, J.vy1); else drawCities(ctx, J.cam, J.bw, J.bh, J.vx0, J.vy0, J.vx1, J.vy1, taken);
   return true;
@@ -350,7 +349,6 @@ function paintProvinces(){
     ctx.setTransform(s, 0, 0, s, tx, ty);
     drawRoutes(ctx, x0, y0, x1, y1, px);
     ctx.setTransform(Q, 0, 0, Q, 0, 0);
-    for(const m of RMARK){ const mx = (m[0] - CV.cx)/px + bw/2, my = (m[1] - CV.cy)/px + bh/2; taken.push([mx - 9, my - 9, mx + 9, my + 9]); }
     drawObjects(ctx, CV, bw, bh, x0, y0, x1, y1);
     if(mode === 'sup' || mode === 'ind') drawModeNums(ctx, CV, bw, bh, x0, y0, x1, y1); else drawCities(ctx, CV, bw, bh, x0, y0, x1, y1, taken, true);
     ctx.restore();
@@ -549,7 +547,6 @@ function drawRivers(ctx, x0, y0, x1, y1, px, hd){
 }
 /* ---- zeeroutes (oversteekplaatsen): boog over het water, haven op beide oevers; korte zeestraten krijgen een veerteken ---- */
 let RGEO = null;
-const ROUTE_COL = '#9AD6EC';
 let LGRID = null;
 function isLand(x, y, back){
   if(!LGRID || LGRID.d !== DATA){   // rooster van provinciekaders: snel zoeken welke provincie op een punt ligt
@@ -625,31 +622,15 @@ function routeGeo(){
   });
   return RGEO;
 }
-// veerteken voor een korte oversteek: een staafje dwars over het water met een bootje erop; heeft een minimale schermgrootte
+// korte oversteek: een dun wit streepje dwars over het water, met een minimale grootte op het scherm
 function straitMark(ctx, g, px, col){
-  const badge = px < 0.75, L = Math.max(g.len/px + 5, badge ? 22 : 12) * px, w = 3.4 * px, mx = (g.x1 + g.x2)/2, my = (g.y1 + g.y2)/2;
-  const ax = mx - g.ux*L/2, ay = my - g.uy*L/2, bx = mx + g.ux*L/2, by = my + g.uy*L/2;
-  ctx.lineCap = 'round';
-  ctx.strokeStyle = 'rgba(3,9,14,.85)'; ctx.lineWidth = w + 2.2*px; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
-  ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
-  ctx.lineCap = 'butt';
-  if(!badge) return;
-  ctx.beginPath(); ctx.arc(mx, my, 7.4*px, 0, Math.PI*2); ctx.fillStyle = '#0C1A24'; ctx.fill(); ctx.strokeStyle = col; ctx.lineWidth = 1.3*px; ctx.stroke();
-  ctx.save(); ctx.translate(mx, my); ctx.scale(px, px); ctx.fillStyle = col;
-  ctx.beginPath(); ctx.moveTo(-4.6, 0.6); ctx.lineTo(4.6, 0.6); ctx.lineTo(3.1, 3.5); ctx.lineTo(-3.1, 3.5); ctx.closePath(); ctx.fill();   // romp
-  ctx.fillRect(-2.2, -1.9, 4.4, 1.9); ctx.fillRect(-0.6, -4.1, 1.2, 2.2);                                                                // opbouw en schoorsteen
-  ctx.restore();
+  const L = Math.max(g.len/px + 4, 9) * px, mx = (g.x1 + g.x2)/2, my = (g.y1 + g.y2)/2, dx = g.ux*L/2, dy = g.uy*L/2;
+  ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(mx - dx, my - dy); ctx.lineTo(mx + dx, my + dy);
+  ctx.strokeStyle = 'rgba(3,9,14,.7)'; ctx.lineWidth = 3.8*px; ctx.stroke(); ctx.strokeStyle = col; ctx.lineWidth = 1.9*px; ctx.stroke(); ctx.lineCap = 'butt';
 }
-function harborMark(ctx, x, y, px, col, big){
-  if(big){
-    const r = 6.2*px;
-    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI*2); ctx.fillStyle = '#0C1A24'; ctx.fill(); ctx.strokeStyle = col; ctx.lineWidth = 1.2*px; ctx.stroke();
-    ctx.save(); ctx.translate(x, y + 0.2*px); ctx.scale(0.78*px, 0.78*px); ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.lineCap = 'round'; for(const p of ICON.mar.s) ctx.stroke(p); ctx.restore();
-  } else {
-    ctx.beginPath(); ctx.arc(x, y, 2.3*px, 0, Math.PI*2); ctx.fillStyle = col; ctx.fill(); ctx.strokeStyle = 'rgba(3,9,14,.9)'; ctx.lineWidth = 0.9*px; ctx.stroke();
-  }
-}
-let RTHIN = false, RMARK = [];   // RMARK: middens van de veertekens in beeld (namen blijven daar weg)
+function harborMark(ctx, x, y, px, col){ ctx.beginPath(); ctx.arc(x, y, 1.9*px, 0, Math.PI*2); ctx.fillStyle = col; ctx.fill(); ctx.strokeStyle = 'rgba(3,9,14,.8)'; ctx.lineWidth = 0.9*px; ctx.stroke(); }
+// zeeroutes: rustig op de achtergrond, met een stip bij elke haven. De route van een gekozen of aangewezen provincie licht op (drawRouteHi)
+let RTHIN = false;
 function drawRoutes(ctx, x0, y0, x1, y1, px, full){
   if(!ROUTES.length) return;
   const arcs = new Path2D(), longs = new Path2D(), ends = [], marks = []; let na = 0, nl = 0;
@@ -657,26 +638,22 @@ function drawRoutes(ctx, x0, y0, x1, y1, px, full){
     if(g.land) continue;
     const b = g.bb; if(b[2] < x0 - 12*px || b[0] > x1 + 12*px || b[3] < y0 - 12*px || b[1] > y1 + 12*px) continue;
     if(g.len < 22*px){ marks.push(g); continue; }
-    const t = g.km > 500 ? (nl++, longs) : (na++, arcs);
-    t.moveTo(g.x1, g.y1); t.quadraticCurveTo(g.cx, g.cy, g.x2, g.y2); ends.push(g);
+    const ver = g.km > 500; if(ver && px < 0.8) continue;   // oceaanroutes alleen als je ver uitzoomt; dichterbij pas als je de haven aanwijst
+    const t = ver ? (nl++, longs) : (na++, arcs);
+    t.moveTo(g.x1, g.y1); t.quadraticCurveTo(g.cx, g.cy, g.x2, g.y2); if(!ver) ends.push(g);
   }
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   if(na){
-    ctx.strokeStyle = 'rgba(3,9,14,.6)'; ctx.lineWidth = 3.4*px; ctx.stroke(arcs);
-    ctx.strokeStyle = 'rgba(154,214,236,.9)'; ctx.lineWidth = 1.6*px; ctx.setLineDash([5*px, 4.2*px]); ctx.stroke(arcs);
+    ctx.strokeStyle = 'rgba(3,9,14,.35)'; ctx.lineWidth = 2.6*px; ctx.stroke(arcs);
+    ctx.strokeStyle = 'rgba(154,214,236,.55)'; ctx.lineWidth = 1.15*px; ctx.setLineDash([4*px, 4.4*px]); ctx.stroke(arcs);
   }
-  if(nl){ ctx.strokeStyle = 'rgba(154,214,236,.42)'; ctx.lineWidth = 1.25*px; ctx.setLineDash([1.5*px, 5.5*px]); ctx.stroke(longs); }
+  if(nl){ ctx.strokeStyle = 'rgba(154,214,236,.3)'; ctx.lineWidth = 1.1*px; ctx.setLineDash([1.5*px, 5.5*px]); ctx.stroke(longs); }
   ctx.setLineDash([]); ctx.lineCap = 'butt';
-  const big = px < 0.62;
-  for(const g of ends){
-    const col = g.km > 500 && !big ? 'rgba(154,214,236,.7)' : ROUTE_COL;
-    harborMark(ctx, g.x1, g.y1, px, col, big); harborMark(ctx, g.x2, g.y2, px, col, big);
-  }
+  for(const g of ends){ harborMark(ctx, g.x1, g.y1, px, 'rgba(154,214,236,.85)'); harborMark(ctx, g.x2, g.y2, px, 'rgba(154,214,236,.85)'); }
   if(full) RTHIN = marks.length > 60 || px > 1.6;   // veel korte oversteken in beeld (wereldkaart, uitgezoomd): dunne streepjes, anders wordt het een kluwen
-  if(full){ RMARK = []; if(!RTHIN && px < 0.75) for(const g of marks) RMARK.push([(g.x1 + g.x2)/2, (g.y1 + g.y2)/2]); }
-  if(!RTHIN) for(const g of marks) straitMark(ctx, g, px, ROUTE_COL);
+  if(!RTHIN) for(const g of marks) straitMark(ctx, g, px, 'rgba(178,226,244,.9)');
   else {
-    ctx.strokeStyle = 'rgba(154,214,236,.8)'; ctx.lineWidth = 1.6*px; ctx.lineCap = 'round'; ctx.beginPath();
+    ctx.strokeStyle = 'rgba(154,214,236,' + (px > 2 ? .6 : .8) + ')'; ctx.lineWidth = (px > 2 ? 1.1 : 1.6)*px; ctx.lineCap = 'round'; ctx.beginPath();
     for(const g of marks){ const h = Math.max(g.len, 4.5*px)/2, mx = (g.x1 + g.x2)/2, my = (g.y1 + g.y2)/2; ctx.moveTo(mx - g.ux*h, my - g.uy*h); ctx.lineTo(mx + g.ux*h, my + g.uy*h); }
     ctx.stroke(); ctx.lineCap = 'butt';
   }
@@ -700,7 +677,7 @@ function drawCities(ctx, cam, bw, bh, x0, y0, x1, y1, taken, part){
   const hit = (ax, ay, bx, by) => { for(const r of taken) if(ax < r[2] && bx > r[0] && ay < r[3] && by > r[1]) return true; return false; };
   const inV = p => { const a = P[p].a; return !(a[0] < x0 - m || a[0] > x1 + m || a[1] < y0 - m || a[1] > y1 + m); };
   const geb = p => typeof o3top === 'function' ? o3top(p, k) : 0;   // staat er een 3D-gebouw? Dan komt de naam erboven
-  const scr = p => { const a = P[p].a, g = geb(p); return [(a[0] - cam.cx)/k + bw/2, (a[1] - cam.cy)/k + bh/2 - (g ? g + 3*u : k < 1.2 ? 18*u : 0)]; };
+  const scr = p => { const a = P[p].a, g = geb(p); return [(a[0] - cam.cx)/k + bw/2, (a[1] - cam.cy)/k + bh/2 - (g ? g + (G && !SET.easy ? 11 : 4)*u : k < 1.2 ? 18*u : 0)]; };   // in het spel is er tussen naam en stad plek voor de sterretjes
   const list = STARP.filter(p => inV(p) && (CAPS.has(p) ? (k <= 1.5 || MAJORS.has(P[p].c)) : cityDots)).sort((a, b) => (CAPS.has(b) - CAPS.has(a)) || (STAR[b] - STAR[a]));
   for(const p of list){
     const cap = CAPS.has(p), b = BBOX[p], pw = (b[2] - b[0])/k, [sx, sy] = scr(p);
