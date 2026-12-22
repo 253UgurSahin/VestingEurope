@@ -21,7 +21,7 @@ const O3W = [0, 1].map(() => { const c = document.createElement('canvas'); c.wid
 // een figuur uit een plaatje verven in kleur col, meteen op de maat w waarop het in beeld komt. (X, Y) = plek, S = maat in het plaatje; H lager staat
 // hoeveel landkleur elk punt krijgt. 'wrak' = uitgebrand, 'schaduw' = alleen de omtrek
 function o3verf(img, X, Y, S, H, w, col){
-  const t0 = performance.now(); let g, b = img, n = S, i = 0;
+  w = Math.max(1, Math.round(w) || 1); const t0 = performance.now(); let g, b = img, n = S, i = 0;
   do { const m = n > w*2 ? Math.ceil(n/2) : w; g = O3W[i ^= 1]; g.clearRect(0, 0, m, m*2); g.drawImage(b, X, Y, n, n, 0, 0, m, m); g.drawImage(b, X, Y + H, n, n, 0, m, m, m); b = g.canvas; X = Y = 0; H = n = m; } while(n !== w);   // hooguit half zo groot per stap: dan blijft het scherp
   const N = w*w*4, q = g.getImageData(0, 0, w, w*2).data, im = new ImageData(w, w), u = im.data, wrak = col === 'wrak', leeg = col === 'schaduw', [cr, cg, cb] = leeg ? [0, 0, 0] : hex2rgb(wrak ? '#2C2622' : col).map(v => O3LIN[v]*4096), v = 2048*(wrak ? .16 : 1);
   for(let j = 0; j < N; j += 4){
@@ -126,11 +126,12 @@ function seaPos(a, b, t){   // plek op deel t van de tocht: eerst naar de haven,
   const s = (t - H)/(1 - 2*H), u = 1 - s; return [u*u*r[0] + 2*u*s*r[2] + s*s*r[4], u*u*r[1] + 2*u*s*r[3] + s*s*r[5], true];
 }
 const o3kies = (ctx, x, y, r) => { ctx.beginPath(); ctx.ellipse(x, y, r, r*0.56, 0, 0, Math.PI*2); ctx.fillStyle = 'rgba(255,214,102,.2)'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#FFD666'; ctx.stroke(); };   // gekozen: een gouden ring op de grond
+const o3rij = g => g.types.slice().sort((a, b) => (g.ty[b]*2 + O3VOOR[b]) - (g.ty[a]*2 + O3VOOR[a]));   // de soorten in een groep, de belangrijkste eerst
 function o3group(ctx, g, u1, sz){
   g.gsel = g.sel || g.army && UI.army === g.army.id; const vis = g.st ? g.st.vis : 0; let ok = true;
-  g.T = g.types.slice().sort((a, b) => (g.ty[b]*2 + O3VOOR[b]) - (g.ty[a]*2 + O3VOOR[a]));
-  if(vis > .02){ const e = bwE(); if(g.gsel || g.army && UI.ahov === g.army.id) o3kies(ctx, g.sx, g.sy + g.oy, 27*e); ok = bwGroep(ctx, g, sz); }
-  if(g.fig) strijdMeld(g); else o3plaat(ctx, g, u1);   // wie vecht: het plaatje komt later, boven de rook
+  g.T = o3rij(g);
+  const gl = fgAan(); if(vis > .02){ const e = bwE(); if(g.gsel || g.army && UI.ahov === g.army.id) o3kies(gl ? octx : ctx, g.sx, g.sy + g.oy, 27*e); if(!gl) ok = bwGroep(ctx, g, sz); }
+  if(g.fig && !gl) strijdMeld(g); else o3plaat(ctx, g, u1);   // wie vecht: het plaatje komt later, boven de rook
   return ok;
 }
 // het plaatje: kleur van het land (of het legernummer) · bij kleine groepen de soort · aantal divisies, met de sterkte als streepje eronder.
@@ -158,15 +159,18 @@ function o3plaatTeken(ctx, o, hp){
 }
 const BWLAAG = {inf:1, para:1, mar:1};   // soldaten: het plaatje mag er vlak onder
 function o3plaat(ctx, g, u1){
-  const me = G.player, bond = g.c !== me && isAlly(g.c), v = g.fig && g.st, vis = g.st ? g.st.vis : 0, e = bwE(), sil = vis < .5, s = u1*(V.k > 1.6 ? .9 : 1), w = o3plw(g, sil), hx = g.sx, hy = g.sy + g.oy;
-  const x = hx - (v ? Math.cos(v.a)*30*e : 0), y = sil ? hy - 7*s : hy - (v ? Math.sin(v.a)*22*e : 0) + (g.T[0] in BWLAAG ? 6.5 : 10)*e;
+  const me = G.player, bond = g.c !== me && isAlly(g.c), v = (g.fig || fgAan() && g.vecht && g.st && g.st.w.l + g.st.w.b > .5) && g.st, vis = g.st ? g.st.vis : 0, e = bwE(), sil = vis < .5, s = u1*(V.k > 1.6 ? .9 : 1), w = o3plw(g, sil), hx = g.sx, hy = g.sy + g.oy;
+  const q = g.st, op = q && !sil && q.st ? clamp((-Math.sin(q.a) - .5)*2.5, 0, 1)*q.w.c : 0; let ax = 0, ay = 0;   // rijdt een colonne omhoog, dan hangt het plaatje onder de laatste, ook in een bocht
+  if(op > .01){ const h = bwAchter(q, q.st*e), A = toScreen(h[0], h[1]), B = toScreen(q.x, q.y); ax = (A[0] - B[0])*op; ay = (A[1] - B[1])*op; }
+  const x = hx + (v ? -Math.cos(v.a)*34*e : ax), y = sil ? hy - 7*s : hy + (v ? 4*e - Math.sin(v.a)*26*e : ay) + (g.T[0] in BWLAAG ? 6.5 : 10)*e;
   o3plaatje(ctx, x, y, s, {w, foe:g.c !== me && !bond, bond, kies:g.gsel, vak:g.army ? g.army.col : o3col(g.c), nr:g.army ? legNr(g.army) : null, sil:!sil ? '' : g.sea === 'kon' ? 'dd' : g.sea || g.T[0], n:g.n, hp:clamp(g.hp/g.n, 0, 100), los:g.oos});
   const b = Math.max(w*s/2 + 3, isTouch ? 17 : 0); HITS.push({kind:'ctr', key:g.key, loc:g.loc, x0:Math.min(x - b, vis > .5 ? hx - 22*e : x), x1:Math.max(x + b, vis > .5 ? hx + 22*e : x), y0:Math.min(y - 3, vis > .5 ? hy - 22*e : y), y1:Math.max(y + 17*s, v ? hy + 14*e : 0)});
 }
 // de vliegtuigen van een basis: één toestel naast de stad, met het aantal eronder
 function o3wing(ctx, g, u1){
-  const foe = g.c !== G.player, e = bwE(), U = bwU()*.78, fig = g.fig3 && BWA.ok, s = u1*(V.k > 1.6 ? .9 : 1), sil = !fig, w = o3plw(g, sil), x = g.sx, y = g.sy, hp = clamp(g.hp/g.n, 0, 100); let ok = true;
-  if(fig){ if(g.sel) o3kies(ctx, x, y, 21*e); const r = o3dir(g.c) ? 7 : 1; ctx.globalAlpha = .38; ok = bwDraw(ctx, g.t, r, 'schaduw', x + 2.5*e, y + 2*e, U); ctx.globalAlpha = 1; ok = bwDraw(ctx, g.t, r, o3col(g.c), x, y - 2*e, U) && ok; }
+  const foe = g.c !== G.player, e = bwE(), U = bwU()*.78, gl = fgAan(), fig = g.fig3 && (gl || BWA.ok), s = u1*(V.k > 1.6 ? .9 : 1), sil = !fig, w = o3plw(g, sil), x = g.sx, y = g.sy, hp = clamp(g.hp/g.n, 0, 100); let ok = true;
+  if(fig && gl){ if(g.sel) o3kies(octx, x, y, 21*e); const p = bwPlek(x, y + 2*e); FG.lucht.push({k:g.t, x:p[0], y:p[1], a:o3dir(g.c) ? Math.PI - .5 : .5, col:o3col(g.c)}); }
+  else if(fig){ if(g.sel) o3kies(ctx, x, y, 21*e); const r = o3dir(g.c) ? 7 : 1; ctx.globalAlpha = .38; ok = bwDraw(ctx, g.t, r, 'schaduw', x + 2.5*e, y + 2*e, U); ctx.globalAlpha = 1; ok = bwDraw(ctx, g.t, r, o3col(g.c), x, y - 2*e, U) && ok; }
   const py = fig ? y + 9*e : y - 7*s; o3plaatje(ctx, x, py, s, {w, foe, kies:g.sel, vak:o3col(g.c), sil:sil ? g.t : '', n:g.n, hp});
   HITS.push({kind:'air', key:g.key, loc:g.loc, x0:x - Math.max(w*s/2 + 2, fig ? 17*e : 0), x1:x + Math.max(w*s/2 + 2, fig ? 17*e : 0), y0:fig ? y - 15*e : py - 2, y1:py + 16*s}); return ok;
 }

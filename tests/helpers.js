@@ -27,13 +27,15 @@ after(async () => { await env.browser?.close(); server?.close(); });
 
 // opent het spel; errors verzamelt paginafouten, console-fouten (ook CSP-blokkades) en antwoorden van 400 of hoger
 // url: een andere server dan deze hulpserver (bij samen spelen: met doorgeefluik)
-async function open(t, { viewport, mobile, acceptDownloads, url } = {}) {
+// voor: iets dat nog vóór het laden met de pagina moet gebeuren
+async function open(t, { viewport, mobile, acceptDownloads, url, voor } = {}) {
   const ctx = await env.browser.newContext({ serviceWorkers: 'block', acceptDownloads: !!acceptDownloads, viewport: viewport || { width: 1440, height: 900 }, ...(mobile ? { isMobile: true, hasTouch: true } : {}) });
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', e => errors.push(String(e)));
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('response', r => { if (r.status() >= 400) errors.push(r.status() + ' ' + r.url()); });
+  if (voor) await voor(page);
   await page.goto(url || env.base);
   await waitFor(page, 'typeof MAPNAME !== "undefined" && MAPNAME === "europe" && !UI.loading');
   t.after(() => ctx.close());

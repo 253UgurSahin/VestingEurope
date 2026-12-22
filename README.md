@@ -53,8 +53,9 @@ hoeveel er mag blijven liggen) staan bovenin `online/relay.php`.
 | `js/06-vrede.js` | vrede, verdragen, kernwapen, kleine landen, speciale acties |
 | `js/07-kaart.js` · `js/08-invoer.js` · `js/09-tekenen.js` | kaart opbouwen, camera · muis/aanraken/toetsen · bovenlaag tekenen, kaartmodi |
 | `js/09b-objecten.js` · `img/objecten.webp` | 3D-figuren: steden, bunkers en havens op de kaart, troepen op de knoppen, en de plaatjes met aantallen. De modellen staan in `tools/objecten` (`node tools/objecten/maak.js` maakt het plaatje opnieuw) |
-| `js/09c-beweging.js` · `img/beweging.webp` · `img/vloot.webp` | figuren in beweging: rijden, marcheren, varen en vliegen, in alle richtingen (`node tools/objecten/maakbeweging.js` maakt de plaatjes opnieuw) |
-| `js/15a-strijd.js` · `img/vuur.webp` · `img/atoom.webp` | gevechten in beeld: schoten, inslagen, explosies, rook en brand (`node tools/objecten/maakvuur.js` maakt de plaatjes opnieuw) |
+| `js/09c-beweging.js` · `img/beweging.webp` · `img/vloot.webp` | figuren in beweging: waar elk leger, schip en vliegtuig is en welke kant het op gaat. Met plaatjes voor apparaten zonder 3D-laag (`node tools/objecten/maakbeweging.js` maakt ze opnieuw) |
+| `js/09d-figuren.js` · `js/09e-houding.js` · `img/figuren.json` | dezelfde figuren in echt 3D met de grafische kaart (WebGL 2): torens die richten, terugslag, vering, schaduw en licht van explosies · de houdingen van de soldaten: lopen, rennen, knielen, liggen, vallen. `node tools/objecten/maak3d.js` maakt de modellen opnieuw. Kan of haalt een apparaat dit niet, dan komen vanzelf de plaatjes |
+| `js/15a-strijd.js` · `img/vuur.webp` · `img/atoom.webp` | gevechten in beeld: schoten, inslagen, explosies, rook en brand. De explosies komen uit een echte stromingssimulatie (`tools/objecten/rookkamer.c`, een C-compiler nodig): `node tools/objecten/maakvuur.js` maakt ze opnieuw, `maakatoom.js` de paddenstoelwolk |
 | `js/10-interface.js` · `js/11-spelschil.js` | geluid, meldingen, balk, panelen · topbalk, hoofdmenu, logboek |
 | `js/12-eenvoudig.js` | de speelstijl Eenvoudig |
 | `js/13-strategisch.js` | Commandant, basis: legers, vloten, vliegvelden en luchtoorlog |

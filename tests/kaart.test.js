@@ -18,9 +18,9 @@ test('kaart: legers rijden echt en gevechten ontploffen, in elke speelstijl', as
   await klaar(page); await ev(TEL);
   for (const stijl of Object.keys(STIJL)) {
     assert.ok(await ev(front(stijl)) > 0, stijl + ': er wordt gevochten');
-    // twee seconden kijken: hoeveel verschillende plekken heeft de divisie die het verst rijdt gehad, en hoeveel vuur zie je?
-    const r = await ev(`(async () => { tel.fig = tel.vuur = 0; const spoor = new Map(), eind = performance.now() + 2000;
-      while(performance.now() < eind){ await new Promise(q => requestAnimationFrame(q)); G.cards = []; for(const [id, s] of BWS){ const p = Math.round(s.x/V.k) + ',' + Math.round(s.y/V.k); if(!spoor.has(id)) spoor.set(id, new Set()); spoor.get(id).add(p); } }
+    // twee seconden kijken (en op een drukke computer door tot er vijftien beelden getekend zijn): hoeveel verschillende plekken heeft de divisie die het verst rijdt gehad, en hoeveel vuur zie je?
+    const r = await ev(`(async () => { tel.fig = tel.vuur = 0; const spoor = new Map(), eind = performance.now() + 2000, n0 = bwN;
+      while(performance.now() < eind || bwN - n0 < 15 && performance.now() < eind + 9000){ await new Promise(q => requestAnimationFrame(q)); G.cards = []; for(const [id, s] of BWS){ const p = Math.round(s.x/V.k) + ',' + Math.round(s.y/V.k); if(!spoor.has(id)) spoor.set(id, new Set()); spoor.get(id).add(p); } }
       return {stappen:Math.max(...[...spoor.values()].map(s => s.size)), fig:tel.fig, vuur:tel.vuur}; })()`);
     assert.ok(r.stappen >= 5, stijl + ': de legers rijden in kleine stappen over de kaart ' + JSON.stringify(r)); assert.ok(r.fig > 0 && r.vuur > 0, stijl + ': figuren en explosies in beeld ' + JSON.stringify(r));
   }
@@ -51,5 +51,8 @@ test('kaart: raket, bommen, luchtlanding, bunker en atoombom lopen af zonder fou
   await ev(`(() => { SJE = []; const q = CPROV.pl; ['raket', 'bomb', 'para', 'bunker', 'nuke'].forEach((k, i) => fx(q[i], k)); fxjFall('pl', 'de'); fxjWar('de', 'fr'); fxjPeace('de', 'fr'); })()`);
   assert.ok(await ev('SJE.length') >= 8, 'de effecten staan klaar'); await new Promise(r => setTimeout(r, 1500));
   assert.ok(await ev('tel.vuur') > 0, 'je ziet ze'); await ev('G.paused = true; bwKlok += 12000; for(const q of SJE) q.t0 -= 12000'); await waitFor(page, '(overDirty = true, SJE.length === 0)', 4000);
+  // een neergeschoten vliegtuig slaat ook echt in: het zet zelf de klap klaar
+  await ev(`(() => { const a = P[CPROV.pl[0]].a; SJE.push({k:'val', t:'fi', x:a[0], y:a[1], a:.4, h:24, z:1, col:'#777777', t0:bwKlok - 1450}); overDirty = true; })()`);
+  await waitFor(page, "(overDirty = true, SJE.some(q => q.k === 'knal'))", 4000);
   assert.deepEqual(errors, []);
 });
