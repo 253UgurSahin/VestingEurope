@@ -7,7 +7,7 @@ const path = require('node:path');
 const { chromium } = require('playwright');
 
 const ROOT = path.join(__dirname, '..');
-const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json', '.woff2': 'font/woff2', '.png': 'image/png', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json', '.woff2': 'font/woff2', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain' };
 const env = { base: null, browser: null };
 let server;
 
@@ -26,14 +26,15 @@ before(async () => {
 after(async () => { await env.browser?.close(); server?.close(); });
 
 // opent het spel; errors verzamelt paginafouten, console-fouten (ook CSP-blokkades) en antwoorden van 400 of hoger
-async function open(t, { viewport, mobile, acceptDownloads } = {}) {
+// url: een andere server dan deze hulpserver (bij samen spelen: met doorgeefluik)
+async function open(t, { viewport, mobile, acceptDownloads, url } = {}) {
   const ctx = await env.browser.newContext({ serviceWorkers: 'block', acceptDownloads: !!acceptDownloads, viewport: viewport || { width: 1440, height: 900 }, ...(mobile ? { isMobile: true, hasTouch: true } : {}) });
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', e => errors.push(String(e)));
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('response', r => { if (r.status() >= 400) errors.push(r.status() + ' ' + r.url()); });
-  await page.goto(env.base);
+  await page.goto(url || env.base);
   await waitFor(page, 'typeof MAPNAME !== "undefined" && MAPNAME === "europe" && !UI.loading');
   t.after(() => ctx.close());
   // ev: een expressie in de pagina uitvoeren (ziet alle globale let/const van het spel; de CSP blijft aan)

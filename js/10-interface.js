@@ -35,7 +35,7 @@ function noise(t0, dur, g, cut){
   s.connect(fl); fl.connect(e); e.connect(MASTER); s.start(t0); s.stop(t0 + dur + 0.02);
 }
 function sfx(k){
-  if(STIL || !SET.sound || !AC || AC.state !== 'running') return;
+  if(STIL || NET.door && !/^(war|vrede|nuke|win|zege|capbig)$/.test(k) || !SET.sound || !AC || AC.state !== 'running') return;
   const now = performance.now(); if(now - (SFX_LAST[k] || -1e9) < (SFX_MIN[k] || 100)) return; SFX_LAST[k] = now;
   const t = AC.currentTime + 0.01;
   fxjSfx(k, t);   // extra lagen en nieuwe geluiden (blok effecten en spelgevoel)
@@ -81,12 +81,12 @@ const toastKeys = {};
 function shake(){ if(SET.fx === false) return; const s = $('stage'); s.classList.remove('shake'); void s.offsetWidth; s.classList.add('shake'); }
 function flash(col){ if(SET.fx === false) return; const f = $('flash'); f.style.setProperty('--fc', col || 'rgba(255,94,87,.55)'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); }
 function toast(msg, kind, key){
-  if(STIL) return;
+  if(STIL) return; const ol = /^(ol|olp|ping)$/.test(key || '');   // samen spelen: wie erbij komt, pauzeert of iets aanwijst staat altijd in beeld en nooit in het logboek
   if(SET.easy && G && (msg = ezSay(msg, kind, key)) == null) return;   // eenvoudige stand: meldingen in gewone taal
   if(SET.easy && G && key !== 'ez' && !ezMine(msg)){ logAdd(msg, kind, key); return; }   // nieuws over andere landen staat alleen in het logboek
-  if(G && !window.event && !ntfShow(msg, kind, key)){ logAdd(msg, kind, key); return; }   // routine en nieuws over anderen: alleen logboek
-  if(NET.rol === 'gastheer' && key !== 'ol' && key !== 'ping') netZeg(msg, kind, key);
-  if(logAdd(msg, kind, key)) return;   // logboek en nieuwsregel; grote gebeurtenissen krijgen een banier in plaats van een melding
+  if(G && !ol && !window.event && !ntfShow(msg, kind, key)){ logAdd(msg, kind, key); return; }   // routine en nieuws over anderen: alleen logboek
+  if(!ol && NET.rol === 'gastheer' && netZeg(msg, kind, key)) return;
+  if(!ol && logAdd(msg, kind, key)) return;   // logboek en nieuwsregel; grote gebeurtenissen krijgen een banier in plaats van een melding
   const host = $('toasts');
   if(key && toastKeys[key] && toastKeys[key].isConnected){
     toastKeys[key].lastChild.textContent = msg; toastKeys[key].className = 'toast glass' + (kind ? ' ' + kind : ''); clearTimeout(toastKeys[key]._t);

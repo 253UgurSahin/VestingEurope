@@ -27,6 +27,18 @@ function autosave(manual){   // geeft terug of het gelukt is
     return false;
   }
 }
+// welk soort waarde hoort in welk veld? Iets anders in een bestand (beschadigd of aangepast) valt weg: het spel begint dat onderdeel dan opnieuw
+const G_OBJ = 'fac dmg forts hold wars peaceCd ae wg aiJust aggr stats kill wlast cardCd start rel relB relM pact access ally prot protD dipCd navy raid res infra bld gen fs ez over2 airEng navT ovT warnT intD shock truce tr ends fdm'.split(' ');
+const G_LST = 'air battles tmpl cards obj lend armies off weak fleets rq bq log newAch'.split(' ');
+function soortSchoon(g){
+  const isO = v => !!v && typeof v === 'object' && !Array.isArray(v);
+  for(const k of G_OBJ) if(g[k] !== undefined && !isO(g[k])) delete g[k]; for(const k of G_LST) if(g[k] !== undefined) Array.isArray(g[k]) ? g[k] = g[k].filter(x => k === 'tmpl' || k === 'newAch' ? x != null : isO(x)) : delete g[k];
+  if(g.obj) g.obj = g.obj.filter(o => o.c == null || hasK(CN, o.c)); if(g.cards) g.cards = g.cards.filter(c => typeof c.k === 'string' && (c.e == null || hasK(CN, c.e)) && (c.p == null || hasK(P, c.p)));
+  g.hold ||= {}; g.peaceCd ||= {}; if(g.stats) for(const k of ['lost', 'caps', 'coal', 'wins', ...Object.keys(g.stats)]) if(!Number.isFinite(g.stats[k])) g.stats[k] = 0;
+  for(const k of ['ae', 'wg', 'aiJust', 'rel', 'relB', 'relM', 'pact', 'access', 'ally', 'prot', 'protD']) if(g[k]) for(const c in g[k]){ const v = g[k][c]; if(!hasK(CN, c) || !(k === 'relM' ? isO(v) : k === 'prot' ? hasK(CN, v) : Number.isFinite(v))) delete g[k][c]; }   // per land: een getal (dag of houding), behalve de redenen (relM) en de beschermheer (prot)
+  if(!Number.isInteger(g.diff) || !DIFF[g.diff]) g.diff = 1; if(g.just && (!isO(g.just) || !hasK(CN, g.just.c))) g.just = null; if(g.over != null && typeof g.over !== 'string') g.over = null;
+  for(const c of CIDS){ const n = g.nations[c]; for(const [k, d] of [['capB', 8], ['mobil', 0], ['cp', 25], ['ro', 0], ['blitz', -1], ['ppd', 0]]) if(!Number.isFinite(n[k])) n[k] = d; if(!Array.isArray(n.q)) n.q = []; n.q = n.q.filter(isO); if(!isO(n.cd)) n.cd = {}; if(!isO(n.tech)) n.tech = {}; for(const k of ['inf', 'arm', 'air']) if(!Number.isFinite(n.tech[k])) n.tech[k] = 0; }
+}
 // is dit een bruikbaar opgeslagen spel voor de geladen kaart? Repareert kleine gebreken, weigert kapotte data
 function validSave(s){
   if(!s || typeof s !== 'object' || !s.G || typeof s.G !== 'object' || s.G.v !== 5 || !MAPS[s.map]) return false;
@@ -38,8 +50,9 @@ function validSave(s){
   if(!PIDS.every(p => p in g.ctrl && CN[g.ctrl[p]])) return false;
   if(!CIDS.every(c => g.nations[c] && typeof g.nations[c] === 'object')) return false;
   if(!Number.isFinite(g.day) || g.day < 0) return false;
-  g.units = g.units.filter(u => u && P[u.loc] && CN[u.c] && Number.isFinite(u.hp) && (u.tp in ITEMS || FIXT[u.tp] || !u.tp));
-  g.air = Array.isArray(g.air) ? g.air.filter(w => w && P[w.base] && CN[w.c] && AIR[w.t]) : [];
+  soortSchoon(g);
+  g.units = g.units.filter(u => u && hasK(P, u.loc) && hasK(CN, u.c) && Number.isFinite(u.hp) && (u.tp in ITEMS || FIXT[u.tp] || !u.tp));
+  g.air = Array.isArray(g.air) ? g.air.filter(w => w && hasK(P, w.base) && hasK(CN, w.c) && hasK(AIR, w.t)) : []; for(const w of g.air){ if(w.zone != null && !hasK(P, w.zone)) w.zone = null; if(!hasK(P, w.z)) w.z = w.base; if(!(w.hp > 0 && w.hp <= 100)) w.hp = 100; }
   for(const u of g.units){ if(!(u.hp > 0 && u.hp <= 100)) u.hp = clamp(u.hp || 100, 1, 100); if(!Array.isArray(u.path)) u.path = []; if(!Number.isFinite(u.prog)) u.prog = 0; }
   g.fac ||= {}; g.dmg ||= {}; g.forts ||= {}; g.wars ||= {}; g.battles = []; g.frac = Number.isFinite(g.frac) ? g.frac : 0;
   for(const p of PIDS) if(!Number.isFinite(g.fac[p])) g.fac[p] = 0;

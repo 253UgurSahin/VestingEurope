@@ -51,7 +51,7 @@ const ACT = {
 let ACTNET = null;   // online: een gast stuurt zijn bevel naar de gastheer (zie 15b)
 function act(k, ...v){
   if(!G || G.over) return false; if(ACTNET) return ACTNET(k, v);
-  const r = ACT[k](...v); overDirty = true; if(NET.rol) netWek(); if(r && (k === 'rq' || k === 'plan')) (G.fs ||= {})[k === 'rq' ? 'rq' : v[1]] = 1;   // voor de eerste stappen
+  const r = ACT[k](...v); overDirty = true; if(NET.rol) netNa(k, v, NET.id); if(r && (k === 'rq' || k === 'plan')) (G.fs ||= {})[k === 'rq' ? 'rq' : v[1]] = 1;   // voor de eerste stappen
   return r;
 }
 
@@ -369,7 +369,7 @@ Object.assign(ACT, {
     if(choice === 'sign'){ if(cd.k !== 'surr' && cd.k !== 'conf' || !x) return false; const c = confInit(cd.e); c.sel = new Set(x.sel.filter(p => c.occ.includes(p))); c.s = {}; for(const k of x.s) if(hasK(SANC, k) && sancOk(c, k)) c.s[k] = true; if(confUsed(c) > c.pts) return false; cd.k = 'conf'; UI.conf = c; }
     resolveCard(choice); return true;
   },
-  pauze(v){ G.paused = !!v; return true; },
+  pauze(v){ if(!v && cardBlock()) return false; G.paused = !!v; return true; },   // met een open beslissing loopt het spel niet verder (online kan de ander net te laat zijn)
   tempo(v){ G.speed = clamp(Math.round(v), 1, 4); return true; }
 });
 const cardPick = choice => { const cd = G.cards[0], c = UI.conf; return act('kaart', cardKey(cd), choice, choice === 'sign' && c ? {sel:[...c.sel], s:sancOn(c.s)} : null); };
