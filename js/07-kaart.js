@@ -250,17 +250,19 @@ function hatchPattern(){
 
 /* ---- buffers en resolutie ---- */
 const OS = 0.15;                     // extra rand rond het scherm in de buffer
+// is de grafische kaart net vastgelopen, dan drie dagen lang kleinere tekenvlakken (0 = gewoon, 1 = kleiner, 2 = klein). Zie hstTeken in 16-hoofdlus.js
+let HSTKW = (() => { try{ const q = JSON.parse(localStorage.getItem('ve_gpu') || '{}'); return q.kw && Date.now() - q.t < 2592e5 ? q.kw : 0; }catch(e){ return 0; } })();
 let Q = 1, Q2 = 1, CW = 0, CH = 0, CV = null, lastBase = 0, lastWheel = 0, BW = 0, BH = 0, BDPR = 0;
 function sizeCanvases(){
   CW = stage.clientWidth || innerWidth; CH = stage.clientHeight || innerHeight;
   const dpr = Math.min(devicePixelRatio || 1, 3);
-  Q2 = clamp(Math.sqrt(6e6 / (CW*CH)), 0.85, Math.min(dpr, isTouch ? 2 : 3));     // de bovenlaag (wordt steeds opnieuw getekend)
+  Q2 = clamp(Math.sqrt(6e6*[1, .6, .4][HSTKW] / (CW*CH)), 0.85, Math.min(dpr, isTouch ? 2 : 3));     // de bovenlaag (wordt steeds opnieuw getekend)
   drwC.width = Math.round(CW*Q2); drwC.height = Math.round(CH*Q2); fgMaat();
   overDirty = true;
   // past het scherm nog in de buffer (adresbalk van een telefoon schuift weg, zijpaneel open)? Dan blijft de tekening staan.
   if(CV && dpr === BDPR && CW*1.06 <= BW && CH*1.06 <= BH && CW > BW*0.55 && CH > BH*0.55){ placeBase(); baseDirty = true; return; }
   BDPR = dpr; BW = Math.round(CW*(1 + 2*OS)); BH = Math.round(CH*(1 + 2*OS));
-  Q = clamp(Math.sqrt((isTouch ? 9e6 : 16e6) / (BW*BH)), 0.75, dpr);       // pixelbudget voor de kaartbuffer
+  Q = clamp(Math.sqrt((isTouch ? 9e6 : 16e6)*[1, .6, .35][HSTKW] / (BW*BH)), 0.75, dpr);       // pixelbudget voor de kaartbuffer
   for(const c of [baseC, baseB]){ c.width = Math.round(BW*Q); c.height = Math.round(BH*Q); c.style.width = BW + 'px'; c.style.height = BH + 'px'; }
   placeBase(); JOB = null; baseDirty = true;
   if(DATA && CV) renderBase();   // meteen tekenen: een lege buffer zou één beeld zwart zijn
@@ -668,13 +670,14 @@ function routeGeo(){
     let nx = len ? -dy/len : 0, ny = len ? dx/len : -1, cx = mx, cy = my;
     // bol naar de kant die van het land af wijst (weg van het midden tussen de twee provincies)
     const A = P[r[0]].a, B = P[r[1]].a; if(nx*((A[0] + B[0])/2 - mx) + ny*((A[1] + B[1])/2 - my) > 0){ nx = -nx; ny = -ny; }
-    if(len*KM > 30){
-      pick: for(const f of [0.2, 0.11]) for(const sg of [1, -1]){
+    const boog = F => {   // een boog die niet over land gaat
+      for(const f of F) for(const sg of [1, -1]){
         const qx = mx + nx*len*f*sg, qy = my + ny*len*f*sg; let ok = true;
         for(const t of [0.3, 0.5, 0.7]){ const u = 1 - t; if(isLand(u*u*x1 + 2*u*t*qx + t*t*x2, u*u*y1 + 2*u*t*qy + t*t*y2)){ ok = false; break; } }
-        if(ok){ cx = qx; cy = qy; break pick; }
+        if(ok){ cx = qx; cy = qy; return true; }
       }
-    }
+      return false;
+    }, vrij = len*KM <= 30 || boog([0.2, 0.11]);
     // sommige 'routes' in de kaartdata verbinden alleen twee provincies die elkaar op het land net niet raken: geen oversteek.
     // Een echte oversteek heeft open water in de buurt (zeestraat, baai, meer); bij een landverbinding is alles eromheen land.
     let land = false;
@@ -685,7 +688,7 @@ function routeGeo(){
     }
     // 'routes' die dwars over een derde provincie lopen terwijl je er ook gewoon over land komt: geen oversteek (en geen verbinding, zie fxeRouteRules)
     const over = fxeRouteOver(r[0], r[1], x1, y1, cx, cy, x2, y2);
-    if(over) land = true;
+    if(over) land = true; else if(!vrij) boog([0.34, 0.5, 0.7]);   // alleen voor het oog wat ruimer om het land heen: welke routes er zijn, verandert er niet door
     return {a:r[0], b:r[1], land, over, x1, y1, x2, y2, cx, cy, len, km:len*KM, ux:len ? dx/len : 1, uy:len ? dy/len : 0, bb:[Math.min(x1, x2, cx), Math.min(y1, y2, cy), Math.max(x1, x2, cx), Math.max(y1, y2, cy)]};
   });
   return RGEO;

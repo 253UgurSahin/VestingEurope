@@ -55,14 +55,18 @@ function fx(p, kind){
 // uitgezoomd: groepen van hetzelfde land (en hetzelfde leger) die in beeld over elkaar zouden vallen, worden samen één plaatje. Hoe verder
 // weg, hoe ruimer; als er alleen nog plaatjes zijn (BWVER) horen ook wie rijdt en wie vecht erbij. De belangrijkste stad geeft de plek,
 // dus het plaatje verspringt niet als er een divisie bij komt
+// Wie al samen was, blijft dat tot ze duidelijk uit elkaar zijn (SMV: divisie → bij wie), anders springen rijdende groepen steeds van los naar samen
+let SMV = new Map();
 const samenMaat = k => k < 0.34 ? 0 : k < 0.62 ? 1 : k < 0.8 ? 1.2 : clamp(1.5 + (k - 1)*0.55, 1.4, 2.8);
 function samenvoegen(groups, BT, u1){
-  const v = samenMaat(V.k); if(!v) return; const ver = V.k >= BWVER, mw = 27*u1*V.k*v, mh = 16*u1*V.k*v, na = [], rust = g => !g.att && !g.mars && !g.drop && !BT[g.loc];
+  const v = samenMaat(V.k), oud = SMV; SMV = new Map(); if(!v) return; const ver = V.k >= BWVER, mw = 27*u1*V.k*v, mh = 16*u1*V.k*v, na = [], rust = g => !g.att && !g.mars && !g.drop && !BT[g.loc];
   const L = Object.values(groups).filter(g => ver ? !g.drop : rust(g)); for(const g of L) g.rust = rust(g);
-  L.sort((a, b) => b.rust - a.rust || (STAR[b.loc] || 0) - (STAR[a.loc] || 0) || (a.key < b.key ? -1 : 1));
+  L.sort((a, b) => b.rust - a.rust || (b.mars ? 0 : STAR[b.loc] || 0) - (a.mars ? 0 : STAR[a.loc] || 0) || (a.rust ? a.key < b.key ? -1 : 1 : a.ids[0] - b.ids[0])); const bezet = new Set();
   for(const g of L){
-    const a = g.rust ? P[g.loc].a : [g.x/g.n, g.y/g.n], h = na.find(o => o.c === g.c && o.army === g.army && Math.abs(o.ax - a[0]) < mw && Math.abs(o.ay - a[1]) < mh); if(!h){ g.ax = a[0]; g.ay = a[1]; na.push(g); continue; }
-    h.mg = 1; h.n += g.n; h.hp += g.hp; h.x = h.ax*h.n; h.y = h.ay*h.n; h.ids.push(...g.ids); for(const t in g.ty) h.ty[t] = (h.ty[t] || 0) + g.ty[t]; if(g.oos) h.oos = (h.oos || 0) + g.oos;
+    const a = g.rust ? P[g.loc].a : [g.x/g.n, g.y/g.n], was = oud.get(g.ids[0]), bij = f => o => o.c === g.c && o.army === g.army && Math.abs(o.ax - a[0]) < mw*f && Math.abs(o.ay - a[1]) < mh*f, h = was != null && na.find(o => o.lid === was && bij(1.5)(o)) || na.find(bij(1));
+    if(!h){ g.ax = a[0]; g.ay = a[1]; g.lid = was != null && !bezet.has(was) ? was : g.ids[0]; bezet.add(g.lid); for(const id of g.ids) SMV.set(id, g.lid); na.push(g); continue; }
+    for(const id of g.ids) SMV.set(id, h.lid);
+    h.mg = 1; h.ps = null; h.n += g.n; h.hp += g.hp; h.x = h.ax*h.n; h.y = h.ay*h.n; h.ids.push(...g.ids); for(const t in g.ty) h.ty[t] = (h.ty[t] || 0) + g.ty[t]; if(g.oos) h.oos = (h.oos || 0) + g.oos;
     if(g.path && (g.sel || g.man) && !h.path) h.path = g.path; h.sel ||= g.sel; h.man ||= g.man; delete groups[g.key];
   }
 }
@@ -148,13 +152,13 @@ function renderOver(){
     const a = P[u.loc].a;
     let key, x = a[0], y = a[1], sea = '';
     if(u.att && u.air){ const b = P[u.att].a; key = u.loc + '^' + u.att; x = b[0]; y = b[1] - 10*u1*V.k; }
-    else if(u.att){ const b = P[u.att].a, s = o3on() && seaPos(u.loc, u.att, 0.78); key = u.loc + '!' + u.att; if(s){ x = s[0]; y = s[1]; sea = 'mar'; } else { x += (b[0]-a[0])*0.3; y += (b[1]-a[1])*0.3; } }
-    else if(u.path.length){ const b = P[u.path[0]].a, s = o3on() && seaPos(u.loc, u.path[0], u.prog); key = u.loc + '>' + u.path[0]; if(s){ x = s[0]; y = s[1]; if(s[2]) sea = 'kon'; } else { x += (b[0]-a[0])*u.prog; y += (b[1]-a[1])*u.prog; } }
+    else if(u.att){ const b = P[u.att].a, s = o3on() && seaPos(u.loc, u.att, 0.78); key = u.loc + '!' + u.att; if(s){ x = s[0]; y = s[1]; sea = 'mar'; } else { const w = landPos(u.loc, u.att, 0.3); if(w){ x = w[0]; y = w[1]; } else { x += (b[0]-a[0])*0.3; y += (b[1]-a[1])*0.3; } } }
+    else if(u.path.length){ const b = P[u.path[0]].a, s = o3on() && seaPos(u.loc, u.path[0], u.prog) || landPos(u.loc, u.path[0], u.prog); key = u.loc + '>' + u.path[0]; if(s){ x = s[0]; y = s[1]; if(s[2]) sea = 'kon'; } else { x += (b[0]-a[0])*u.prog; y += (b[1]-a[1])*u.prog; } }
     else key = u.loc;
     key = u.c + ':' + key; const mars = !u.att && u.path.length ? u.path[0] : null;
     if(mars) while(groups[key] && Math.abs(groups[key].pr - u.prog) > 0.22) key += '#';   // zelfde weg, maar ver achter elkaar: twee colonnes
     const g = groups[key] ||= {key, c:u.c, loc:u.loc, n:0, ty:{}, hp:0, x:0, y:0, ids:[], sel:false, path:null, drop:u.air ? u.att : null, att:u.att || null, mars, pr:u.prog};
-    g.n++; g.hp += u.hp; g.x += x; g.y += y; g.ids.push(u.id); if(sea) g.sea = sea;
+    g.n++; g.hp += u.hp; g.x += x; g.y += y; g.ps = (g.ps || 0) + u.prog; g.ids.push(u.id); if(sea) g.sea = sea;
     g.ty[u.t] = (g.ty[u.t]||0) + 1;
     if(SUP[u.loc] === 0) g.oos = (g.oos || 0) + 1;
     if(u.man) g.man = true;
@@ -212,12 +216,13 @@ function renderOver(){
     const stad = o3 && !g.att && !g.mars && !g.sea && o3top(g.loc, V.k); g.oy = !o3 || g.att || g.mars || g.sea ? 0 : fig ? (stad ? 20*be : naam ? 11*be : 2*be) : stad ? o3bld(V.k)*.24 + 8*u1 : 0;   // het figuur staat vóór de stad, een los plaatje eronder, en de naam van de provincie blijft leesbaar
     [g.sx, g.sy] = toScreen(g.px, g.py);
     if(!onScreen(g.sx, g.sy, 80)) continue;
-    for(let k = 0; k < schuif; k++){
+    const door = bw && g.mars && !g.att;   // wie onderweg is, rijdt gewoon door: ze duwen elkaar (en wie stilstaat) niet opzij, anders stuiteren ze de hele reis
+    if(!door) for(let k = 0; k < schuif; k++){
       const hit = overlap(g);
       if(!hit) break;
       g.sy = hit.sy + (hit.hh + g.hh)/2;
     }
-    place(g); if(bw){ g.dv = g.sy - toScreen(g.px, g.py)[1]; g.doy = g.oy; bwSchuif(g); } if(!g.mars && !g.att) (stap[g.loc] ||= g);
+    if(!door) place(g); if(bw){ g.dv = g.sy - toScreen(g.px, g.py)[1]; g.doy = g.oy; bwSchuif(g); } if(!g.mars && !g.att) (stap[g.loc] ||= g);
   }
   if(o3) for(const g of alist) luchtPlek(g, stap[g.loc], be, u1);
   // --- luchtzones ---
@@ -267,7 +272,7 @@ function renderOver(){
     const pts = [[g.sx, g.sy]];
     let x0 = g.sx, x1 = g.sx, y0 = g.sy, y1 = g.sy;
     const n = Math.min(14, g.path.length);
-    for(let k = 0; k < n; k++){ const q = g.path[k], p = toScreen(P[q].a[0], P[q].a[1]); pts.push(p); if(p[0] < x0) x0 = p[0]; if(p[0] > x1) x1 = p[0]; if(p[1] < y0) y0 = p[1]; if(p[1] > y1) y1 = p[1]; }
+    for(let k = 0; k < n; k++){ const q = g.path[k]; for(const m of [...landBocht(k ? g.path[k-1] : g.loc, q, k ? 0 : g.pr), P[q].a]){ const p = toScreen(m[0], m[1]); pts.push(p); if(p[0] < x0) x0 = p[0]; if(p[0] > x1) x1 = p[0]; if(p[1] < y0) y0 = p[1]; if(p[1] > y1) y1 = p[1]; } }
     if(x1 < -20 || x0 > CW + 20 || y1 < -20 || y0 > CH + 20) continue;   // buiten beeld
     if(g.sel || g.man){ strongL.push([g, pts]); continue; }
     dimP.moveTo(pts[0][0], pts[0][1]); for(let k = 1; k < pts.length; k++) dimP.lineTo(pts[k][0], pts[k][1]);

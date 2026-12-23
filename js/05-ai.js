@@ -130,14 +130,14 @@ function aiArmy(c){
   // 0) staat een smalle doorgang op vallen, dan niet in het stuk erachter blijven zitten: terug naar die doorgang (dat helpt hem ook houden)
   for(const [n, ps] of aiHals(c, front, threat, hold)) for(const p of ps){
     if(threat[p] !== undefined){ threat[p] = 0.01; wid[p] = 0; opp[p] = 0; }
-    let path = null; for(const u of IDX[p] || []) if(u.c === c && !u.att && !u.path.length && !busy(u) && u.t !== 'para' && (path ||= findPath(c, p, n, false))){ u.path = path.slice(); u.prog = 0; }
+    let path = null; for(const u of IDX[p] || []) if(u.c === c && !u.att && !u.path.length && !busy(u) && u.t !== 'para' && !(G.day - u.hd < 25) && (path ||= findPath(c, p, n, false))){ u.path = path.slice(); u.prog = 0; u.hd = G.day; }   // hd: hooguit één keer per 25 dagen, want wat de doorgang is, wisselt aan een kronkelend front
   }
   // 1) gewonden terugtrekken om te herstellen, als het front dat toelaat
   for(const u of mine){
     if(u.att || u.path.length || u.hp >= 50 || !frontSet.has(u.loc)) continue;
     const back = ADJ[u.loc].find(n => mineL(n) && !frontSet.has(n) && !LONG.has(ek(u.loc, n)));
     const d = ROLE[u.t] === 'hold' ? defPlain(u, u.loc) : 0;
-    if(back && hold[u.loc] - d > threat[u.loc]*0.4){ u.path = [back]; u.prog = 0; hold[u.loc] -= d; }
+    if(back && !netWeg(u, back) && hold[u.loc] - d > threat[u.loc]*0.4){ u.path = [back]; u.prog = 0; hold[u.loc] -= d; }
   }
   // 1b) de hoofdstad aan het front nooit leeg laten: staat er te weinig tegenover wat ertegenover ligt, dan stuurt
   //     de dichtstbijzijnde grote stapel een deel (hooguit 40%: het leger blijft bijeen, uitsmeren verliest). Wie gestuurd is,
@@ -210,7 +210,7 @@ function aiArmy(c){
       const sea = SEA.has(ek(f, pl.n));
       if(sea && !pool0.some(x => x.t === 'mar') && pool0.length < 3) continue;
       while(sent < k){
-        const pool = pool0.filter(x => !used.has(x));
+        const pool = pool0.filter(x => !used.has(x) && !netWeg(x, pl.n));
         const fast = pool.filter(x => ROLE[x.t] === 'shock').sort((a,b) => BAT[b.t].s - BAT[a.t].s);
         const u = fast[0] || ((pool.length > 1 || threat[f] < 2) ? pool.find(x => x.t === 'inf' || x.t === 'mar') : null);
         if(!u) break;
@@ -229,7 +229,7 @@ function aiArmy(c){
       if(sent || !frontSet.has(g) || SEA.has(ek(g, pl.n)) || !tgt(g, pl.n)) continue;
       for(const h of ADJ[g]){
         const a = avail.get(h); if(!a || h === g) continue;
-        const pool = a.here.filter(x => !used.has(x));
+        const pool = a.here.filter(x => !used.has(x) && !netWeg(x, g));
         if(pool.length < 2 && threat[h] >= 2) continue;
         const u = pool.filter(x => ROLE[x.t] === 'shock').sort((a,b) => BAT[b.t].s - BAT[a.t].s)[0] || pool.find(x => x.t === 'inf' || x.t === 'mar');
         if(!u || (ctOf(pl.n) > defPlain(u, pl.n) * 2.5 && pl.ti.st < 3)) continue;
@@ -463,6 +463,7 @@ function aiArmy(c){
       const key = u.loc + '>' + best;
       let path = routes.get(key);
       if(!path){ path = []; const par = DF.get(best).par; let x = u.loc; while(x !== best){ x = par.get(x); path.push(x); } routes.set(key, path); }
+      if(netWeg(u, path[0])) continue;
       u.path = path.slice(); u.prog = 0; budget--;
       const from = u.loc;
       if(shock){ defS[best]--; if(defS[from] !== undefined) defS[from]++; }
@@ -574,6 +575,7 @@ function sendTo(c, movers, need){
     if(!best) continue;
     const key = u.loc + '>' + best; let path = routes.get(key);
     if(!path){ path = []; const par = DF.get(best).par; let x = u.loc; while(x !== best){ x = par.get(x); path.push(x); } routes.set(key, path); }
+    if(netWeg(u, path[0])) continue;
     u.path = path.slice(); u.prog = 0; moved++;
     need.set(best, need.get(best) - 1); if(need.has(u.loc)) need.set(u.loc, need.get(u.loc) + 1);
   }
@@ -834,6 +836,8 @@ function aiSpecials(c){
   }
 }
 
+// een divisie die net uit p komt, stuurt de computer daar niet meteen weer naartoe: anders pendelen legers heen en weer (vl = vorige plek, vd = de dag dat ze daar wegging)
+const netWeg = (u, p) => u.vl === p && G.day - u.vd < 12;
 /* ================= routes ================= */
 function findPath(c, from, to, allowEnemy){
   if(from === to) return [];

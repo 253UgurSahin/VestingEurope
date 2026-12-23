@@ -54,7 +54,7 @@ function moveUnits(d, kijk){   // kijk: alleen laten zien (gast online), niets b
     u.ent = 0;
     u.prog += d * mc.step; if(kijk){ u.prog = Math.min(0.98, u.prog); continue; }
     if(u.prog >= 1){
-      u.prog = 0; u.loc = nx; u.path.shift(); if(!u.path.length){ u.g = null; if(!u.gst) u.man = false; }   // gst: op jouw bevel in bevriend land, dat blijft zo tot je ze teruggeeft
+      u.vl = u.loc; u.vd = G.day; u.prog = 0; u.loc = nx; u.path.shift(); if(!u.path.length){ u.g = null; if(!u.gst) u.man = false; }   // gst: op jouw bevel in bevriend land, dat blijft zo tot je ze teruggeeft
       if(G.ctrl[nx] !== u.c && !friendly(u.c, G.ctrl[nx])) capture(nx, u.c);
     }
   }

@@ -125,6 +125,36 @@ function seaPos(a, b, t){   // plek op deel t van de tocht: eerst naar de haven,
   if(t < H) return mix(A[0], A[1], r[0], r[1], t/H); if(t > 1 - H) return mix(r[4], r[5], B[0], B[1], (t - 1 + H)/H);
   const s = (t - H)/(1 - 2*H), u = 1 - s; return [u*u*r[0] + 2*u*s*r[2] + s*s*r[4], u*u*r[1] + 2*u*s*r[3] + s*s*r[5], true];
 }
+// over land: een rechte lijn van stad naar stad snijdt soms een stuk van een derde land af (Edirne–Chaskovo loopt dwars door Griekenland). Dan
+// zoeken we één keer een weg die in de twee provincies zelf blijft. {p:punten, c:afstand tot elk punt, l:lengte}, of null als recht gewoon goed is
+let LWG = {m:null, l:new Map(), f:-1, t:0};
+function landWeg(a, b, nu){   // nu: meteen uitrekenen. Anders hooguit een paar milliseconden per beeld; tot die tijd loopt hij recht
+  if(LWG.m !== DATA) LWG = {m:DATA, l:new Map(), f:-1, t:0};
+  const id = a + '>' + b; let r = LWG.l.get(id); if(r !== undefined) return r; if(!PATH[a] || !PATH[b] || SEA.has(ek(a, b))) return null;
+  if(LWG.f !== bwN){ LWG.f = bwN; LWG.t = 0; } if(!nu && LWG.t > 6) return null; const t0 = performance.now(); r = landZoek(a, b); LWG.t += performance.now() - t0;
+  LWG.l.set(id, r); LWG.l.set(b + '>' + a, r && landMaat(r.p.slice().reverse())); return r;
+}
+const landMaat = p => { const c = [0]; for(let i = 1; i < p.length; i++) c.push(c[i-1] + Math.hypot(p[i][0] - p[i-1][0], p[i][1] - p[i-1][1])); return {p, c, l:c[c.length-1]}; };
+function landZoek(a, b){
+  const A = P[a].a, B = P[b].a, L = Math.hypot(B[0] - A[0], B[1] - A[1]), erin = (x, y) => hitCtx.isPointInPath(PATH[a], x, y, 'evenodd') || hitCtx.isPointInPath(PATH[b], x, y, 'evenodd');
+  const buiten = (p, q, st) => { const n = Math.max(2, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1])/st)); let m = 0; for(let i = 1; i < n; i++) if(!erin(p[0] + (q[0] - p[0])*i/n, p[1] + (q[1] - p[1])*i/n)) m++; return m; };
+  if(L < 1e-6 || buiten(A, B, L/30) < 2) return null;
+  // een raster over de twee provincies; een vakje erbuiten kost veel, dus daar komt hij alleen als het echt niet anders kan
+  const u = BBOX[a], v = BBOX[b], x0 = Math.min(u[0], v[0]), y0 = Math.min(u[1], v[1]), w = Math.max(u[2], v[2]) - x0, h = Math.max(u[3], v[3]) - y0, c = Math.max(w, h)/40, nx = Math.ceil(w/c) + 1, ny = Math.ceil(h/c) + 1, N = nx*ny;
+  const plek = i => [x0 + (i % nx)*c, y0 + Math.floor(i/nx)*c], vak = p => clamp(Math.round((p[1] - y0)/c), 0, ny - 1)*nx + clamp(Math.round((p[0] - x0)/c), 0, nx - 1), duur = new Float32Array(N), d = new Float32Array(N).fill(1e9), uit = new Int32Array(N).fill(-1), s = vak(A), e = vak(B), klaar = new Uint8Array(N); let rand = [s]; d[s] = 0;
+  while(rand.length){
+    let k = 0; for(let i = 1; i < rand.length; i++) if(d[rand[i]] < d[rand[k]]) k = i; const i = rand[k]; rand[k] = rand[rand.length-1]; rand.pop(); if(klaar[i]) continue; klaar[i] = 1; if(i === e) break;
+    for(let dy = -1; dy <= 1; dy++) for(let dx = -1; dx <= 1; dx++){ const X = i % nx + dx, Y = Math.floor(i/nx) + dy, j = Y*nx + X; if(!dx && !dy || X < 0 || Y < 0 || X >= nx || Y >= ny || klaar[j]) continue; duur[j] ||= erin(...plek(j)) ? 1 : 12; const z = d[i] + duur[j]*(dx && dy ? 1.414 : 1); if(z < d[j]){ d[j] = z; uit[j] = i; rand.push(j); } }
+  }
+  if(uit[e] < 0) return null; const R = [B]; for(let i = uit[e]; i >= 0 && i !== s; i = uit[i]) R.push(plek(i)); R.push(A); R.reverse();
+  const p = [A]; for(let i = 0; i < R.length - 1;){ let j = R.length - 1; while(j > i + 1 && buiten(R[i], R[j], c*.5)) j--; p.push(R[j]); i = j; }   // strak trekken: alleen de bochten die nodig zijn
+  const r = landMaat(p); return p.length > 2 && r.l < 3*L ? r : null;
+}
+function landPos(a, b, t){   // plek op deel t van zo'n weg, en welke kant hij daar op gaat: [x, y, op zee (nooit), dx, dy]
+  const w = landWeg(a, b); if(!w) return null; const D = clamp(t, 0, 1)*w.l; let i = 1; while(i < w.p.length - 1 && w.c[i] < D) i++;
+  const p = w.p[i-1], q = w.p[i], f = (D - w.c[i-1])/((w.c[i] - w.c[i-1]) || 1); return [p[0] + (q[0] - p[0])*f, p[1] + (q[1] - p[1])*f, false, q[0] - p[0], q[1] - p[1]];
+}
+const landBocht = (a, b, t) => { const w = landWeg(a, b); return w ? w.p.filter((q, i) => i && i < w.p.length - 1 && w.c[i] > t*w.l) : []; };   // de bochten die nog komen
 const o3kies = (ctx, x, y, r) => { ctx.beginPath(); ctx.ellipse(x, y, r, r*0.56, 0, 0, Math.PI*2); ctx.fillStyle = 'rgba(255,214,102,.2)'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#FFD666'; ctx.stroke(); };   // gekozen: een gouden ring op de grond
 const o3rij = g => g.types.slice().sort((a, b) => (g.ty[b]*2 + O3VOOR[b]) - (g.ty[a]*2 + O3VOOR[a]));   // de soorten in een groep, de belangrijkste eerst
 function o3group(ctx, g, u1, sz){

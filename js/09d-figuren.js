@@ -119,14 +119,18 @@ function fgLaad(){   // ophalen en klaarzetten; lukt het niet, dan blijven het p
   try{ g = FG.c.getContext('webgl2', {alpha:true, antialias:true, depth:true, stencil:true, premultipliedAlpha:true, failIfMajorPerformanceCaveat:SET.gl !== 1}); }catch(e){}
   if(g && SET.gl !== 1){ const x = g.getExtension('WEBGL_debug_renderer_info'), n = String(g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER)); if(/swiftshader|llvmpipe|softpipe|software|basic render/i.test(n)){ const w = g.getExtension('WEBGL_lose_context'); if(w) w.loseContext(); g = null; } }   // zonder echte grafische kaart zijn de plaatjes sneller
   if(!g){ FG.stand = -1; return; }
-  FG.g = g; FG.c.addEventListener('webglcontextlost', e => { e.preventDefault(); FG.stand = -1; FG.g = null; fgMaat(); overDirty = true; }); FG.c.addEventListener('webglcontextrestored', () => { FG.g = FG.c.getContext('webgl2'); if(FG.bron) fgBegin(FG.bron); });
+  FG.g = g; 
+  // de grafische kaart is vastgelopen: voortaan zuiniger, en gebeurt het vaker, dan blijven het plaatjes
+  FG.c.addEventListener('webglcontextlost', e => { e.preventDefault(); FG.stand = -1; FG.g = null; FG.weg = (FG.weg || 0) + 1; if(!document.hidden){ FG.kw = Math.min(2, FG.kw + 1); fgOnthoud(FG.weg > 2 ? 3 : FG.kw); } hstWeg(); fgMaat(); overDirty = true; });
+  FG.c.addEventListener('webglcontextrestored', () => { FG.g = FG.c.getContext('webgl2'); FG.bA = null; if(FG.bron && FG.weg < 3) fgBegin(FG.bron); });
   fetch('img/figuren.json').then(r => r.ok ? r.json() : Promise.reject(new Error('img/figuren.json: ' + r.status))).then(j => { FG.bron = j; fgBegin(j); }).catch(e => { FG.stand = -1; console.warn('[Vesting Europa] geen 3D-laag:', e); });
 }
 // hoe snel is dit apparaat? Haalt het de vloeiende beweging niet, dan wordt er eerst minder fijn getekend, en daarna gaat het terug naar de plaatjes.
 // Dat wordt drie dagen onthouden, daarna mag het één stap mooier geprobeerd worden
 const fgWeet = () => { try{ const q = JSON.parse(localStorage.getItem('ve_3d') || '{}'); return !q.kw ? 0 : Date.now() - q.t > 2592e5 ? q.kw - 1 : q.kw; }catch(e){ return 0; } }, fgOnthoud = kw => { try{ localStorage.setItem('ve_3d', JSON.stringify({kw, t:Date.now()})); }catch(e){} };
 function fgTempo(t){
-  const d = t - FG.t0; FG.t0 = t; if(SET.gl === 1) return; if(d > 300 || d <= 0 || !FG.actief || document.hidden){ FG.som = FG.tel = 0; return; }   // net terug, of er beweegt niets: dan zegt het niets
+  const d = t - FG.t0; FG.t0 = t; if(SET.gl === 1) return; if(d > 300 && d < 4000 && FG.actief && !document.hidden){ FG.schok = (FG.schok || 0) + 1; if(FG.schok > 7 && FG.kw < 2){ FG.schok = 0; FG.kw++; fgOnthoud(FG.kw); fgMaat(); } } else if(FG.schok) FG.schok = Math.max(0, FG.schok - .02);   // telkens lang vast: ook dan zuiniger
+  if(d > 300 || d <= 0 || !FG.actief || document.hidden){ FG.som = FG.tel = 0; return; }   // net terug, of er beweegt niets: dan zegt het niets
   FG.som += d; if(++FG.tel < 40) return; const g = FG.som/FG.tel; FG.som = FG.tel = 0; FG.traag = g > 28 ? FG.traag + 1 : 0; if(FG.traag < 2) return; FG.traag = 0;   // twee keer achter elkaar minder dan 36 beelden per seconde
   if(FG.kw < 2){ FG.kw++; fgOnthoud(FG.kw); fgMaat(); } else if(g > 60){ fgOnthoud(3); FG.stand = -1; fgMaat(); overDirty = true; }
 }
@@ -165,7 +169,7 @@ function fgRuis(){   // wolkenruis van 32x32x32 die naadloos rondloopt: r = twee
 // de maat van de laag: op een gewoon scherm wat fijner dan de pixels (dat is rustiger bij bewegen), en minder fijn op een traag apparaat
 function fgMaat(){
   const aan = fgAan(); FG.c.hidden = !aan; const w = aan ? Math.round(CW*Q2) : 1, h = aan ? Math.round(CH*Q2) : 1; if(FG.top.width !== w || FG.top.height !== h){ FG.top.width = w; FG.top.height = h; } if(!aan){ if(FG.c.width > 1 && FG.g){ FG.c.width = FG.c.height = 1; } return; }
-  const dpr = Math.min(devicePixelRatio || 1, 3), q = Math.min(Math.max(dpr, 1.5), isTouch ? 2 : 2.5, Math.sqrt((isTouch ? 2.6e6 : 4.2e6)/(CW*CH)))*[1, .8, .62][FG.kw]; FG.q = Math.max(q, .6);
+  const dpr = Math.min(devicePixelRatio || 1, 3), q = Math.min(Math.max(dpr, 1.5), isTouch ? 2 : 2.5, Math.sqrt((isTouch ? 2.2e6 : 3.2e6)/(CW*CH)))*[1, .8, .62][FG.kw]; FG.q = Math.max(q, .6);
   const a = Math.round(CW*FG.q), b = Math.round(CH*FG.q); if(FG.c.width !== a || FG.c.height !== b){ FG.c.width = a; FG.c.height = b; } FG.vuil = true;
 }
 
@@ -333,7 +337,7 @@ function fgBeeld(t, vers){ try{ fgStap(t, vers); }catch(e){ console.error('[Vest
 function fgStap(t, vers){   // t = tijd van dit beeld, vers = de bovenlaag is net opnieuw getekend (dan staan alle groepen al goed)
   if(!fgAan()){ if(FG.topvol){ FG.topvol = false; tctx.setTransform(1, 0, 0, 1, 0, 0); tctx.clearRect(0, 0, FG.top.width, FG.top.height); fgMaat(); } return; }
   if(!G || !o3on()){ FG.som = FG.tel = 0; if(!FG.leeg){ FG.leeg = true; FG.lijst = []; FG.lucht = []; FG.vloot = []; fgWis(); fgSchoon(); } return; }
-  fgTempo(t); const C = FG.cam, beweegt = !C || C.cx !== V.cx || C.cy !== V.cy || C.k !== V.k, ms = FG.vuil ? 0 : beweegt || FG.actief && !G.paused ? clamp(FG.duur*3 - 4, 0, 40) : G.paused ? vers ? 0 : 1e9 : 70;   // op een traag apparaat nooit meer dan een derde van de tijd
+  fgTempo(t); const C = FG.cam, beweegt = !C || C.cx !== V.cx || C.cy !== V.cy || C.k !== V.k, ms = FG.vuil ? 0 : beweegt || FG.actief && !G.paused ? clamp(FG.duur*3 - 4, 10, 40) : G.paused ? vers ? 0 : 1e9 : 70;   // op een traag apparaat nooit meer dan een derde van de tijd
   if(t - FG.t < ms){ if(beweegt && C){ camTransform(FG.c, C); FG.scheef = true; } return; } if(FG.scheef){ FG.scheef = false; FG.c.style.transform = ''; }   // tussendoor schuift het vorige beeld gewoon met de kaart mee
   const T0 = performance.now(); FG.t = t; FG.cam = {cx:V.cx, cy:V.cy, k:V.k}; FG.vuil = false; FG.leeg = false; FG.actief = false;
   const now = performance.now(); if(!vers){ const BT = {}; for(const b of G.battles) BT[b.t] = b; bwBegin(now); for(const g of FG.lijst){ if(!g.st) continue; bwStap(g, BT); const p = toScreen(g.px, g.py); g.sx = p[0]; g.sy = p[1] + g.dv; g.oy = g.doy; bwSchuif(g); } }
@@ -351,11 +355,14 @@ function fgTeken(g){
   if(FG.bA && FG.bA !== 1 && !FG.tA){ const los = FG.bA === VUA.img; FG.tA = g.createTexture(); g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, FG.tA); g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, los); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, FG.bA); g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); if(!los) FG.bA.close(); FG.bA = null; g.generateMipmap(g.TEXTURE_2D); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR_MIPMAP_LINEAR); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE); }
   if(FG.zm[0] !== kb || FG.zm[1] !== kh){ if(FG.tK) g.deleteTexture(FG.tK); FG.zm = [kb, kh]; FG.tK = g.createTexture(); g.activeTexture(g.TEXTURE4); g.bindTexture(g.TEXTURE_2D, FG.tK); g.texStorage2D(g.TEXTURE_2D, 1, g.DEPTH_COMPONENT16, kb, kh); for(const [a, b] of [['MIN_FILTER', 'LINEAR'], ['MAG_FILTER', 'LINEAR'], ['WRAP_S', 'CLAMP_TO_EDGE'], ['WRAP_T', 'CLAMP_TO_EDGE'], ['COMPARE_MODE', 'COMPARE_REF_TO_TEXTURE'], ['COMPARE_FUNC', 'LEQUAL']]) g.texParameteri(g.TEXTURE_2D, g['TEXTURE_' + a], g[b]); g.bindFramebuffer(g.FRAMEBUFFER, FG.fK); g.framebufferTexture2D(g.FRAMEBUFFER, g.DEPTH_ATTACHMENT, g.TEXTURE_2D, FG.tK, 0); g.drawBuffers([g.NONE]); g.readBuffer(g.NONE); g.bindFramebuffer(g.FRAMEBUFFER, null); }
   if(FG.nb){ g.activeTexture(g.TEXTURE3); g.bindTexture(g.TEXTURE_2D, FG.tB); g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, 39, FG.nb, g.RGBA, g.FLOAT, FG.bot, 0); }
-  for(const m of ms){ g.bindBuffer(g.ARRAY_BUFFER, m.xb); g.bufferData(g.ARRAY_BUFFER, m.d.subarray(0, m.n*20), g.DYNAMIC_DRAW); const gm = 1.25/(m.u*FG.q); m.i = m.vol; for(const l of m.lod) if(l[0] <= gm){ m.i = l[1] || m.vol; break; } }   // van ver: alleen de grote delen
+  for(const m of ms){ g.bindBuffer(g.ARRAY_BUFFER, m.xb); g.bufferData(g.ARRAY_BUFFER, m.d.subarray(0, m.n*20), g.DYNAMIC_DRAW); }
+  // van ver: alleen de grote delen. En bij veel legers tegelijk nog wat grover: er is een vast maximum aan driehoeken per beeld, anders loopt een kleine grafische kaart vast (dan wordt het hele scherm even zwart)
+  const fijn = (m, gm) => { for(const l of m.lod) if(l[0] <= gm) return l[1] || m.vol; return m.vol; }, MAX = [9e5, 5e5, 2.4e5][FG.kw]; let gf = 1, som = 0; for(let i = 0; i < 9; i++, gf *= 1.35){ som = 0; for(const m of ms){ const gm = 1.25*gf/(m.u*FG.q); m.i = fijn(m, gm); m.iz = fijn(m, Math.max(.1, gm*2.5)); som += (m.i + m.iz)*m.n; } if(som <= MAX) break; }
+  FG.hoek = som/3;
   const li = FG.licht.sort((a, b) => b[3]*b[4] - a[3]*a[4]).slice(0, 8), lp = new Float32Array(32), lk = new Float32Array(8); li.forEach((l, i) => { lp.set(l.slice(0, 4), i*4); lk[i] = l[4]; });
   const zet = Q => { g.useProgram(Q.p); const u = Q.u; g.uniform4f(u.uS, CW, CH, 1/(CH/BWSP*BWCP + 900), 400); g.uniform4f(u.uZ, zw, zh, zr, 1/zq); if(u.uLi){ g.uniform4fv(u.uLi, lp); g.uniform1fv(u.uLk, lk); g.uniform1i(u.uLn, li.length); } if(u.uA) g.uniform1i(u.uA, 0); if(u.uN) g.uniform1i(u.uN, 1); if(u.uM) g.uniform1i(u.uM, 2); if(u.uB) g.uniform1i(u.uB, 3); if(u.uK2){ g.uniform1i(u.uK2, 4); g.uniform1f(u.uZt, FG.kw > 1 ? 0 : 1); } if(u.uT) g.uniform1f(u.uT, bwKlok % 1e6); }, model = (Q, m) => { const u = Q.u; g.bindVertexArray(m.v); g.uniform1f(u.uR, m.r/4095); g.uniform1f(u.uW, m.w/4095); g.uniform1i(u.uK, m.soort); g.uniform4fv(u.uV, m.piv); };
   g.disable(g.CULL_FACE); g.disable(g.BLEND); g.disable(g.STENCIL_TEST); g.enable(g.DEPTH_TEST); g.depthFunc(g.LEQUAL); g.depthMask(true); g.activeTexture(g.TEXTURE4); g.bindTexture(g.TEXTURE_2D, null);
-  g.bindFramebuffer(g.FRAMEBUFFER, FG.fK); g.viewport(0, 0, kb, kh); g.clearDepth(1); g.clear(g.DEPTH_BUFFER_BIT); if(ms.length){ zet(PZ); for(const m of ms){ model(PZ, m); g.drawElementsInstanced(g.TRIANGLES, m.i, g.UNSIGNED_SHORT, 0, m.n); } }
+  g.bindFramebuffer(g.FRAMEBUFFER, FG.fK); g.viewport(0, 0, kb, kh); g.clearDepth(1); g.clear(g.DEPTH_BUFFER_BIT); if(ms.length){ zet(PZ); for(const m of ms){ model(PZ, m); g.drawElementsInstanced(g.TRIANGLES, m.iz, g.UNSIGNED_SHORT, 0, m.n); } }
   g.bindFramebuffer(g.FRAMEBUFFER, null); g.viewport(0, 0, W, H); g.clearColor(0, 0, 0, 0); g.clearStencil(0); g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT | g.STENCIL_BUFFER_BIT);
   for(const [i, s, t] of [[0, g.TEXTURE_2D, FG.tA], [1, g.TEXTURE_3D, FG.tN], [2, g.TEXTURE_2D, FG.tM], [3, g.TEXTURE_2D, FG.tB], [4, g.TEXTURE_2D, FG.tK]]){ g.activeTexture(g.TEXTURE0 + i); g.bindTexture(s, t); }
   // op de grond: kraters, sporen, schuim en licht, en dan de schaduw (elk beeldpunt hooguit één keer)

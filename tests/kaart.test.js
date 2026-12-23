@@ -93,3 +93,14 @@ test('kaart: elke grens tussen twee provincies wordt precies één keer getekend
   await waitFor(page, '!!DUNHD', 30000);
   assert.deepEqual(errors, []);
 });
+
+test('kaart: loopt de grafische kaart vast, dan tekent het spel alles vanzelf opnieuw', async t => {
+  const { page, ev, errors } = await open(t, { viewport: { width: 900, height: 600 } });
+  await ev("SET.easy = false; SET.strat = true; newGame('de', 1); onGameLoaded(true); G.fsHide = 1; G.paused = true; declare('de', 'pl'); renderAll()"); await waitFor(page, 'CV && !JOB && !baseDirty && !DIRTYP.size && UND.map === DATA && MM.land', 20000);
+  const beeld = `(() => { const f = c => { const x = c.getContext('2d'), L = []; for(let i = 1; i < 12; i++) for(let j = 1; j < 8; j++) L.push([...x.getImageData(Math.floor(c.width*i/12), Math.floor(c.height*j/8), 1, 1).data.slice(0, 3)].join()); return L; }; return [f(baseC), f(undC), f($('mmc'))]; })()`;
+  const kleuren = L => new Set(L).size; const voor = await ev(beeld); assert.ok(voor.every(L => kleuren(L) > 6), 'er staat een kaart');
+  // na zo'n vastloper zijn alle tekenvlakken leeg en meldt de browser dat ze weer bruikbaar zijn
+  const na = await ev(`(async () => { const zwart = HSTVL.filter(Boolean); for(const c of zwart){ const x = c.getContext('2d'); c.dispatchEvent(new Event('contextlost')); x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = '#000'; x.fillRect(0, 0, c.width, c.height); } const pat = SEAPAT; for(const c of zwart) c.dispatchEvent(new Event('contextrestored')); for(let i = 0; i < 40; i++) await new Promise(q => requestAnimationFrame(q)); return {b:${beeld}, pat:SEAPAT !== pat, kw:HSTKW, wis:[...octx.getImageData(1, drwC.height - 1, 1, 1).data], pauze:G.paused, dag:G.day}; })()`);
+  for (const i of [0, 1, 2]) assert.ok(kleuren(na.b[i]) > 6, 'vlak ' + i + ' is weer getekend'); assert.ok(na.pat, 'ook de patronen zijn opnieuw gemaakt'); assert.equal(na.wis[3], 0, 'geen zwarte laag over de kaart');
+  assert.equal(na.kw, 1, 'voortaan kleinere tekenvlakken'); assert.equal(JSON.parse(await ev("localStorage.getItem('ve_gpu')")).kw, 1, 'ook na opnieuw openen'); assert.deepEqual(errors, []);
+});

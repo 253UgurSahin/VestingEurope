@@ -111,3 +111,13 @@ test('Eenvoudig: de coalitie staat bovenin met vlaggen en een aftelling, en de a
     await page.click('[data-ezadv]'); await waitFor(page, `hasPact('be') || isAlly('be') || UI.sheet`); assert.deepEqual(errors, []);
   }
 });
+
+test('strategie: de generaal laat legers niet pendelen', { timeout: 120000 }, async t => {
+  const { ev, errors } = await open(t, { viewport: { width: 700, height: 500 } });
+  // heen, terug en weer heen binnen twaalf dagen, zonder dat er gevochten is (één keer terugtrekken na een te gewaagde opmars mag)
+  const r = await ev(`(() => { let stap = 0, pendel = 0; for(const z of [7, 2]){ ${zaad('z')}; SET.easy = false; SET.strat = false; newGame('tr', 0); onGameLoaded(true); G.fsHide = 1; G.paused = true; nat('tr').auto = true; const H = new Map();
+    for(let d = 0; d < 220 && !G.over; d++){ if(d === 25) for(const x of ['bg', 'ro']) if(!atWar('tr', x)) declare('tr', x); const slag = new Set(G.battles.map(b => b.t));
+      for(let s = 0; s < 4; s++){ moveUnits(.25); for(const u of G.units) if(u.c === 'tr'){ let h = H.get(u.id); if(!h) H.set(u.id, h = [[u.loc, G.day]]); if(u.att || slag.has(u.loc)) h.splice(1); if(h[0][0] !== u.loc){ stap++; h.unshift([u.loc, G.day]); if(h.length > 3 && h[2][0] === u.loc && h[3][0] === h[1][0] && G.day - h[2][1] < 12) pendel++; h.length = Math.min(h.length, 4); } } }
+      G.day++; dailyTick(); while(G.cards && G.cards.length) resolveCard(G.cards[0].k === 'surr' ? 'conf' : G.cards[0].k === 'conf' ? 'sign' : 'no'); } } return [stap, pendel]; })()`);
+  assert.ok(r[0] > 500, 'er wordt gereden ' + r); assert.ok(r[1] <= 1, 'niemand pendelt ' + r); assert.deepEqual(errors, []);
+});

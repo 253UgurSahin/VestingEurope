@@ -60,23 +60,27 @@ function bwBegin(now){   // bij elk beeld van de bovenlaag; waar = de figuren ku
   if(!FG.stand && o3on()) fgLaad(); return o3on() && (fgAan() || FG.stand !== 1 && bwLaad(BWA));   // tekent de grafische kaart ze (of is dat nog aan het laden), dan zijn de plaatjes niet nodig
 }
 function bwStap(g, BT){
-  const k = V.k, e = bwE(); let tx = g.x/g.n, ty = g.y/g.n, s = null, best = 1e18, hk = null;
+  const k = V.k, e = bwE(); let tx = g.x/g.n, ty = g.y/g.n, s = null, best = 1e18, hk = null, bocht = false;
   for(const id of g.ids){ const q = BWS.get(id); if(!q || q.mg && !g.mg) continue; const d = (q.x - tx)*(q.x - tx) + (q.y - ty)*(q.y - ty); if(d < best){ best = d; s = q; } }   // wie net nog met een ander samen één plaatje was, begint op haar eigen plek
   const b = BT[g.att || g.loc]; g.vecht = g.att ? b || {t:g.att, r:.5, from:g.loc} : b && !g.mars && atWar(b.att, g.c) ? b : null;
   if(g.vecht){   // tegenover elkaar: de aanvallers op hun eigen helft (verder naar voren als ze winnen), de verdedigers voor de stad
-    const B = P[g.att || g.loc].a, A = P[g.att ? g.loc : g.vecht.from].a, dx = (B[0] - A[0])/k, dy = (B[1] - A[1])/k, L = Math.hypot(dx, dy) || 1, vd = Math.max(4*e, L*.14); hk = Math.atan2(dy, dx);
+    const van = g.att ? g.loc : g.vecht.from, wg = !g.sea && !g.drop && van && P[van] && landWeg(van, g.att || g.loc), B = P[g.att || g.loc].a, A = wg && !g.att ? wg.p[wg.p.length-2] : P[van].a, dx = (B[0] - A[0])/k, dy = (B[1] - A[1])/k, L = Math.hypot(dx, dy) || 1, vd = Math.max(4*e, L*.14); hk = Math.atan2(dy, dx);
     if(g.drop){ tx = B[0] - 30*e*k; ty = B[1] - 4*e*k; hk = 0; }
-    else if(g.att){ if(!g.sea){ const f = clamp(.26 + .24*g.vecht.r, -.2, 1 - (vd + 50*e)/L); tx = A[0] + dx*f*k; ty = A[1] + dy*f*k; } }
+    else if(g.att){ if(!g.sea){ const f = clamp(.26 + .24*g.vecht.r, -.2, 1 - (vd + 50*e)/L); const q = wg && f > 0 && landPos(van, g.att, f); if(q){ tx = q[0]; ty = q[1]; hk = Math.atan2(q[4], q[3]); } else { tx = A[0] + dx*f*k; ty = A[1] + dy*f*k; } } }
     else if(g.vecht.air){ tx += 10*e*k; hk = Math.PI; }
     else { tx -= dx/L*vd*k; ty -= dy/L*vd*k; hk += Math.PI; }
-  } else if(g.mars){ const n = P[g.mars].a; hk = Math.atan2(n[1] - ty, n[0] - tx); }
+  } else if(g.mars){ const n = P[g.mars].a, q = !g.sea && landPos(g.loc, g.mars, g.ps != null ? g.ps/g.n : g.pr); bocht = !!q; hk = q ? Math.atan2(q[4], q[3]) : Math.atan2(n[1] - ty, n[0] - tx); }
   const nieuw = !s, kijk = o3dir(g.c) ? Math.PI - .42 : .42; if(nieuw || s.f === bwN) s = s ? {...s, sp:s.sp.slice(), d:s.d.slice(), fa:s.fa.slice(), w:{...s.w}} : {x:tx, y:ty, a:hk ?? kijk, a0:hk ?? kijk, sp:[], sv:null, oh:null, w:{r:0, c:0, l:0, z:0, b:0}, vis:0, ph:0, v:0, d:[], fa:[], f:0, mg:0};   // een groep die zich splitst neemt haar plek mee
   s.f = bwN; s.mg = g.mg || 0; for(const id of g.ids) BWS.set(id, s);
+  if(bocht && !g.mg){   // een weg met bochten: ook wat hij achterloopt, loopt hij over de weg in. Rechtdoor zou hij de bocht afsnijden, dwars door een ander land
+    const kw = g.loc + '>' + g.mars, pr = g.ps != null ? g.ps/g.n : g.pr; if(s.kw !== kw){ s.kw = kw; s.wt = Math.hypot(s.x - P[g.loc].a[0], s.y - P[g.loc].a[1]) < 60*k ? 0 : pr; } else if(bwDt) s.wt += Math.max(0, pr - s.wt)*bwZacht(150, bwDt);
+    if(!bwStil){ const q = landPos(g.loc, g.mars, Math.min(pr, s.wt)); tx = q[0]; ty = q[1]; hk = Math.atan2(q[4], q[3]); }
+  } else s.kw = null;
   const dx = tx - s.x, dy = ty - s.y, d = Math.hypot(dx, dy), [X, Y] = toScreen(tx, ty), weg = X < -160 || X > CW + 160 || Y < -160 || Y > CH + 160, dicht = weg || bwStil || nieuw;
-  let st = 0; const terug = g.mars && dx*Math.cos(hk) + dy*Math.sin(hk) < 0 && d < 90*k;   // net samengevoegd met een groep die achter hem rijdt: even wachten, niet achteruit
+  let st = 0; const terug = g.mars && !bocht && dx*Math.cos(hk) + dy*Math.sin(hk) < 0 && d < 90*k;   // net samengevoegd met een groep die achter hem rijdt: even wachten, niet achteruit
   if(weg || bwStil || d > 330*k){ s.x = tx; s.y = ty; s.sp.length = 0; if(hk != null) s.a = s.a0 = hk; }
   else if(bwDt && d > 0 && !terug){
-    st = Math.min(d*bwZacht(g.mars ? 110 : 170, bwDt), (g.mars ? 400 : 60 + 45*G.speed)*k*bwDt/1000); s.x += dx/d*st; s.y += dy/d*st;
+    st = Math.min(d*bwZacht(bocht ? 45 : g.mars ? 110 : 170, bwDt), (g.mars ? 400 : 60 + 45*G.speed)*k*bwDt/1000); s.x += dx/d*st; s.y += dy/d*st;
     if(!s.sp.length) s.a0 = st > .02*k ? Math.atan2(dy, dx) : s.a;
     const q = s.sp[s.sp.length - 1]; if(!q || Math.hypot(s.x - q[0], s.y - q[1]) >= 3.5*k){ s.sp.push([s.x, s.y, bwKlok, s.pn = (s.pn || 0) + 1 & 1]); if(s.sp.length > 54) s.sp.shift(); }
   }

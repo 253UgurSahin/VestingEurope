@@ -13,6 +13,22 @@ function onError(err, where){
 }
 addEventListener('error', e => onError(e.error || e.message, 'fout'));
 addEventListener('unhandledrejection', e => onError(e.reason, 'belofte'));
+/* ---- de grafische kaart is weg geweest ----
+   Loopt de grafische kaart vast, dan begint de browser opnieuw (het scherm is even zwart) en zijn alle tekenvlakken leeg. De browser zet ze weer
+   klaar, maar tekent niets terug: dat doen we hier. Alles wat in een los plaatje bewaard was, maken we opnieuw; het spel zelf merkt er niets van. */
+const HST = {vuil:false, t:-1e9, weg:0};
+const HSTVL = [baseC, baseB, undC, drwC, FG.top, overC, fxjC, fxjCC, $('mmc')], hstDood = () => [bctx, bctxB, octx, uctx, tctx].some(c => c.isContextLost && c.isContextLost());
+function hstWeg(){   // weer een keer vastgelopen: kleinere tekenvlakken, dan gebeurt het minder snel nog eens
+  HST.vuil = true; const t = performance.now(); if(document.hidden || t - HST.t < 5000) return; HST.t = t; HST.weg++;
+  HSTKW = Math.min(2, HSTKW + 1); try{ localStorage.setItem('ve_gpu', JSON.stringify({kw:HSTKW, t:Date.now()})); }catch(e){}
+}
+function hstTeken(){
+  HST.vuil = false; SEAPAT = HATCH = OWNPAT = TPAT = GLOWC = GLOWC2 = GLOWC3 = fxjCloudS = null; TPAT_S = 0; for(const k in DPAT) delete DPAT[k]; for(const k in VUR) delete VUR[k];
+  BWP.clear(); bwPn = 0; O3PL.clear(); LWG.m = null; MM.land = null; MM.w = 0; MM.full = true; if(NZG) NZG.sig = ''; UND.map = null; FG.topvol = true;
+  BDPR = 0; sizeCanvases(); if(DATA){ if(!CV) renderBase(); undDraw(); } viewDirty = overDirty = true; lastOver = 0;
+}
+for(const c of HSTVL) if(c){ c.addEventListener('contextlost', hstWeg); c.addEventListener('contextrestored', () => { HST.vuil = true; }); }
+if(!('oncontextlost' in baseC)){ let weg = 0; document.addEventListener('visibilitychange', () => { if(document.hidden) weg = Date.now(); else if(weg && Date.now() - weg > 15000) HST.vuil = true; }); }   // oudere browsers melden het niet: na lang weg zijn voor de zekerheid opnieuw tekenen
 function frame(t){
   try{ frameBody(t); }catch(err){ onError(err, 'spellus'); }
   requestAnimationFrame(frame);
@@ -20,6 +36,7 @@ function frame(t){
 function frameBody(t){
   const dt = Math.min(0.25, (t - lastT)/1000); FT = FT*0.9 + Math.min(250, t - lastT)*0.1; lastT = t;
   if(G && !G.paused && !G.over){ NET.rol === 'gast' ? netGlij(dt) : advance(dt * DPS[G.speed]); overDirty = true; }
+  if(HST.vuil && CW && !hstDood()) hstTeken();
   if(DATA && CW){
     const tweening = tweenStep(t); let vers = false;
     mapFrame(t, tweening);
