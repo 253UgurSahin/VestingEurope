@@ -24,16 +24,10 @@ function drawIcon(ctx, ic){
   ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.3; ctx.lineCap = 'round'; for(const p of ic.s) ctx.stroke(p);
   for(const p of ic.w){ ctx.fillStyle = '#1C2A4D'; ctx.fill(p); ctx.lineWidth = .8; ctx.stroke(p); }
 }
-function drawStars(ctx, x, y, n, hot, u){
-  const r = 3.7*u, gap = 7.8*u, w = n*gap + 3.4*u, h = 10.5*u;
-  ctx.fillStyle = 'rgba(18,26,48,.8)'; rrect(ctx, x - w/2, y - h/2, w, h, h/2); ctx.fill();
-  ctx.fillStyle = hot ? '#FFD45A' : 'rgba(232,237,230,.78)';
-  for(let i = 0; i < n; i++){
-    const cx = x - (n - 1)*gap/2 + i*gap;
-    ctx.beginPath();
-    for(let k = 0; k < 10; k++){ const a = -Math.PI/2 + k*Math.PI/5, rr = k % 2 ? r*0.45 : r; ctx.lineTo(cx + rr*Math.cos(a), y + 0.4*u + rr*Math.sin(a)); }
-    ctx.closePath(); ctx.fill();
-  }
+function drawStars(ctx, x, y, n, hot, u){   // sterretjes onder de naam: zoveel telt deze stad voor de overgave
+  const r = 3*u, gap = 6.2*u; ctx.beginPath();
+  for(let i = 0; i < n; i++){ const cx = x - (n - 1)*gap/2 + i*gap; for(let k = 0; k < 10; k++){ const a = -Math.PI/2 + k*Math.PI/5, rr = k % 2 ? r*0.45 : r; k ? ctx.lineTo(cx + rr*Math.cos(a), y + rr*Math.sin(a)) : ctx.moveTo(cx + rr*Math.cos(a), y + rr*Math.sin(a)); } ctx.closePath(); }
+  ctx.lineJoin = 'round'; ctx.lineWidth = 2.4*u; ctx.strokeStyle = 'rgba(13,15,20,.85)'; ctx.stroke(); ctx.fillStyle = hot ? '#FFD45A' : 'rgba(232,237,230,.8)'; ctx.fill();
 }
 const PLATE = {};
 const plateCol = c => PLATE[c] ||= shade(colorOf(c), -0.12 - 1.5*Math.max(0, hex2ok(colorOf(c))[0] - 0.66));
@@ -42,26 +36,61 @@ const hpCol = hp => hp > 60 ? '#6DDB7B' : hp > 30 ? '#FFC43A' : '#FF5E57';
 let tgtCache = {key:'', list:[]};
 function targetSet(){
   if(!G || !UI.target || UI.target === 'blitz' || UI.target === 'mobil') return [];
-  const key = UI.target + ':' + G.day + ':' + [...UI.sel].join(',');
+  if(UI.target.startsWith('aim:')) return [];
+  const bld = UI.target.startsWith('b:'), key = UI.target + ':' + G.day + ':' + (bld ? G.bq.length : [...UI.sel].join(','));   // b:… = een bouwplek kiezen (Commandant)
   if(tgtCache.key !== key){
     if(UI.target === 'drop') buildIdx();
-    tgtCache = {key, list: PIDS.filter(p => validTarget(G.player, UI.target, p))};
+    tgtCache = {key, list: PIDS.filter(p => bld ? bldOk(UI.target.slice(2), p) : validTarget(G.player, UI.target, p))};
   }
   return tgtCache.list;
 }
 function drawHighlights(){ overDirty = true; }
 function fx(p, kind){
-  if(fxjFx(p, kind)) return;
+  if(STIL || fxjFx(p, kind)) return;
   // wat tussen andere landen gebeurt (bombardement, luchtlanding, bunker) blijft buiten beeld, tenzij 'Extra veel effecten' aan staat
   if(G && kind !== 'nuke' && !fxjMore()){ const me = G.player, c = G.ctrl[p]; if(c !== me && !atWar(me, c) && !isAlly(c)) return; }
-  FX.push({p, kind, t0:performance.now()}); overDirty = true;
+  if(!strijdFx(p, kind)) FX.push({p, kind, t0:performance.now()}); overDirty = true;   // liever een echte explosie, raket of parachutes (15a-strijd.js) dan een ring
 }
 
+// uitgezoomd: groepen van hetzelfde land (en hetzelfde leger) die in beeld over elkaar zouden vallen, worden samen één plaatje. Hoe verder
+// weg, hoe ruimer; als er alleen nog plaatjes zijn (BWVER) horen ook wie rijdt en wie vecht erbij. De belangrijkste stad geeft de plek,
+// dus het plaatje verspringt niet als er een divisie bij komt
+// Wie al samen was, blijft dat tot ze duidelijk uit elkaar zijn (SMV: divisie → bij wie), anders springen rijdende groepen steeds van los naar samen
+let SMV = new Map();
+const samenMaat = k => k < 0.34 ? 0 : k < 0.62 ? 1 : k < 0.8 ? 1.2 : clamp(1.5 + (k - 1)*0.55, 1.4, 2.8);
+function samenvoegen(groups, BT, u1){
+  const v = samenMaat(V.k), oud = SMV; SMV = new Map(); if(!v) return; const ver = V.k >= BWVER, mw = 27*u1*V.k*v, mh = 16*u1*V.k*v, na = [], rust = g => !g.att && !g.mars && !g.drop && !BT[g.loc];
+  const L = Object.values(groups).filter(g => ver ? !g.drop : rust(g)); for(const g of L) g.rust = rust(g);
+  L.sort((a, b) => b.rust - a.rust || (b.mars ? 0 : STAR[b.loc] || 0) - (a.mars ? 0 : STAR[a.loc] || 0) || (a.rust ? a.key < b.key ? -1 : 1 : a.ids[0] - b.ids[0])); const bezet = new Set();
+  for(const g of L){
+    const a = g.rust ? P[g.loc].a : [g.x/g.n, g.y/g.n], was = oud.get(g.ids[0]), bij = f => o => o.c === g.c && o.army === g.army && Math.abs(o.ax - a[0]) < mw*f && Math.abs(o.ay - a[1]) < mh*f, h = was != null && na.find(o => o.lid === was && bij(1.5)(o)) || na.find(bij(1));
+    if(!h){ g.ax = a[0]; g.ay = a[1]; g.lid = was != null && !bezet.has(was) ? was : g.ids[0]; bezet.add(g.lid); for(const id of g.ids) SMV.set(id, g.lid); na.push(g); continue; }
+    for(const id of g.ids) SMV.set(id, h.lid);
+    h.mg = 1; h.ps = null; h.n += g.n; h.hp += g.hp; h.x = h.ax*h.n; h.y = h.ay*h.n; h.ids.push(...g.ids); for(const t in g.ty) h.ty[t] = (h.ty[t] || 0) + g.ty[t]; if(g.oos) h.oos = (h.oos || 0) + g.oos;
+    if(g.path && (g.sel || g.man) && !h.path) h.path = g.path; h.sel ||= g.sel; h.man ||= g.man; delete groups[g.key];
+  }
+}
+// hetzelfde voor vliegtuigen: één toestel per basis, en uitgezoomd één voor bases die vlak bij elkaar liggen
+function luchtSamen(L, ag, u1){
+  const v = samenMaat(V.k); if(!v) return L; const mw = 30*u1*V.k*v, mh = 17*u1*V.k*v, na = [];
+  for(const g of L.slice().sort((a, b) => (STAR[b.loc] || 0) - (STAR[a.loc] || 0) || (a.key < b.key ? -1 : 1))){
+    const a = P[g.loc].a, h = na.find(o => o.c === g.c && Math.abs(P[o.loc].a[0] - a[0]) < mw && Math.abs(P[o.loc].a[1] - a[1]) < mh); if(!h){ na.push(g); continue; }
+    h.n += g.n; h.hp += g.hp; h.ids.push(...g.ids); for(const t in g.ty) h.ty[t] = (h.ty[t] || 0) + g.ty[t]; h.t = Object.keys(h.ty).sort((x, y) => h.ty[y] - h.ty[x])[0]; h.sel ||= g.sel; Object.assign(h.zones, g.zones); delete ag[g.key];
+  }
+  return na.sort((a, b) => (a.c === G.player) - (b.c === G.player));
+}
+// waar staat het toestel? Rechts van de stad; is er alleen plek voor een plaatje, dan meteen naast het plaatje van het leger
+function luchtPlek(g, leger, e, u1){
+  const [x, y] = toScreen(P[g.loc].a[0], P[g.loc].a[1]), k = V.k, st = o3top(g.loc, k); g.fig3 = k < 0.46;
+  if(g.fig3){ g.sx = x + (st ? 48 : leger ? 42 : 0)*e; g.sy = y + (st ? 2 : leger ? -4 : 0)*e; }
+  else if(leger && leger.st && leger.st.vis > .5){ g.sx = leger.sx + 36*e; g.sy = leger.sy + 2*e; }
+  else if(leger && leger.sx != null){ g.sx = leger.sx + (leger.w + o3plw(g, true) + 3)/2*u1; g.sy = leger.sy; } else { g.sx = x; g.sy = y; }
+}
 function renderOver(){
   overDirty = false;
-  const ctx = octx;
+  let ctx = octx;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.clearRect(0, 0, overC.width, overC.height);
+  ctx.clearRect(0, 0, drwC.width, drwC.height);
   HITS = [];
   if(!DATA || !CW) return;
   const px = V.k;
@@ -91,7 +120,7 @@ function renderOver(){
   ctx.setTransform(Q2, 0, 0, Q2, 0, 0);
   const now = performance.now();
   const drawFx = () => {
-    FX = FX.filter(f => now - f.t0 < (f.kind === 'nuke' ? 3600 : 1200));
+    FX = FX.filter(f => now - f.t0 < (f.kind === 'nuke' ? VUT.ok ? 5200 : 3600 : 1200));
     for(const f of FX){
       if(!P[f.p]) continue;
       if(f.kind === 'nuke'){ drawNukeFx(ctx, f, now); continue; }
@@ -121,20 +150,25 @@ function renderOver(){
   for(const u of G.units){
     if(!vis(u.c) && !isAlly(u.c)) continue;   // ook de divisies van je bondgenoten zijn zichtbaar
     const a = P[u.loc].a;
-    let key, x = a[0], y = a[1];
+    let key, x = a[0], y = a[1], sea = '';
     if(u.att && u.air){ const b = P[u.att].a; key = u.loc + '^' + u.att; x = b[0]; y = b[1] - 10*u1*V.k; }
-    else if(u.att){ const b = P[u.att].a; key = u.loc + '!' + u.att; x += (b[0]-a[0])*0.3; y += (b[1]-a[1])*0.3; }
-    else if(u.path.length){ const b = P[u.path[0]].a; key = u.loc + '>' + u.path[0]; x += (b[0]-a[0])*u.prog; y += (b[1]-a[1])*u.prog; }
+    else if(u.att){ const b = P[u.att].a, s = o3on() && seaPos(u.loc, u.att, 0.78); key = u.loc + '!' + u.att; if(s){ x = s[0]; y = s[1]; sea = 'mar'; } else { const w = landPos(u.loc, u.att, 0.3); if(w){ x = w[0]; y = w[1]; } else { x += (b[0]-a[0])*0.3; y += (b[1]-a[1])*0.3; } } }
+    else if(u.path.length){ const b = P[u.path[0]].a, s = o3on() && seaPos(u.loc, u.path[0], u.prog) || landPos(u.loc, u.path[0], u.prog); key = u.loc + '>' + u.path[0]; if(s){ x = s[0]; y = s[1]; if(s[2]) sea = 'kon'; } else { x += (b[0]-a[0])*u.prog; y += (b[1]-a[1])*u.prog; } }
     else key = u.loc;
-    key = u.c + ':' + key;
-    const g = groups[key] ||= {key, c:u.c, loc:u.loc, n:0, ty:{}, hp:0, x:0, y:0, ids:[], sel:false, path:null, drop:u.air ? u.att : null};
-    g.n++; g.hp += u.hp; g.x += x; g.y += y; g.ids.push(u.id);
+    key = u.c + ':' + key; const mars = !u.att && u.path.length ? u.path[0] : null;
+    if(mars) while(groups[key] && Math.abs(groups[key].pr - u.prog) > 0.22) key += '#';   // zelfde weg, maar ver achter elkaar: twee colonnes
+    const g = groups[key] ||= {key, c:u.c, loc:u.loc, n:0, ty:{}, hp:0, x:0, y:0, ids:[], sel:false, path:null, drop:u.air ? u.att : null, att:u.att || null, mars, pr:u.prog};
+    g.n++; g.hp += u.hp; g.x += x; g.y += y; g.ps = (g.ps || 0) + u.prog; g.ids.push(u.id); if(sea) g.sea = sea;
     g.ty[u.t] = (g.ty[u.t]||0) + 1;
     if(SUP[u.loc] === 0) g.oos = (g.oos || 0) + 1;
     if(u.man) g.man = true;
     if(UI.sel.has(u.id)) g.sel = true;
     if(u.c === me && u.path.length && (!g.path || u.path.length > g.path.length)) g.path = u.path;
   }
+  // Commandant: bij welk leger hoort een groep?
+  if(ARMYOF.size && stratOn()) for(const k in groups){ const g = groups[k]; if(g.c !== me) continue; const cnt = new Map(); for(const id of g.ids){ const ar = ARMYOF.get(id); if(ar) cnt.set(ar, (cnt.get(ar) || 0) + 1); } let bn = 0; for(const [a, v] of cnt) if(v > bn){ bn = v; g.army = a; } }
+  const o3 = o3on(), usz = o3usz(V.k), bw = bwBegin(now), BT = {}; O3A.tijd = 0; for(const b of G.battles) BT[b.t] = b; strijdBegin(BT);   // bw = de figuren staan klaar: ze rijden, marcheren en vechten echt
+  if(o3) samenvoegen(groups, BT, u1);
   GROUPS = groups;
   // --- luchtgroepen ---
   const ag = {};
@@ -143,23 +177,24 @@ function renderOver(){
     const foe = w.c !== me;
     if(foe && w.z === w.base) continue;
     const at = foe ? w.z : w.base;
-    const key = w.c + ':' + at + ':' + w.t;
-    const g = ag[key] ||= {key, c:w.c, loc:at, t:w.t, n:0, hp:0, ids:[], sel:false, zones:{}};
-    g.n++; g.hp += w.hp; g.ids.push(w.id);
+    const key = w.c + ':' + at + (o3 ? '' : ':' + w.t);   // 3D-figuren: alle toestellen van een basis samen, vlakke fiches: per soort
+    const g = ag[key] ||= {key, c:w.c, loc:at, t:w.t, n:0, hp:0, ids:[], sel:false, zones:{}, ty:{}};
+    g.n++; g.hp += w.hp; g.ids.push(w.id); g.ty[w.t] = (g.ty[w.t] || 0) + 1; if(g.ty[w.t] > g.ty[g.t]) g.t = w.t;
     if(UI.selAir.has(w.id)) g.sel = true;
     if(w.zone && w.zone !== w.base) g.zones[w.zone] = 1;
   }
   AGROUPS = ag;
   const ord = {fi:0, cas:1, bo:2};
-  const alist = Object.values(ag).sort((a,b) => (a.c === me) - (b.c === me));
-  for(const g of alist){
+  let alist = Object.values(ag).sort((a,b) => (a.c === me) - (b.c === me));
+  if(o3) alist = luchtSamen(alist, ag, u1);
+  else for(const g of alist){
     const [x, y] = toScreen(P[g.loc].a[0], P[g.loc].a[1]), foe = g.c !== me;
     g.sx = x + (foe ? 0 : 20*u1); g.sy = y - (foe ? 22 : 26 + ord[g.t]*23)*u1;
   }
   // --- plaatsing zonder overlap (in schermpixels) ---
   const list = Object.values(groups).sort((a,b) => (a.sel - b.sel) || (a.c === me) - (b.c === me));
-  // rooster: zoekt dezelfde (eerst geplaatste) overlapper als een lijst doorlopen, maar zonder alles met alles te vergelijken
-  const GWc = 64, GHc = 25*u1, grid = new Map(); let maxW = 34, nPl = 0;
+  // rooster: zoekt dezelfde (eerst geplaatste) overlapper als een lijst doorlopen, maar zonder alles met alles te vergelijken. w en hh = breedte en hoogte
+  const be = bwE(), GWc = 64, GHc = Math.max(25*u1, 40*be), grid = new Map(); let maxW = 34, nPl = 0;
   const gk = (x, y) => x * 65536 + y;
   const place = o => { o._pi = nPl++; const k = gk(Math.floor(o.sx / GWc), Math.floor(o.sy / GHc)); let a = grid.get(k); if(!a) grid.set(k, a = []); a.push(o); if(o.w > maxW) maxW = o.w; };
   const overlap = g => {
@@ -167,24 +202,29 @@ function renderOver(){
     let hit = null;
     for(let i = cx - rx; i <= cx + rx; i++) for(let j = cy - 1; j <= cy + 1; j++){
       const a = grid.get(gk(i, j)); if(!a) continue;
-      for(const o of a) if((!hit || o._pi < hit._pi) && Math.abs(o.sx - g.sx) < (o.w + g.w)/2*u1 && Math.abs(o.sy - g.sy) < 25*u1) hit = o;
+      for(const o of a) if((!hit || o._pi < hit._pi) && Math.abs(o.sx - g.sx) < (o.w + g.w)/2*u1 && Math.abs(o.sy - g.sy) < (o.hh + g.hh)/2 - 0.01) hit = o;
     }
     return hit;
   };
-  for(const g of alist) place({sx:g.sx + 6*u1, sy:g.sy, w:34});
+  if(!o3) for(const g of alist) place({sx:g.sx + 6*u1, sy:g.sy, w:34, hh:25*u1});
+  const stap = {}, naam = !SET.easy && V.k < 0.3, schuif = o3 && V.k > 1.5 ? 2 : 6;   // ver weg niet te ver opzij: dan staat een leger in een ander land
   for(const g of list){
     g.types = UTYPES.filter(t => g.ty[t]);
-    g.w = 4 + SEG * g.types.length;
-    [g.sx, g.sy] = toScreen(g.x/g.n, g.y/g.n);
-    g.px = g.x/g.n; g.py = g.y/g.n;
+    g.px = g.x/g.n; g.py = g.y/g.n; if(bw) bwStap(g, BT);
+    const fig = bw && g.st.vis > .5;
+    g.w = !o3 ? 4 + SEG * g.types.length : fig ? 40*be/u1 : o3plw(g, true) + 3; g.hh = !o3 ? 25*u1 : fig ? 32*be : 17.5*u1;
+    const stad = o3 && !g.att && !g.mars && !g.sea && o3top(g.loc, V.k); g.oy = !o3 || g.att || g.mars || g.sea ? 0 : fig ? (stad ? 20*be : naam ? 11*be : 2*be) : stad ? o3bld(V.k)*.24 + 8*u1 : 0;   // het figuur staat vóór de stad, een los plaatje eronder, en de naam van de provincie blijft leesbaar
+    [g.sx, g.sy] = toScreen(g.px, g.py);
     if(!onScreen(g.sx, g.sy, 80)) continue;
-    for(let k=0; k<6; k++){
+    const door = bw && g.mars && !g.att;   // wie onderweg is, rijdt gewoon door: ze duwen elkaar (en wie stilstaat) niet opzij, anders stuiteren ze de hele reis
+    if(!door) for(let k = 0; k < schuif; k++){
       const hit = overlap(g);
       if(!hit) break;
-      g.sy = hit.sy + 25*u1;
+      g.sy = hit.sy + (hit.hh + g.hh)/2;
     }
-    place(g);
+    if(!door) place(g); if(bw){ g.dv = g.sy - toScreen(g.px, g.py)[1]; g.doy = g.oy; bwSchuif(g); } if(!g.mars && !g.att) (stap[g.loc] ||= g);
   }
+  if(o3) for(const g of alist) luchtPlek(g, stap[g.loc], be, u1);
   // --- luchtzones ---
   const Rz = ZONE_KM / KM / V.k;
   const zoneCol = shade(colorOf(me), 0.4);
@@ -193,7 +233,7 @@ function renderOver(){
     const A = toScreen(P[g.loc].a[0], P[g.loc].a[1]);
     if(g.c !== me){
       if(drawnZ['f' + g.loc]) continue; drawnZ['f' + g.loc] = 1;
-      ctx.beginPath(); ctx.arc(A[0], A[1], Rz*0.8, 0, Math.PI*2); ctx.fillStyle = 'rgba(255,94,87,.07)'; ctx.fill();
+      if(!bw || bwStil){ ctx.beginPath(); ctx.arc(A[0], A[1], Rz*0.8, 0, Math.PI*2); ctx.fillStyle = 'rgba(255,94,87,.07)'; ctx.fill(); }   // anders zie je ze er zelf vliegen
       continue;
     }
     // missiezones: rustig doelmerkje; de volle cirkel alleen als het eskader geselecteerd is
@@ -211,10 +251,11 @@ function renderOver(){
       ctx.globalAlpha = .9; drawSil(ctx, 'doel', B[0], B[1], 13*u1, '#16203B', zoneCol); ctx.globalAlpha = 1;
     }
     if(g.sel){
-      ctx.beginPath(); ctx.arc(A[0], A[1], AIR[g.t].range / KM / V.k, 0, Math.PI*2);
+      const R = Math.max(...Object.keys(g.ty).map(t => AIR[t].range)); ctx.beginPath(); ctx.arc(A[0], A[1], R / KM / V.k, 0, Math.PI*2);
       ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 1.4; ctx.setLineDash([4, 6]); ctx.stroke(); ctx.setLineDash([]);
     }
   }
+  if(stratOn()) drawPlans(ctx, u1);   // Commandant: grenslijnen en aanvalspijlen, onder de figuren
   // --- marsroutes: jouw bevelen vol en gestreept; die van de generaal gedimd, in één keer getekend ---
   const arrowCol = shade(colorOf(me), 0.5);
   const destSeen = {}, strongL = [];
@@ -231,7 +272,7 @@ function renderOver(){
     const pts = [[g.sx, g.sy]];
     let x0 = g.sx, x1 = g.sx, y0 = g.sy, y1 = g.sy;
     const n = Math.min(14, g.path.length);
-    for(let k = 0; k < n; k++){ const q = g.path[k], p = toScreen(P[q].a[0], P[q].a[1]); pts.push(p); if(p[0] < x0) x0 = p[0]; if(p[0] > x1) x1 = p[0]; if(p[1] < y0) y0 = p[1]; if(p[1] > y1) y1 = p[1]; }
+    for(let k = 0; k < n; k++){ const q = g.path[k]; for(const m of [...landBocht(k ? g.path[k-1] : g.loc, q, k ? 0 : g.pr), P[q].a]){ const p = toScreen(m[0], m[1]); pts.push(p); if(p[0] < x0) x0 = p[0]; if(p[0] > x1) x1 = p[0]; if(p[1] < y0) y0 = p[1]; if(p[1] > y1) y1 = p[1]; } }
     if(x1 < -20 || x0 > CW + 20 || y1 < -20 || y0 > CH + 20) continue;   // buiten beeld
     if(g.sel || g.man){ strongL.push([g, pts]); continue; }
     dimP.moveTo(pts[0][0], pts[0][1]); for(let k = 1; k < pts.length; k++) dimP.lineTo(pts[k][0], pts[k][1]);
@@ -257,21 +298,35 @@ function renderOver(){
       ctx.beginPath(); ctx.arc(A[0], A[1], 2.5*u1, 0, Math.PI*2); ctx.fill();
     }
   }
-  // --- sterren: steden die tellen voor de overgave (vijand altijd, de rest als je inzoomt) ---
+  // --- sterren: steden die tellen voor de overgave (heel Europa in beeld: dan niet, de eigen steden alleen van dichtbij) ---
   if(G && !SET.easy){
-    const myWar = enemiesOf(me).length > 0;
+    const myWar = enemiesOf(me).length > 0, rij = [];
     for(const p of STARP){
       const c = G.ctrl[p], war = c !== me && atWar(me, c);
-      if(!war && !(c === me && myWar)) continue;
+      if(!(war && V.k < 0.8) && !(c === me && myWar && V.k < 0.34)) continue;
       const bb = P[p].b; if(bb && (bb[2] - bb[0]) / V.k < 26*u1 && (bb[3] - bb[1]) / V.k < 26*u1) continue;   // te klein in beeld: niet tekenen
       const A = toScreen(P[p].a[0], P[p].a[1]);
       if(!onScreen(A[0], A[1], 30)) continue;
-      drawStars(ctx, A[0], A[1] + 17*u1, STAR[p], war, u1);
+      const h = o3top(p, V.k), y = h ? A[1] - h + .5*u1 : A[1] - 8*u1; if(rij.some(q => Math.abs(q[0] - A[0]) < 24*u1 && Math.abs(q[1] - y) < 9*u1)) continue;   // twee steden vlak bij elkaar
+      rij.push([A[0], y]); drawStars(ctx, A[0], y, STAR[p], war, u1);
     }
   }
-  // --- divisiefiches ---
+  // --- divisies als 3D-figuren: van achter naar voren ---
+  if(o3){
+    const lst = list.filter(g => onScreen(g.sx, g.sy, 80)).sort((a, b) => a.sy - b.sy), gl = bw && fgAan(), VL = bw && !gl ? bwVluchten() : null;
+    if(gl){   // de grafische kaart tekent de figuren (fgBeeld in 09d-figuren.js): hier alleen de gouden ringen eronder, en vanaf nu alles op de laag erboven
+      ctx = fgTop(); FG.lijst = list.filter(g => g.dv != null); FG.lucht = []; FG.vloot = []; for(const g of alist) if(onScreen(g.sx, g.sy, 60)) o3wing(ctx, g, u1); for(const g of lst) o3group(ctx, g, u1, usz);
+    } else {
+    const pen = PEN2.op(ctx); if(bw){ strijdVliegerKwijt(VL); strijdGrond(pen); bwSchaduw(ctx); }
+    for(const g of alist) if(onScreen(g.sx, g.sy, 60) && !o3wing(ctx, g, u1)) overDirty = true;
+    for(const g of lst) if(!o3group(ctx, g, u1, usz)) overDirty = true;
+    strijdTeken(pen, now, VL);
+    for(const g of lst) if(g.fig) o3plaat(ctx, g, u1);   // wie vecht: het plaatje boven de rook
+    if(bw) bwVliegers(ctx); }
+  }
+  // --- divisiefiches (instelling: vlakke fiches) ---
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  for(const g of list){
+  if(!o3) for(const g of list){
     if(!onScreen(g.sx, g.sy, 60)) continue;
     const hp = Math.max(0, Math.min(100, g.hp / g.n)), foe = g.c !== me && !isAlly(g.c), x0 = -g.w/2;
     ctx.save(); ctx.translate(g.sx, g.sy); ctx.scale(u1, u1);
@@ -287,10 +342,8 @@ function renderOver(){
     if(g.oos){   // afgesneden van bevoorrading
       rrect(ctx, x0 - 3, -14, g.w + 6, 28, 2); ctx.setLineDash([3, 2.5]); ctx.strokeStyle = '#F0962E'; ctx.lineWidth = 1.6; ctx.stroke(); ctx.setLineDash([]);
     }
-    if(g.c === me && ARMYOF.size && stratOn()){   // strategische stand: een lipje in de kleur van het leger, met het nummer
-      const cnt = new Map(); for(const id of g.ids){ const ar = ARMYOF.get(id); if(ar) cnt.set(ar, (cnt.get(ar) || 0) + 1); }
-      let ar = null, bn = 0; for(const [k, v] of cnt) if(v > bn){ bn = v; ar = k; }
-      if(ar){ rrect(ctx, x0 - 8, -11, 9, 22, 1.5); ctx.fillStyle = ar.col; ctx.fill(); ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(16,15,8,.9)'; ctx.stroke(); ctx.fillStyle = '#14130C'; ctx.font = '700 10px ' + FONT_UI; ctx.textAlign = 'center'; ctx.fillText(String(ar.id), x0 - 3.5, 0.5); }
+    if(g.army){   // strategische stand: een lipje in de kleur van het leger, met het nummer
+      const ar = g.army; rrect(ctx, x0 - 8, -11, 9, 22, 1.5); ctx.fillStyle = ar.col; ctx.fill(); ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(16,15,8,.9)'; ctx.stroke(); ctx.fillStyle = '#14130C'; ctx.font = '700 10px ' + FONT_UI; ctx.textAlign = 'center'; ctx.fillText(String(legNr(ar)), x0 - 3.5, 0.5);
     }
     ctx.font = '700 12.5px ' + FONT_UI; ctx.textAlign = 'left';
     g.types.forEach((t, i) => {
@@ -308,7 +361,7 @@ function renderOver(){
     HITS.push({kind:'ctr', key:g.key, loc:g.loc, x0:g.sx + (x0 - 6)*u1, x1:g.sx + (x0 + g.w + 6)*u1, y0:g.sy - 16*u1, y1:g.sy + 18*u1});
   }
   // --- eskaders ---
-  for(const g of alist){
+  if(!o3) for(const g of alist){
     if(!onScreen(g.sx, g.sy, 60)) continue;
     const hp = Math.max(0, Math.min(100, g.hp / g.n)), foe = g.c !== me;
     ctx.save(); ctx.translate(g.sx, g.sy); ctx.scale(u1, u1);
@@ -329,7 +382,7 @@ function renderOver(){
   if(UI.dragTo){
     const D = UI.dragTo, srcs = [];
     if(UI.selAir.size){ for(const g of alist) if(g.ids.some(id => UI.selAir.has(id))) srcs.push(g); }
-    else for(const g of list) if(g.ids.some(id => UI.sel.has(id))) srcs.push(g);
+    else for(const g of list) if(D.army ? g.army && g.army.id === D.army : g.ids.some(id => UI.sel.has(id))) srcs.push(g);
     let tx = D.x, ty = D.y;
     if(D.p){ [tx, ty] = toScreen(P[D.p].a[0], P[D.p].a[1]); }
     ctx.lineCap = 'round'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.6; ctx.setLineDash([8, 5]);
@@ -337,9 +390,10 @@ function renderOver(){
     ctx.setLineDash([]);
     ctx.beginPath(); ctx.arc(tx, ty, 9*u1, 0, Math.PI*2); ctx.lineWidth = 2.4; ctx.stroke();
     if(D.p){
-      let lab = P[D.p].n;
+      let lab = plek(D.p);
       const c = G.ctrl[D.p];
-      if(c !== me && !atWar(me, c)) lab += ' · geen oorlog';
+      if(D.army){ const t = c === me ? 'verdedigen' : cmdHover(D.p); if(t) lab += ' · ' + t; }
+      else if(c !== me && !atWar(me, c)) lab += ' · geen oorlog';
       else if(c !== me && !UI.selAir.size){
         lab += ' · ' + oddsTxt(selOdds(D.p));
       }
@@ -350,24 +404,11 @@ function renderOver(){
       ctx.textBaseline = 'middle';
     }
   }
-  // --- gevechten ---
-  for(const b of G.battles){
-    if(b.att !== me && b.def !== me) continue;
-    const A = toScreen(P[b.from].a[0], P[b.from].a[1]), B = toScreen(P[b.t].a[0], P[b.t].a[1]);
-    const x = b.air ? B[0] : (A[0]+B[0])/2, y = b.air ? B[1] + 12*u1 : (A[1]+B[1])/2;
-    if(!onScreen(x, y, 30)) continue;
-    const mine = Math.max(0, Math.min(1, b.att === me ? b.r : 1 - b.r));
-    ctx.save(); ctx.translate(x, y); ctx.scale(u1, u1);
-    const tt = performance.now()/1000;
-    ctx.beginPath(); ctx.arc(0, 0, 10.5 + Math.sin(tt*5)*1.2, 0, Math.PI*2); ctx.strokeStyle = 'rgba(255,196,58,.45)'; ctx.lineWidth = 1.6; ctx.stroke();
-    ctx.beginPath(); ctx.arc(0, 0, 9, 0, Math.PI*2); ctx.fillStyle = '#17213E'; ctx.fill(); ctx.strokeStyle = '#FFC43A'; ctx.lineWidth = 1.4; ctx.stroke();
-    drawSil(ctx, 'oorlog', 0, -.5, 13, '#17213E');
-    rrect(ctx, -12, 11, 24, 3, 1.5); ctx.fillStyle = '#FF5E57'; ctx.fill();
-    rrect(ctx, -12, 11, 24*mine, 3, 1.5); ctx.fillStyle = '#6DDB7B'; ctx.fill();
-    ctx.restore();
-  }
+  if(!o3) strijdTeken(PEN2.op(ctx), now, null);
+  strijdBalken(ctx, u1);   // hoe staan je eigen gevechten ervoor?
   drawMarks(ctx, u1);   // kerndreiging en besmetting
-  if(stratOn()){ drawArmies(ctx, u1); drawFleets(ctx, u1); }   // strategische stand: slagplannen
+  if(stratOn()){ drawPlanTop(ctx, u1); drawFleets(ctx, u1); }   // Commandant: doelen, aftellers en vloten
+  if(NET.rol) netTeken(ctx, u1);   // samen spelen: waar je vriend kijkt en wat hij aanwijst
   drawFx();
 }
 /* ================= kaartmodi, minimap en kaart-extra's in de bovenlaag ================= */
@@ -401,7 +442,7 @@ function modeFill(m, p, c){
   if(m === 'ter') return shade(TER_COL[TER[p] || ''], j*0.8);
   if(m === 'zee') return shade(mixHex(colorOf(c), '#34362F', 0.7), j*0.4);
   if(m === 'air') return G && G.player ? airFill(p, c, j) : shade(colorOf(c), j);
-  if(m === 'inf') return shade(INF_COL[infLv(p)], j*0.5 + (G && c === G.player ? 0.04 : -0.2) + (G && (G.ib || []).some(b => b.p === p) ? 0.18 : 0));
+  if(m === 'inf') return shade(INF_COL[infLv(p)], j*0.5 + (G && c === G.player ? 0.04 : -0.2) + (G && (G.bq || []).some(b => b.p === p && b.k === 'weg') ? 0.18 : 0));
   const me = G.player, occ = P[p].c !== c;
   if(m === 'dip') return shade(DIP_COL[mapRel(c)], j*0.6 + (occ ? -0.14 : 0));
   if(m === 'ind'){
@@ -431,7 +472,7 @@ function legendH(m){
   if(m === 'dip') return ['me', 'war', 'ally', 'access', 'pact', 'truce', 'fear', 'neu'].map(k => sw(DIP_COL[k], DIP_NM[k])).join('');
   if(m === 'zee') return sw('#7FB060', 'jouw overwicht') + sw('#C25A44', 'vijand sterker') + '<span class="mleg">tik op zee: vloot sturen · landen kan vanaf 50%</span>';
   if(m === 'air') return sw('#9BD06A', 'jouw jagers sterker') + sw('#E2735E', 'vijand sterker') + '<span class="mleg">groen: parachutisten kunnen springen</span>';
-  if(m === 'inf') return [5, 4, 3, 2, 1].map(l => sw(INF_COL[l], 'niveau ' + l)).join('') + '<span class="mleg">tik op een eigen provincie: wegen aanleggen</span>';
+  if(m === 'inf') return [5, 4, 3, 2, 1].map(l => sw(INF_COL[l], 'niveau ' + l)).join('') + '';
   if(m === 'ind') return sw('#F5B93F', 'veel fabrieken') + sw('#5A4827', 'weinig') + sw('#324988', 'vrije bouwplek') + '<span class="mleg">getal = fabrieken/plekken</span>';
   return '<span class="mleg"><i class="hat"></i>vijand</span><span class="mleg"><i class="rte"></i>oversteek</span><span class="mleg"><i class="riv"></i>rivier</span>';
 }
@@ -509,8 +550,12 @@ function mapTick(t){
   const show = !!G && !!DATA && !UI.loading;
   if(ui.hidden === show){ ui.hidden = !show; if(show){ MM.full = true; MM.b = -1; renderModes(); } }
   if(!show) return;
+  if(!MM.ro && window.ResizeObserver){   // opnieuw plaatsen als er in de dock iets van maat verandert, niet steeds nameten
+    MM.ro = new ResizeObserver(() => { MM.layD = true; }); for(const el of [ui, ...$('dock').children]) MM.ro.observe(el);
+  }
+  if(MM.layD || t - MM.layT > (MM.ro ? 4000 : 300)){ MM.layD = false; MM.layT = t; layoutMapUI(); }
   if(t - MM.lay > 300){
-    MM.lay = t; layoutMapUI();
+    MM.lay = t;
     const m = mapMode();
     if(m !== MM.lm){ MM.lm = m; renderModes(); }
     if(m === 'sup' || m === 'dip' || m === 'ind'){   // deze modi hangen af van de spelstand: af en toe verversen
@@ -519,9 +564,9 @@ function mapTick(t){
     }
   }
   if(UI.miniOff) return;
-  const stale = MM.full || MM.g !== G || MM.map !== MAPNAME || MM.wv !== WARV || !MM.land;
+  const stale = MM.full || MM.g !== G || MM.map !== MAPNAME || MM.wv !== vijandSig() || !MM.land;
   if((stale || MM.dirty.size) && t - MM.t > (stale ? 200 : 700)){
-    MM.t = t; miniLand(stale || MM.dirty.size > 150); MM.full = false; MM.g = G; MM.map = MAPNAME; MM.wv = WARV; MM.vk = 0;
+    MM.t = t; miniLand(stale || MM.dirty.size > 150); MM.full = false; MM.g = G; MM.map = MAPNAME; MM.wv = vijandSig(); MM.vk = 0;
   }
   if(MM.land && (MM.vx !== V.cx || MM.vy !== V.cy || MM.vk !== V.k || MM.vw !== CW)){ MM.vx = V.cx; MM.vy = V.cy; MM.vk = V.k; MM.vw = CW; drawMini(); }
 }
@@ -566,7 +611,7 @@ function drawRouteHi(ctx, locs, hov){
     if(Math.hypot(B[0] - A[0], B[1] - A[1]) < 22){   // korte zeestraat: ring om het veerteken
       ctx.beginPath(); ctx.arc((A[0] + B[0])/2, (A[1] + B[1])/2, soft ? 10 : 11.5, 0, Math.PI*2); ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = soft ? 3.4 : 4.6; ctx.stroke(); ctx.strokeStyle = col; ctx.lineWidth = soft ? 1.6 : 2.4; ctx.stroke();
     } else for(const E of [A, B]){ ctx.beginPath(); ctx.arc(E[0], E[1], soft ? 3 : E === B ? 5 : 3.6, 0, Math.PI*2); ctx.fillStyle = col; ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,.8)'; ctx.lineWidth = 1.2; ctx.stroke(); }
-    if(!soft) labs.push({x:B[0], y:B[1], ax:A[0], ay:A[1], t:P[dest].n, col:war ? '#FFB0A2' : '#FFE9A8'});
+    if(!soft) labs.push({x:B[0], y:B[1], ax:A[0], ay:A[1], t:plek(dest), col:war ? '#FFB0A2' : '#FFE9A8'});
   };
   for(const l of locs) for(const i of (RTOUCH[l] || [])){ if(seen.has(i)) continue; seen.add(i); one(i, l, false); }
   if(hov && !locs.has(hov)) for(const i of (RTOUCH[hov] || [])) if(!seen.has(i)){ seen.add(i); one(i, hov, true); }
@@ -582,7 +627,7 @@ function drawRouteHi(ctx, locs, hov){
 }
 // ver ingezoomd: bunkers als klein teken boven de provincienaam (fabrieken staan in de industriemodus: overal een getal is te druk)
 function drawProvIcons(ctx){
-  if(!G || V.k > 0.42) return;
+  if(!G || V.k > 0.42 || o3on()) return;   // met 3D-gebouwen staat de bunker zelf op de kaart
   const u = REM/16, k = V.k, x0 = V.cx - CW/2*k, x1 = V.cx + CW/2*k, y0 = V.cy - CH/2*k, y1 = V.cy + CH/2*k;
   ctx.font = '700 ' + (10.5*u).toFixed(1) + 'px ' + FONT_UI; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
   for(const p of PIDS){
@@ -602,7 +647,7 @@ function tipExtra(p){
   let h = '';
   const geo = RTOUCH[p] ? routeGeo() : null, rs = geo && RTOUCH[p].filter(i => !geo[i].land);
   if(rs && rs.length){
-    const nm = rs.map(i => { const r = ROUTES[i], d = r[0] === p ? r[1] : r[0], war = G && G.ctrl[d] !== G.player && atWar(G.player, G.ctrl[d]); return (war ? '<i class="warc">' : '<i>') + esc(P[d].n) + '</i>'; });
+    const nm = rs.map(i => { const r = ROUTES[i], d = r[0] === p ? r[1] : r[0], war = G && G.ctrl[d] !== G.player && atWar(G.player, G.ctrl[d]); return (war ? '<i class="warc">' : '<i>') + esc(plek(d)) + '</i>'; });
     h += '<div class="tipx"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="' + SIL.mar.p + '"/></svg><span>Oversteek naar: ' + nm.slice(0, 5).join(', ') + (nm.length > 5 ? ' +' + (nm.length - 5) : '') + '</span></div>';
   }
   if(!G) return h;

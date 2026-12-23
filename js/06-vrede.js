@@ -65,7 +65,7 @@ function dmzAfter(T, keep, hold){
 function capEst(c, ps, ws){   // ws: de oorlogssteun waarmee gerekend wordt (na een capitulatie 45%), anders die van nu
   let pe = 0, pp = 0;
   for(const p of ps){ const home = P[p].c === c; pe += PPOP[p] * (home ? 1 : 0.3); pp += G.fac[p] * (home ? 1 : 0.4); }
-  return Math.max(1, Math.round(((manCap(pe) + 0.3 * pp / FAB_ADD) * (ws != null ? 0.6 + 0.6 * ws / 100 : wsMul(c)) + (nat(c).capX || 0)) * (c === G.player ? (D().meCap || 1) : (D().aiCap || 1)) + (c === G.player ? D().udCap || 0 : 0)));
+  return Math.max(1, Math.round((capRaw(pe, pp) * (ws != null ? 0.6 + 0.6 * ws / 100 : wsMul(c)) + (nat(c).capX || 0)) * (c === G.player ? (D().meCap || 1) : (D().aiCap || 1)) + (c === G.player ? D().udCap || 0 : 0)));
 }
 // ontwapening: leger en luchtmacht gaan direct naar de helft (of naar de nieuwe limiet als die lager is); de limiet blijft drie jaar gehalveerd
 function disarmPlan(c, after, ws){
@@ -86,6 +86,7 @@ function disarm(c, until, du, da){
     G.air = G.air.filter(w => !drop.has(w.id)); for(const id of [...UI.selAir]) if(drop.has(id)) UI.selAir.delete(id); AIRBY = null;
   }
   n.q = n.q.filter(q => { const k = (ITEMS[q.k] || {}).kind; return k !== 'unit' && k !== 'air'; });   // geen nieuwe troepen in aanbouw
+  if(c === G.player && G.rq) G.rq = G.rq.filter(x => !BAT[x.k] && !AIR[x.k]);   // ook niet in de rij van Commandant
   POWC = null;
 }
 // industrie ontmantelen: hooguit een kwart van wat de verliezer nog heeft; de rest betaalt hij af
@@ -216,7 +217,7 @@ function dmzTick(c, t){
   const strip = dmzStrip(c, t.by), res = {n:strip.length, forts:0, moved:0};
   if(!strip.length) return res;
   const set = new Set(strip), ens = enemiesOf(c), dest = {};
-  for(const p of strip) if(G.forts[p]){ res.forts += G.forts[p]; delete G.forts[p]; baseDirty = true; }
+  for(const p of strip) if(G.forts[p]){ res.forts += G.forts[p]; delete G.forts[p]; }
   // per strookprovincie de dichtstbijzijnde eigen provincie erbuiten
   const find = p => { if(p in dest) return dest[p]; const seen = new Set([p]), q = [p]; for(let i = 0; i < q.length && i < 300; i++){ const x = q[i]; if(!set.has(x)) return dest[p] = x; for(const n of ADJ[x]) if(!seen.has(n) && G.ctrl[n] === c){ seen.add(n); q.push(n); } }
     let best = null, bd = 1e9; for(const x of owned(c)) if(!set.has(x)){ const d = distKm(p, x); if(d < bd){ bd = d; best = x; } }   // geen landverbinding met de rest: de dichtstbijzijnde eigen provincie buiten de strook
@@ -248,6 +249,7 @@ function peaceTick(){
   }
   nukeTick();
   udTick();
+  noodTick();
 }
 /* ================= reparaties: grondgebied, verdragen naast elkaar, herstel na ontmanteling, atoomproject ================= */
 // bij het begin van een oorlog: wat de ander op dat moment al heeft, hoort niet (meer) bij jouw grondgebied.
@@ -335,7 +337,7 @@ function nukeStrike(c, p){
     // onderschept: de bommenwerper met de bom wordt neergehaald
     const b = G.air.filter(w => w.c === c && w.t === 'bo' && distKm(w.base, p) <= AIR.bo.range).sort((x, y) => y.hp - x.hp)[0];
     if(b){ G.air = G.air.filter(w => w !== b); UI.selAir.delete(b.id); AIRBY = null; }
-    if(loud) toast((c === me ? 'Je bommenwerper met de kernbom' : 'De bommenwerper van ' + cname(c) + ' met een kernbom') + ' is onderschept boven ' + P[p].n + ': bom en toestel verloren', c === me ? 'war' : 'good', 'nuke');
+    if(loud) toast((c === me ? 'Je bommenwerper met de kernbom' : 'De bommenwerper van ' + cname(c) + ' met een kernbom') + ' is onderschept boven ' + plek(p) + ': bom en toestel verloren', c === me ? 'war' : 'good', 'nuke');
     return false;
   }
   // de klap: de meeste divisies en eskaders weg, de rest gebroken; industrie verwoest; de provincie besmet
@@ -348,7 +350,7 @@ function nukeStrike(c, p){
   if(wd){ G.air = G.air.filter(w => !w.dead); AIRBY = null; }
   const f0 = facN(p);
   G.fac[p] *= 0.25; G.dmg[p] = Math.max(G.dmg[p] || 0, G.day + ATOM.dmg); (G.rad ||= {})[p] = G.day + ATOM.rad;
-  if(G.forts[p]){ delete G.forts[p]; baseDirty = true; }
+  delete G.forts[p];
   vn.ws = clamp(vn.ws - pl.ws, 0, 100); vn.nkS = Math.min(0.5, (vn.nkS || 0) + pl.shock);
   n.ws = clamp(n.ws - pl.wsMe, 0, 100);
   G.stats.nukes = (G.stats.nukes || 0) + 1;
@@ -363,7 +365,7 @@ function nukeStrike(c, p){
   if(loud || myN){
     nukeFlash(); sfx('nuke');
     const what = (hit ? dead + ' van ' + hit + ' divisies vernietigd' : 'geen troepen geraakt') + (wd ? ', ' + wd + ' eskaders' : '') + ', industrie ' + NF.format(f0) + ' → ' + NF.format(facN(p)) + ' fabrieken, provincie besmet';
-    toast(c === me ? 'Kernaanval op ' + P[p].n + ': ' + what + '. De wereld is geschokt' : v === me ? cname(c) + ' werpt een kernbom op ' + P[p].n + ': ' + what : cname(c) + ' werpt een kernbom op ' + P[p].n + ' (' + cname(v) + ')' + (myN ? ': ' + ds.filter(d => d.c === me && d.dead).length + ' van jouw ' + myN + ' divisies daar vernietigd' : ''), c === me ? 'good' : 'war', 'nuke');
+    toast(c === me ? 'Kernaanval op ' + plek(p) + ': ' + what + '. De wereld is geschokt' : v === me ? cname(c) + ' werpt een kernbom op ' + plek(p) + ': ' + what : cname(c) + ' werpt een kernbom op ' + plek(p) + ' (' + cname(v) + ')' + (myN ? ': ' + ds.filter(d => d.c === me && d.dead).length + ' van jouw ' + myN + ' divisies daar vernietigd' : ''), c === me ? 'good' : 'war', 'nuke');
   }
   return true;
 }
@@ -374,7 +376,7 @@ function aiNuke(c, n){
   if((n.nk || 0) < (n.ppd >= 20 ? 2 : 1) && n.ppd >= (ens.length ? 15 : 8) && !n.q.some(q => q.k === 'nuke')) n.q.unshift({k:'nuke', p:0});
   if(n.nkAim){
     const a = n.nkAim;
-    if(!atWar(c, a.e) || G.ctrl[a.p] !== a.e || !(n.nk > 0)){ delete n.nkAim; sheetSig = ''; if(friendly(me, a.e)) toast(cname(c) + ' ziet af van de kernaanval op ' + P[a.p].n, 'good', 'nkw'); return; }
+    if(!atWar(c, a.e) || G.ctrl[a.p] !== a.e || !(n.nk > 0)){ delete n.nkAim; sheetSig = ''; if(friendly(me, a.e)) toast(cname(c) + ' ziet af van de kernaanval op ' + plek(a.p), 'good', 'nkw'); return; }
     if(G.day >= a.day){
       delete n.nkAim; sheetSig = '';
       if(nukeReach(c, a.p)) nukeStrike(c, a.p);
@@ -394,10 +396,10 @@ function aiNuke(c, n){
     for(const p of owned(e)){ const ds = (IDX[p] || []).length, sc = ds*2 + starOf(p)*2 + facN(p); if(sc > bs && (ds >= 5 || starOf(p) >= 2) && nukeReach(c, p)){ bs = sc; best = p; } }
     if(!best) continue;
     n.nkAim = {p:best, e, day:G.day + ATOM.warn}; sheetSig = ''; overDirty = true;
-    if(e === me){ toast(cname(c) + ' dreigt met een kernaanval op ' + P[best].n + ' over ' + ATOM.warn + ' dagen. Haal je troepen weg, zet jagers boven het doel of sluit vrede', 'war', 'nkw'); G.paused = true; sfx('war'); flash(); }
+    if(e === me){ toast(cname(c) + ' dreigt met een kernaanval op ' + plek(best) + ' over ' + ATOM.warn + ' dagen. Haal je troepen weg, zet jagers boven het doel of sluit vrede', 'war', 'nkw'); G.paused = true; sfx('war'); flash(); }
     else if(friendly(me, e)){   // doel in bevriend land: noem de plaats; staan jouw divisies er, dan is het ook een dreiging tegen jou
       const mine = (IDX[best] || []).some(u => u.c === me);
-      toast(cname(c) + ' dreigt met een kernaanval op ' + P[best].n + ' (' + cname(e) + ') over ' + ATOM.warn + ' dagen' + (mine ? '. Jouw divisies staan daar: haal ze weg of zet jagers boven het doel' : ''), mine ? 'war' : '', 'nkw');
+      toast(cname(c) + ' dreigt met een kernaanval op ' + plek(best) + ' (' + cname(e) + ') over ' + ATOM.warn + ' dagen' + (mine ? '. Jouw divisies staan daar: haal ze weg of zet jagers boven het doel' : ''), mine ? 'war' : '', 'nkw');
       if(mine){ G.paused = true; sfx('war'); flash(); }
     }
     else if(MAPNAME === 'europe' || MAJORS.has(e)) toast(cname(c) + ' dreigt ' + cname(e) + ' met een kernaanval', '', 'nkw' + c);
@@ -446,12 +448,12 @@ function dCalc(){
   const o = Object.assign({}, b);
   // een vast bedrag dat wordt opgeteld (geen factor): herstelbetalingen, tribuut, lend-lease, doelbeloningen en de luchtmacht groeien er niet door mee
   o.udPp = UD.pp * ud * 0.6 * (b.mePp || 1);     // werkplaatsen: extra productie per dag (zie economy)
-  o.udCap = UD.cap * ud * (b.meCap || 1);        // volksleger: extra divisies op de legerlimiet (zie armyCap)
+  o.udCap = DIVF * UD.cap * ud * (b.meCap || 1);        // volksleger: extra divisies op de legerlimiet (zie armyCap)
   o.integ = Math.round((b.integ || INTEG) * (1 - UD.integ * ud));
   o.occ = (b.occ || 0.3) + UD.occ * ud;
   o.ae = (b.ae || 1) * (1 - UD.ae * ud);
   o.grace = Math.round(b.grace * (1 + UD.grace * ud));
-  o.prey = (b.prey || 2) * (1 + UD.prey * ud);
+  o.prey = b.prey * (1 + UD.prey * ud);
   o.meSurr = (b.meSurr || 0) + UD.surr * ud;
   DC.o = o; DC.ud = ud;
   return o;
@@ -463,10 +465,18 @@ function coastDef(t){ D(); const ud = DC.ud; return ud && P[t].c === G.player ? 
 function udTick(){
   if(G.udInit) return;
   G.udInit = 1;
-  const me = G.player, k = G.day <= 3 ? Math.round(UD.res * udBase(me)) : 0;
+  const me = G.player, k = G.day <= 3 ? Math.round(DIVF * UD.res * udBase(me)) : 0;
   if(!k) return;
   for(let i = 0; i < k; i++){ const loc = spawnLoc(me, 'unit'); if(loc) spawn(me, 'inf', loc); }
-  toast('Volksleger: ' + k + (k === 1 ? ' divisie' : ' divisies') + ' reservisten opgeroepen. Je bonus als klein land staat in Overzicht', 'good', 'ud');
+  toast('Volksleger: ' + k + (k === 1 ? ' divisie' : ' divisies') + ' extra, omdat je land klein is', 'good', 'ud');
+}
+// Makkelijk: zijn je vijanden samen sterker dan jij, of raak je eigen land kwijt, dan komen er reservisten bij. Eén verkeerde oorlog kost zo niet meteen het hele spel.
+// Een vijand die ook tegen anderen vecht telt maar voor een deel mee. Boven de legerlimiet komt er niemand bij
+function noodTick(){
+  const om = D().nood, me = G.player; if(!om || G.day < (G.noodD || 0) || !alive(me)) return; const ens = enemiesOf(me); if(!ens.length) return;
+  let s = 0; for(const e of ens) s += aiKr(e)/enemiesOf(e).length; const cap = armyCap(me), vrij = cap - (UBY[me] || []).length; if(vrij < 2 || s < aiKr(me) && meterOf(me) < .1) return;
+  let k = 0; for(const n = Math.min(vrij, Math.max(4, Math.round(.2*cap))); k < n; k++){ const loc = spawnLoc(me, 'unit'); if(!loc) break; spawn(me, 'inf', loc); } if(!k) return;
+  G.noodD = G.day + om; toast('Reservisten: ' + k + (k === 1 ? ' divisie' : ' divisies') + ' extra tegen ' + bondKort(ens), 'good', 'nood');
 }
 // de bonus in getallen (voor het keuzescherm en het overzicht); ud = de factor van nu, of die bij de start
 function udFacts(c, ud, diff){
@@ -535,7 +545,7 @@ function doSpecial(c, k, p){
     const ds = defendersAt(p); let lost = 0;
     for(const d of ds){ const h0 = d.hp; d.hp = Math.max(3, d.hp - 30); lost += h0 - d.hp; d.ent = 0; }
     G.fac[p] = Math.max(0, G.fac[p] - 0.3); G.dmg[p] = G.day + 45;
-    fx(p, 'bomb');
+    fx(p, 'raket');
     msg = ds.length ? ds.length + ' divisie' + (ds.length === 1 ? '' : 's') + ' samen −' + Math.round(lost) + '% sterkte, ingraven weg, industrie 45 dagen half' : 'industrie 45 dagen half stil';
   } else if(k === 'sabot'){
     G.dmg[p] = G.day + 60; G.fac[p] = Math.max(0, G.fac[p] - 0.15); fx(p, 'bomb');
@@ -543,7 +553,7 @@ function doSpecial(c, k, p){
   } else if(k === 'blitz'){ n.blitz = G.day + 15; msg = 'al je divisies +35% aanval tot ' + fmtDate(G.day + 15); }
   else if(k === 'mobil'){ const a0 = armyCap(c); n.mobil = G.day + 180; msg = 'legerlimiet ' + a0 + ' → ' + armyCap(c) + ' tot ' + fmtDate(G.day + 180); }
   else if(k === 'bunker'){ G.forts[p] = (G.forts[p]||0) + 1; fx(p, 'bunker'); msg = 'niveau ' + G.forts[p] + ': verdediging +' + 20*G.forts[p] + '% (artillerie van de vijand breekt er doorheen)'; }
-  if(c === G.player) toast(s.name + (p ? ' · ' + P[p].n : '') + ': ' + msg, 'good');
-  else if(vic === G.player) toast(cname(c) + ': ' + s.name.toLowerCase() + ' op ' + P[p].n, 'war');
+  if(c === G.player) toast(s.name + (p ? ' · ' + plek(p) : '') + ': ' + msg, 'good');
+  else if(vic === G.player) toast(cname(c) + ': ' + s.name.toLowerCase() + ' op ' + plek(p), 'war');
   return true;
 }

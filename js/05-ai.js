@@ -32,9 +32,11 @@ function aiProduce(c){
   // Daarboven geen vliegtuig meer: een eskader zonder taak is weggegooide productie
   const at0 = airTarget(c, divs, war, eAir, f);
   const airQ = () => wcnt.fi < at0.fi ? 'fi' : wcnt.cas < at0.cas ? 'cas' : wcnt.bo < at0.bo ? 'bo' : null;
+  // computerland in vrede met genoeg leger: altijd één fabriek in de maak (zo doet jouw automatische productie het ook)
+  if(c !== G.player && !war.length && divs >= aiLegerEis(c)*cap && !n.q.some(q => q.k === 'fab') && fabOk()){ n.q.push({k:'fab', p:0}); fabOk0 = null; }
   while(n.q.length < 2){
     let k;
-    if(divs < Math.max(3, front*1.5) && divs < cap) k = 'inf';
+    if(divs < Math.max(3, front*1.5*DIVF/FFAC) && divs < cap) k = 'inf';
     else if(war.length && eAir > wcnt.fi*1.3 && wcnt.fi < at0.fi && Math.random() < 0.45) k = 'fi';
     else if(war.length && eAir > 2 && share('aa') < 0.08 && divs < cap) k = 'aa';
     else if(divs >= cap) k = airQ() || (fabOk() ? 'fab' : techK() || (n.ro < 5 && f >= 5 ? 'rocket' : null));
@@ -64,12 +66,14 @@ function aiProduce(c){
 function airTarget(c, divs, war, eAir, f){
   const cap = airCap(c);
   let nb = 0; if(!war.length) for(const x of neighbors(c)) if(alive(x)) nb = Math.max(nb, ACNT[x] || 0);
-  const fi = Math.round(Math.max(3, 0.3*divs, war.length ? 1.25*eAir : 0.7*nb));
+  divs /= DIVF; const fi = Math.round(Math.max(3, 0.3*divs, war.length ? 1.25*eAir : 0.7*nb));
   const cas = f >= 3 && divs >= 8 ? Math.round(0.1*divs) + (war.length ? 1 : 0) : 0;
   const bo = f >= 4 && war.length ? Math.round(0.04*divs) : 0;
   const tot = fi + cas + bo, k = tot > cap ? cap / tot : 1;
   return {fi: Math.floor(fi*k), cas: Math.floor(cas*k), bo: Math.floor(bo*k)};
 }
+// van wie de legerleiding afblijft: jouw eigen bevelen, en divisies die nu bij een ander bevel horen (GRP: alleen deze groep doet mee, zie 13b)
+const busy = u => !!(GRP && !GRP.has(u.id)) || (u.c === G.player && !!(u.man || u.hold || u.gst));
 // legerleiding: het hele leger doet mee. Eerst aanvallen waar het kan, dan wordt de rest over het front verdeeld
 // (naar dreiging, breedte en kansen); pantser gaat naar de zwakke plekken van de vijand.
 function aiArmy(c){
@@ -123,12 +127,17 @@ function aiArmy(c){
     threat[f] = t; airT[f] = a; hold[f] = 0; opp[f] = o; wid[f] = w; seaF[f] = sea;
   }
   for(const u of mine) if(hold[u.loc] !== undefined && !u.path.length && !u.att && ROLE[u.t] === 'hold') hold[u.loc] += defPlain(u, u.loc);
+  // 0) staat een smalle doorgang op vallen, dan niet in het stuk erachter blijven zitten: terug naar die doorgang (dat helpt hem ook houden)
+  for(const [n, ps] of aiHals(c, front, threat, hold)) for(const p of ps){
+    if(threat[p] !== undefined){ threat[p] = 0.01; wid[p] = 0; opp[p] = 0; }
+    let path = null; for(const u of IDX[p] || []) if(u.c === c && !u.att && !u.path.length && !busy(u) && u.t !== 'para' && !(G.day - u.hd < 25) && (path ||= findPath(c, p, n, false))){ u.path = path.slice(); u.prog = 0; u.hd = G.day; }   // hd: hooguit één keer per 25 dagen, want wat de doorgang is, wisselt aan een kronkelend front
+  }
   // 1) gewonden terugtrekken om te herstellen, als het front dat toelaat
   for(const u of mine){
     if(u.att || u.path.length || u.hp >= 50 || !frontSet.has(u.loc)) continue;
     const back = ADJ[u.loc].find(n => mineL(n) && !frontSet.has(n) && !LONG.has(ek(u.loc, n)));
     const d = ROLE[u.t] === 'hold' ? defPlain(u, u.loc) : 0;
-    if(back && hold[u.loc] - d > threat[u.loc]*0.4){ u.path = [back]; u.prog = 0; hold[u.loc] -= d; }
+    if(back && !netWeg(u, back) && hold[u.loc] - d > threat[u.loc]*0.4){ u.path = [back]; u.prog = 0; hold[u.loc] -= d; }
   }
   // 1b) de hoofdstad aan het front nooit leeg laten: staat er te weinig tegenover wat ertegenover ligt, dan stuurt
   //     de dichtstbijzijnde grote stapel een deel (hooguit 40%: het leger blijft bijeen, uitsmeren verliest). Wie gestuurd is,
@@ -147,10 +156,10 @@ function aiArmy(c){
       const donors = [];
       for(const f of front){
         if(need.has(f)) continue;
-        const pool = (IDX[f] || []).filter(u => u.c === c && !u.att && !u.path.length && u.hp > 50 && u.t !== 'para' && u.t !== 'aa' && !(auto && (u.man || u.hold || u.gst)) && (u.gd || 0) <= G.day).sort((x, y) => (x.ent || 0) - (y.ent || 0));
+        const pool = (IDX[f] || []).filter(u => u.c === c && !u.att && !u.path.length && u.hp > 50 && u.t !== 'para' && u.t !== 'aa' && !busy(u) && (u.gd || 0) <= G.day).sort((x, y) => (x.ent || 0) - (y.ent || 0));
         const n = Math.floor(pool.length * 0.4); for(let i = 0; i < n; i++) donors.push(pool[i]);
       }
-      for(const u of mine) if(!frontSet.has(u.loc) && !u.att && !u.path.length && u.hp >= 60 && u.t !== 'para' && !(auto && (u.man || u.hold || u.gst))) donors.push(u);
+      for(const u of mine) if(!frontSet.has(u.loc) && !u.att && !u.path.length && u.hp >= 60 && u.t !== 'para' && !busy(u)) donors.push(u);
       if(donors.length){
         const from = donors.map(u => u.loc);
         sendTo(c, donors, need);
@@ -158,23 +167,23 @@ function aiArmy(c){
       }
     }
   }
+  aiHulp(c);   // 1c) wie aangevallen wordt krijgt hulp van de buren aan het front
   // 2) aanvallen: per vijandelijke provincie werken alle aangrenzende frontstukken samen (concentratie),
   //    per doel genoeg voor een duidelijke overmacht, de rest gaat naar het volgende doel
   const engaged = {};
   for(const u of mine) if(u.att) engaged[u.att] = (engaged[u.att] || 0) + atkPlain(u);
   const gc = auto ? genCfg() : null;
-  const focus = gc && gc.focus && atWar(c, gc.focus) ? gc.focus : null;
-  const need = (auto ? (gc.mode === 'att' ? 1.15 : gc.mode === 'def' ? 1.8 : 1.3) : D().need) * 0.7;   // ×0,7: de verdediging blokkeert, maar schiet terug met minder
+  const focus = gc && gc.focus && atWar(c, gc.focus) ? gc.focus : !auto && ens.length > 1 ? aiEerst(c, ens) : null;
+  const need = (auto ? gc.need || (gc.mode === 'att' ? 1.15 : gc.mode === 'def' ? 1.8 : 1.3) : D().need) * 0.7;   // ×0,7: de verdediging blokkeert, maar schiet terug met minder
   // in de verdediging (vijand duidelijk sterker, of jouw opdracht): eerst het front houden, alleen aanvallen met duidelijke overmacht
   let enP = 0; for(const e of ens) enP += armyPow(e);
   const defensive = gc && gc.mode === 'def' ? true : gc && gc.mode === 'att' ? false : armyPow(c) < enP * 0.9;
   const pwr = armyPow(c) / Math.max(1, enP);   // krachtsverhouding met alle vijanden samen: wie het front houdt valt alleen mee aan als je duidelijk sterker bent (1,2x)
   if(focus) for(const f of front) if(ADJ[f].some(n => G.ctrl[n] === focus)) opp[f] = opp[f] * 3 + 1;   // hoofddoel: daar de kansen
-  if(gc && gc.goal && P[gc.goal]) for(const f of front) opp[f] = (opp[f] + 0.2) * (1 + 3 * 300 / (300 + distKm(f, gc.goal)));   // slagplan: de aanval gaat richting het doel
   const avail = new Map();   // frontstuk -> vrije troepen en wie blijft staan
   for(const f of front){
     const here = [];
-    for(const u of IDX[f] || []) if(u.c === c && !u.att && !u.path.length && u.hp > 50 && u.t !== 'para' && !(auto && (u.man || u.hold || u.gst))) here.push(u);
+    for(const u of IDX[f] || []) if(u.c === c && !u.att && !u.path.length && u.hp > 50 && u.t !== 'para' && !busy(u)) here.push(u);
     if(!here.length){ avail.set(f, {here, keep:new Set()}); continue; }   // ook zonder gezonde troepen: een lege vijandelijke provincie ernaast kan nog bezet worden
     // houders blijven staan: genoeg verdediging tegen wat er tegenover ligt
     const keep = new Set(); let kd = 0;
@@ -188,24 +197,24 @@ function aiArmy(c){
     if(gc && gc.mode === 'def' && P[n].c !== c && !((BREAK[G.ctrl[n]] || 0) >= 0.6)) continue;   // opdracht verdedigen: alleen eigen grond terug
     const fs = []; for(const g of ADJ[n]) if(avail.has(g) && tgt(g, n)) fs.push(g);
     let tm = 0; for(const g of fs) tm = Math.max(tm, terrMod(g, n));
-    plans.push({n, ti: tinfo(n), fs, tm: tm || 1});
+    plans.push({n, ti: tinfo(n), fs, tm: tm || 1, ket: aiKetel(c, n)});
   }
   // lege provincies: snel bezetten, pantser eerst; vanaf een grote stapel met twee man
-  for(const pl of plans){
+  for(const pl of plans.slice().sort((a, b) => b.ket - a.ket)){   // eerst waar we een ketel mee sluiten
     if(pl.ti.cnt) continue;
-    const fs = pl.fs.map(f => { const h = avail.get(f).here; return [f, (h.length ? h : (IDX[f] || []).filter(u => u.c === c && !u.att && !u.path.length && u.hp > 15 && u.t !== 'art' && !(auto && (u.man || u.hold || u.gst)))).filter(x => !used.has(x))]; }).sort((a,b) => b[1].length - a[1].length);   // een lege provincie mag ook een verzwakte divisie bezetten
-    const k = fs.length && fs[0][1].length >= 16 ? 2 : 1;
+    const fs = pl.fs.map(f => { const h = avail.get(f).here; return [f, (h.length ? h : (IDX[f] || []).filter(u => u.c === c && !u.att && !u.path.length && u.hp > 15 && u.t !== 'art' && !busy(u))).filter(x => !used.has(x))]; }).sort((a,b) => b[1].length - a[1].length);   // een lege provincie mag ook een verzwakte divisie bezetten
+    const k = pl.ket >= 2 ? 3 : fs.length && fs[0][1].length >= 16 ? 2 : 1;
     let sent = 0;
     for(const [f, pool0] of fs){
       if(sent >= k) break;
       const sea = SEA.has(ek(f, pl.n));
       if(sea && !pool0.some(x => x.t === 'mar') && pool0.length < 3) continue;
       while(sent < k){
-        const pool = pool0.filter(x => !used.has(x));
+        const pool = pool0.filter(x => !used.has(x) && !netWeg(x, pl.n));
         const fast = pool.filter(x => ROLE[x.t] === 'shock').sort((a,b) => BAT[b.t].s - BAT[a.t].s);
         const u = fast[0] || ((pool.length > 1 || threat[f] < 2) ? pool.find(x => x.t === 'inf' || x.t === 'mar') : null);
         if(!u) break;
-        if(ctOf(pl.n) > defPlain(u, pl.n) * 2.5 && pl.ti.st < 3) break;   // een val: de vijand staat er in overmacht omheen
+        if(ctOf(pl.n) > defPlain(u, pl.n) * 2.5 && pl.ti.st < 3 && pl.ket < 2) break;   // een val: de vijand staat er in overmacht omheen
         const path = [pl.n];
         if(ROLE[u.t] === 'shock'){
           const deeper = ADJ[pl.n].find(m => m !== f && atWar(c, G.ctrl[m]) && !tinfo(m).cnt && !SEA.has(ek(pl.n, m)) && ctOf(m) <= defPlain(u, m) * 1.5);
@@ -220,7 +229,7 @@ function aiArmy(c){
       if(sent || !frontSet.has(g) || SEA.has(ek(g, pl.n)) || !tgt(g, pl.n)) continue;
       for(const h of ADJ[g]){
         const a = avail.get(h); if(!a || h === g) continue;
-        const pool = a.here.filter(x => !used.has(x));
+        const pool = a.here.filter(x => !used.has(x) && !netWeg(x, g));
         if(pool.length < 2 && threat[h] >= 2) continue;
         const u = pool.filter(x => ROLE[x.t] === 'shock').sort((a,b) => BAT[b.t].s - BAT[a.t].s)[0] || pool.find(x => x.t === 'inf' || x.t === 'mar');
         if(!u || (ctOf(pl.n) > defPlain(u, pl.n) * 2.5 && pl.ti.st < 3)) continue;
@@ -249,7 +258,7 @@ function aiArmy(c){
   const strong = pwr > 1.6;
   const siegeOk = N.stall >= 12 && !(gc && gc.mode === 'def') && !defensive && pwr > 1.2; let siege = null;
   const starved = n => { const d = defendersAt(n, c); return d.length > 0 && d.every(v => (v.enc || 0) > 10); };   // ingesloten stelling: slijt elke dag, herstelt niet
-  for(const pl of plans.filter(pl => pl.ti.cnt).sort((a,b) => (focus ? (G.ctrl[b.n] === focus) - (G.ctrl[a.n] === focus) : 0) || a.ti.d/a.tm/(1 + 0.3*(a.ti.st - 1)) - b.ti.d/b.tm/(1 + 0.3*(b.ti.st - 1)))){   // terrein, rivier en stad meegewogen
+  for(const pl of plans.filter(pl => pl.ti.cnt).sort((a,b) => (focus ? (G.ctrl[b.n] === focus) - (G.ctrl[a.n] === focus) : 0) || a.ti.d/a.tm/(1 + 0.3*(a.ti.st - 1) + 0.3*Math.min(5, a.ket)) - b.ti.d/b.tm/(1 + 0.3*(b.ti.st - 1) + 0.3*Math.min(5, b.ket)))){   // terrein, rivier en stad meegewogen, en of we er troepen mee insluiten
     const t = pl.ti, cs = cands(pl);
     const eng = engaged[pl.n] || 0;
     let total = eng; for(const [, v] of cs) total += v;
@@ -269,7 +278,7 @@ function aiArmy(c){
     const goal = Math.max(min, t.d * 2.2 * lan);
     cs.sort((a,b) => b[1] - a[1]);
     // na de verovering staat de groep zonder ingraven tussen de vijand: genoeg verdediging meenemen, anders niet beginnen
-    const ct = ctOf(pl.n), bold = t.push || t.st >= 3 || pocket;
+    const ct = ctOf(pl.n), bold = t.push || t.st >= 3 || pocket || pl.ket >= 2;
     let got = eng, real = false, dsum = 0, wu = engW[pl.n] || 0; const go = [];
     for(const [x, v] of cs){ if(got >= goal && real && (bold || dsum*1.5 >= ct)) break; if(wu >= t.W + 2) break; go.push(x); got += v; wu += uWid(x, x.loc, pl.n); dsum += defPlain(x, pl.n) * 0.8; if(x.t !== 'art') real = true; }
     engW[pl.n] = wu;
@@ -282,7 +291,7 @@ function aiArmy(c){
     const pl = siege.pl; let wu = 0, got = 0;
     for(const [x, v] of siege.cs.sort((a,b) => b[1] - a[1])){ if(wu >= 2*pl.ti.W) break; x.att = pl.n; x.path = []; x.prog = 0; used.add(x); got += v; wu++; }
     engaged[pl.n] = got; hit.push(pl); hitSet.add(pl.n); N.stall = 0; N.siege = G.day;
-    if(auto && (G.sgT || 0) <= G.day){ G.sgT = G.day + 60; toast('Generaal: belegering van ' + P[pl.n].n + '. De stelling is te sterk voor een gewone aanval; we slijten haar uit. Artillerie en bommenwerpers helpen', 'war', 'siege'); }
+    if(auto && (G.sgT || 0) <= G.day){ G.sgT = G.day + 60; toast('Generaal: belegering van ' + plek(pl.n) + '. De stelling is te sterk voor een gewone aanval; we slijten haar uit. Artillerie en bommenwerpers helpen', 'war', 'siege'); }
   }
   // wat over is steunt de lopende aanvallen tot 2:1 (de zwakste aanval eerst); de rest blijft als reserve
   if(hit.length && !defensive){
@@ -313,8 +322,8 @@ function aiArmy(c){
   let nH = land.length - nS, farFirst = true;
   // inzet naar wat de vijand waard is: tegen een dwergstaat zonder leger marcheert niet het hele leger op.
   // Drie divisies per vijandelijke divisie, plus bezettingstroepen; de rest blijft waar hij staat (grenzen, reserve)
-  { let eDiv = 0, eProv = 0; for(const e of ens){ eDiv += UCNT[e] || 0; eProv += owned(e).length; }
-    let kC = Math.min(1, Math.ceil(3*eDiv + 4 + Math.min(front.length, eProv) + 0.15*eProv) / Math.max(1, land.length));
+  { let eDiv = 0, eProv = 0; for(const e of ens){ eDiv += UCNT[e] || 0; eProv += oudN(owned(e)); }
+    let kC = Math.min(1, Math.ceil(3*eDiv + DIVF*(4 + Math.min(front.length/FFAC, eProv) + 0.15*eProv)) / Math.max(1, land.length));
     if((nat(c).stall || 0) >= 10) kC = 1;   // al weken vastgelopen: dan toch alles erheen
     nH *= kC; nS *= kC; if(kC < 1) farFirst = false; }
   let sT = 0, sW = 0, sO = 0;
@@ -353,7 +362,7 @@ function aiArmy(c){
         const r = supCap(f, c) * FRONT_MUL - (tH[f] + tS[f]); if(r > br){ br = r; bestF = f; } }
       const want = pl.ti.d * need * 1.25, short = want - have;
       if(short <= 0 || !bestF || br < 1) continue;
-      cand.push({pl, f: bestF, short, sc: (pl.ti.st + (pl.ti.push ? 1.5 : 0) + (P[pl.n].c === c ? 1 : 0)) * pl.tm / (1 + short / avgA)});
+      cand.push({pl, f: bestF, short, sc: (pl.ti.st + (pl.ti.push ? 1.5 : 0) + (P[pl.n].c === c ? 1 : 0) + 0.7*Math.min(4, pl.ket)) * pl.tm / (1 + short / avgA)});
     }
     cand.sort((a, b) => b.sc - a.sc);
     const K = Math.max(1, Math.round(nH / 10)); let pool = nH * 0.35;
@@ -382,7 +391,7 @@ function aiArmy(c){
     let bestO = 0; for(const f of front) if(tS[f] > 0 && opp[f] > bestO) bestO = opp[f];
     for(const f of front){
       if(tS[f] > 0 || opp[f] >= bestO*0.67) continue;
-      for(const u of IDX[f] || []) if(u.c === c && ROLE[u.t] === 'shock' && !u.att && !u.path.length && u.hp >= 60 && !(auto && (u.man || u.hold || u.gst))) movers.push(u);
+      for(const u of IDX[f] || []) if(u.c === c && ROLE[u.t] === 'shock' && !u.att && !u.path.length && u.hp >= 60 && !busy(u)) movers.push(u);
     }
   }
   // overvolle frontstukken geven troepen af aan stukken die tekortkomen
@@ -394,17 +403,17 @@ function aiArmy(c){
     if(!frontSet.has(f)){ rh = Math.max(rh, Math.round(hH) - Math.ceil(tH[f])); rs = Math.max(rs, Math.floor(hS - tS[f])); }   // bewaakte grens (geen front): overschot gaat meteen naar het front
     if(rh < 1 && rs < 1) continue;
     for(const u of IDX[f] || []){
-      if(u.c !== c || u.att || u.path.length || u.hp < 60 || u.t === 'para' || u.t === 'aa' || (auto && (u.man || u.hold || u.gst))) continue;
+      if(u.c !== c || u.att || u.path.length || u.hp < 60 || u.t === 'para' || u.t === 'aa' || busy(u)) continue;
       if(ROLE[u.t] === 'shock'){ if(rs > 0){ movers.push(u); rs--; } }
       else if(rh > 0){ movers.push(u); rh--; }
       if(rh < 1 && rs < 1) break;
     }
   }
-  // opmars in echelons: het gebied tot twee stappen achter het front is het verzamelgebied. Daar past maar zoveel (aanvoer);
+  // opmars in echelons: het gebied tot twee (op een fijnere kaart: drie of vier) stappen achter het front is het verzamelgebied. Daar past maar zoveel (aanvoer);
   // wat er niet in past wacht in de rug als reserve, binnen de aanvoer, en schuift op zodra er plek komt
   const stage = new Set(alloc);
   { const q = [...alloc], dd = new Map(q.map(f => [f, 0]));
-    for(let i = 0; i < q.length; i++){ const x = q[i], dx = dd.get(x) + 1; if(dx > 2) continue; for(const n of ADJ[x]) if(!dd.has(n) && mineL(n) && !LONG.has(ek(x, n))){ dd.set(n, dx); q.push(n); stage.add(n); } } }
+    for(let i = 0; i < q.length; i++){ const x = q[i], dx = dd.get(x) + 1; if(dx > stap(2)) continue; for(const n of ADJ[x]) if(!dd.has(n) && mineL(n) && !LONG.has(ek(x, n))){ dd.set(n, dx); q.push(n); stage.add(n); } } }
   const stDest = stackAt(c);
   let room = 0; const roomAt = new Map();
   for(const p of stage){ const r = (frontSet.has(p) ? Math.floor(supCap(p, c) * FRONT_MUL) + 1 : Math.floor(supCap(p, c))) - (stDest[p] || 0); if(r > 0 && SUP[p] !== 0){ room += r; if(!allocSet.has(p)) roomAt.set(p, r); } }
@@ -447,13 +456,14 @@ function aiArmy(c){
         let w = shock ? defS[f] : defH[f];
         if(u.t === 'aa') w += airT[f]; else if(u.t === 'mar' && seaF[f]) w += 2;
         if(w <= 0.25) continue;
-        const s = w / (3 + d);
+        const s = w / (3 + d/FFAC);
         if(s > bs){ bs = s; best = f; }
       }
       if(!best) continue;
       const key = u.loc + '>' + best;
       let path = routes.get(key);
       if(!path){ path = []; const par = DF.get(best).par; let x = u.loc; while(x !== best){ x = par.get(x); path.push(x); } routes.set(key, path); }
+      if(netWeg(u, path[0])) continue;
       u.path = path.slice(); u.prog = 0; budget--;
       const from = u.loc;
       if(shock){ defS[best]--; if(defS[from] !== undefined) defS[from]++; }
@@ -497,7 +507,7 @@ function frontOf(c){
     else for(const x of [me]) if(x !== c && G.nations[x] && alive(x) && friendly(c, x) && !atWar(c, x) && ens.some(e => atWar(x, e))) hosts.add(x);
   }
   let front = owned(c).filter(p => ADJ[p].some(n => atWar(c, G.ctrl[n])));
-  if(FRONT_ONLY && c === G.player){ const f2 = front.filter(p => ADJ[p].some(n => G.ctrl[n] === FRONT_ONLY)); if(f2.length) front = f2; }   // strategische stand: elk leger houdt zijn eigen front
+  if(FRONT_SKIP && c === G.player){ const f2 = front.filter(p => !FRONT_SKIP.has(p)); if(f2.length) front = f2; }   // Commandant: dit stuk houdt al een leger met een eigen opdracht
   for(const h of hosts) for(const p of owned(h)) if(ADJ[p].some(n => atWar(c, G.ctrl[n]))) front.push(p);
   return {front, hosts};
 }
@@ -506,7 +516,7 @@ const TMU = {t:'inf', air:false, tp:null};
 const terrMod = (f, n) => atkMods(TMU, f, n);
 // opdrachten van de speler aan de generaal
 function genCfg(){ return G.gen ||= {mode:'bal', focus:null, prep:null, prod:true, air:true, act:true}; }
-// tegen wie bereidt land c zich voor? jouw opdracht, een oorlogsdoel in de maak of klaar; de AI als ze jou de oorlog gaat verklaren
+// tegen wie bereidt land c zich voor? jouw opdracht, een oorlogsdoel in de maak of klaar; een computerland als het een oorlogsplan heeft
 function prepOf(c){
   if(c === G.player){
     const g = genCfg();
@@ -515,7 +525,8 @@ function prepOf(c){
     for(const x in G.wg) if(G.wg[x] >= G.day && alive(x) && !atWar(c, x)) return x;
     return null;
   }
-  return G.aiJust && G.aiJust[c] != null && alive(G.player) && !atWar(c, G.player) ? G.player : null;
+  if(G.aiJust && G.aiJust[c] != null && alive(G.player) && !atWar(c, G.player)) return G.player;
+  const pl = nat(c).plan; return pl && alive(pl.x) && !atWar(c, pl.x) ? pl.x : null;   // een oorlogsplan (05b-strategie.js)
 }
 // grensprovincies met buren waar het mis kan gaan (niet in oorlog), met gewicht: sterkte, oorlogsplannen, angst, voorbereiding
 function watchBorders(c, own, calm){
@@ -525,7 +536,7 @@ function watchBorders(c, own, calm){
     let d = clamp(armyPow(x) / myP, 0.15, 3);
     if(x === prep) d = calm ? (c !== G.player || genCfg().prep === x ? d*1.5 + 1 : 0) : d*3 + 3;   // in oorlog telt een opmars alleen als jij die zelf hebt bevolen
     else if(c === G.player && G.aiJust && G.aiJust[x] != null) d = d*2 + 2;          // bereidt een oorlog tegen jou voor
-    else if(c !== G.player && x === G.player && G.just && G.just.c === c) d = d*2 + 1;   // jij bereidt er een voor
+    else if(c !== G.player && (x === G.player ? G.just && G.just.c === c || G.wg[c] >= G.day : nat(x).plan && nat(x).plan.x === c)) d = d*2 + 1;   // jij (of een ander land) bereidt er een voor
     else if(c === G.player && (G.ae[x] || 0) >= COAL_THR()*0.7) d *= 1.5;               // bang en boos: coalitiegevaar
     else if(calm) d = 0;                                                                  // in oorlog: rustige buren kosten geen troepen (ook die met een bestand)
     else if(G.truce && truceLeft(c, x) > 60) d *= 0.25;                                  // verdrag: rustig
@@ -559,11 +570,12 @@ function sendTo(c, movers, need){
       if(f === u.loc) continue;
       const d = DF.get(f).dist.get(u.loc); if(d === undefined) continue;
       const v = need.get(f); if(v <= 0.25) continue;
-      const sc = v / (3 + d); if(sc > bs){ bs = sc; best = f; }
+      const sc = v / (3 + d/FFAC); if(sc > bs){ bs = sc; best = f; }
     }
     if(!best) continue;
     const key = u.loc + '>' + best; let path = routes.get(key);
     if(!path){ path = []; const par = DF.get(best).par; let x = u.loc; while(x !== best){ x = par.get(x); path.push(x); } routes.set(key, path); }
+    if(netWeg(u, path[0])) continue;
     u.path = path.slice(); u.prog = 0; moved++;
     need.set(best, need.get(best) - 1); if(need.has(u.loc)) need.set(u.loc, need.get(u.loc) + 1);
   }
@@ -681,7 +693,7 @@ function airStatusH(c){
   for(const t of ['fi', 'cas', 'bo']){
     const ws = W.filter(w => w.t === t); if(!ws.length) continue;
     const up = ws.filter(w => w.zone), zones = {}; for(const w of up) zones[w.zone] = (zones[w.zone] || 0) + 1;
-    const top = Object.entries(zones).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([z, n]) => esc(P[z].n) + (n < up.length ? ' (' + n + ')' : ''));
+    const top = Object.entries(zones).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([z, n]) => esc(plek(z)) + (n < up.length ? ' (' + n + ')' : ''));
     parts.push('<b>' + ws.length + '</b> ' + nm[t] + (up.length ? ' boven ' + top.join(', ') : ' aan de grond'));
   }
   const eng = (G.airEng || {})[c], man = W.filter(w => w.man).length;
@@ -714,7 +726,7 @@ function noFront(ens){
 function aiParas(c){
   const paras = (UBY[c] || []).filter(u => u.t === 'para' && !(c === G.player && u.man) && !u.att && !u.path.length && (u.dropCd||0) <= G.day && u.hp > 60);
   if(!paras.length || !enemiesOf(c).length) return;
-  const fr = frontier(c, 3);
+  const fr = frontier(c, stap(3));
   const attacking = new Set((UBY[c] || []).filter(v => v.att).map(v => v.att));
   for(const u of paras){
     let best = null, bs = 0;
@@ -773,6 +785,7 @@ function aiAir(c){
   let safe; const safeBase = hub => { if(safe !== undefined) return safe; safe = null; let bs = Infinity;
     for(const p of own){ if(SUP[p] === 0) continue; const s = eFiAt(p) * 1000 + distKm(p, hub); if(s < bs){ bs = s; safe = p; } }   // zo min mogelijk vijandelijke jagers in bereik, dan zo dicht mogelijk bij de vuist
     return safe; };
+  let diep = null;   // vijandelijk gebied tot vijf stappen achter het front: daar zoeken de bommenwerpers hun doel
   for(const w of wings){
     const hub = hubOf(w), range = AIR[w.t].range;
     if(!engage[hub]){ w.zone = null; if(eFiAt(w.base) > 0){ const sb = safeBase(hub); if(sb && sb !== w.base && eFiAt(sb) < eFiAt(w.base)) w.base = sb; } continue; }
@@ -789,50 +802,21 @@ function aiAir(c){
     } else {
       // bommenwerpers: industrie in bereik zonder vijandelijke jagers erboven, dichtbij de vuist eerst
       let best = null, bs = 0;
-      for(const p of frontier(c, 5)){ if(!inR(p) || !G.fac[p]) continue; const e = eFiAt(p); if(e > myFiPow*0.8 + 0.5) continue; const s = G.fac[p] / (1 + dist(p, hub)/(2*RZ)); if(s > bs){ bs = s; best = p; } }
+      for(const p of diep ||= frontier(c, stap(5))){ if(!inR(p) || !G.fac[p]) continue; const e = eFiAt(p); if(e > myFiPow*0.8 + 0.5) continue; const s = G.fac[p] / (1 + dist(p, hub)/(2*RZ)); if(s > bs){ bs = s; best = p; } }
       w.zone = best;
     }
   }
 }
-function aiDeclare(c){
-  if(G.day < 90) return;
-  if(G.aiJust && G.aiJust[c] != null && G.day > G.aiJust[c] + 150) delete G.aiJust[c];   // verlopen oorlogsdoel
-  if(enemiesOf(c).length >= (MAJORS.has(c) ? 2 : 1)) return;
-  const my = armyPow(c);
-  const share = owned(G.player).length / PIDS.length;
-  const feared = share >= 0.12;
-  const cands = neighbors(c).filter(x => {
-    if(atWar(c,x) || (G.truce && truceLeft(c, x) > 0) || dipNoAttack(c, x)) return false;
-    if(x === G.player){
-      if(G.day < D().grace) return false;
-      return my > (feared ? (D().fear || 1.1) : (D().prey || 2)) * armyPow(x);   // op Makkelijk valt de AI je alleen aan met grote overmacht
-    }
-    return my > 2*armyPow(x);
-  });
-  if(!cands.length) return;
-  cands.sort((a,b) => (b === G.player && feared) - (a === G.player && feared) || armyPow(a) - armyPow(b));
-  let ch = (MAJORS.has(c) ? 0.14 : 0.05) * D().decl;
-  if(cands[0] === G.player && feared) ch *= 2;
-  if(MAPNAME === 'world') ch *= 0.6;
-  if(cands[0] === G.player){
-    // net als jij moet de AI eerst een oorlogsdoel rechtvaardigen: je ziet het 30 dagen van tevoren aankomen
-    const j = G.aiJust[c];
-    if(j != null){ if(G.day >= j) declare(c, G.player); return; }
-    if(Math.random() < ch){ G.aiJust[c] = G.day + 30; toast(cname(c) + ' rechtvaardigt een oorlog tegen jou (30 dagen)', 'war', 'just' + c); }
-    return;
-  }
-  if(Math.random() < ch) declare(c, cands[0]);
-}
 function aiSpecials(c){
   const n = nat(c);
   if(!enemiesOf(c).length){
-    if(n.cp >= 60 && Math.random() < 0.05){
+    if(n.cp >= 60 && Math.random() < 0.05*FFAC){
       const fr = owned(c).filter(p => ADJ[p].some(q => G.ctrl[q] !== c) && (G.forts[p]||0) < 2);
       if(fr.length) doSpecial(c, 'bunker', fr[Math.floor(Math.random()*fr.length)]);
     }
     return;
   }
-  const fr = frontier(c, 2);
+  const fr = frontier(c, stap(2));
   const hot = km => {
     let best = null, bs = 0;
     for(const p of fr){
@@ -852,6 +836,8 @@ function aiSpecials(c){
   }
 }
 
+// een divisie die net uit p komt, stuurt de computer daar niet meteen weer naartoe: anders pendelen legers heen en weer (vl = vorige plek, vd = de dag dat ze daar wegging)
+const netWeg = (u, p) => u.vl === p && G.day - u.vd < 12;
 /* ================= routes ================= */
 function findPath(c, from, to, allowEnemy){
   if(from === to) return [];

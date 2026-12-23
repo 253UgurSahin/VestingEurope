@@ -10,6 +10,7 @@ DirectoryIndex index.html
   AddType font/woff2 .woff2
   AddType application/json .json
   AddType image/svg+xml .svg
+  AddType image/webp .webp
   AddCharset utf-8 .html .css .js .json .webmanifest
 </IfModule>
 
@@ -34,7 +35,7 @@ DirectoryIndex index.html
   <FilesMatch "\.json$">
     Header set Cache-Control "public, max-age=86400"
   </FilesMatch>
-  <FilesMatch "\.(woff2|png|svg)$">
+  <FilesMatch "\.(woff2|png|svg|webp)$">
     Header set Cache-Control "public, max-age=2592000"
   </FilesMatch>
 

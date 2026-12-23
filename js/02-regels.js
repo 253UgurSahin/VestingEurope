@@ -42,7 +42,7 @@ const defTmpl = () => [ {name:'Infanterie 7-2', comp:{inf:7, art:2}}, {name:'Pan
 const compByKey = tp => tp[0] === 'p' && tp.length <= 3 ? (G.tmpl[+tp.slice(1)] || G.tmpl[0]).comp : FIXT[tp].comp;
 const compOf = u => compByKey(u.tp);
 const domOfKey = tp => tp[0] === 'p' && tp.length <= 3 ? domOf(compByKey(tp)) : (FIXT[tp] && FIXT[tp].t) || tp;
-function tplCost(tp){ const c = compByKey(tp); let t2 = 0; for(const k in c) t2 += BAT[k].pp * c[k]; return t2; }
+function tplCost(tp){ const c = compByKey(tp); let t2 = 0; for(const k in c) t2 += BAT[k].pp * c[k]; return Math.round(t2/DIVF); }
 // divisiestats per land (met techniek), gecachet; leeggemaakt per dag en bij ontwerp- of techwijziging
 let TPC = {};
 function tstat(c, tp){
@@ -67,17 +67,16 @@ ITEMS.fab = {name:'Fabriek', pp:200, kind:'fab'};
 ITEMS.nuke = {name:'Kernbom', pp:1200, kind:'nuke'};   // kan pas na het atoomproject (zie het blok kernwapen)
 const FAB_ADD = 1.5;   // één fabriek = 1,5 capaciteit = +0,9 productie per dag
 /* ---- bouwplekken (zoals HOI4): elke provincie heeft een vast aantal plekken voor fabrieken.
-   Dorp 2, grote stad 5, hoofdstad of wereldstad 8; grote provincies +1, piepkleine 1.
+   Platteland 1, stad 3, hoofdstad of wereldstad 6; in een land met weinig maar grote provincies naar verhouding meer.
    Vol = verder groeien kan alleen met nieuw land. ---- */
 let SLOTS = {};
+const SLOT_W = [0, 1, 3, 6];
 function initSlots(){
   SLOTS = {};
-  const ars = PIDS.map(p => P[p].ar || 0).sort((a, b) => a - b), med = ars[ars.length >> 1] || 1, big = ars[Math.floor(ars.length*0.9)] || 1;
-  for(const p of PIDS){
-    const st = STAR[p] || 1, ar = P[p].ar || 0;
-    let n = st >= 3 ? 8 : st === 2 ? 5 : 2;
-    if(ar >= big) n++; else if(st === 1 && ar < med*0.15) n = 1;
-    SLOTS[p] = n;
+  for(const c of CIDS){
+    let w = 0; for(const p of CPROV[c]) w += SLOT_W[STAR[p]];
+    const n0 = CN[c].n0 || CPROV[c].length, k = Math.max(1, (3*(CN[c].s0 || 2*n0) - n0)/w);   // samen minstens wat het land op de oude kaart had
+    for(const p of CPROV[c]) SLOTS[p] = Math.min(10, Math.round(k*SLOT_W[STAR[p]]));
   }
 }
 const facN = p => (G.fac[p] || 0) / FAB_ADD;                     // aantal fabrieken in een provincie
@@ -88,8 +87,9 @@ const slotSpots = p => { const f = slotFree(p); return f < FAB_MIN ? 0 : Math.ce
 const INTEG = 365;
 const integDays = c => c === G.player ? (D().integ || INTEG) : INTEG;
 const heldSince = p => (G.hold || {})[p] ?? -1e9;
-// de speler: de duur ligt vast vanaf de verovering (G.intD[p] = [dag van inname, duur]); de bonus voor kleine landen slinkt, maar verlengt lopende of voltooide integratie niet meer
-const integNeed = p => { const c = G.ctrl[p]; if(c !== G.player) return INTEG; const h = heldSince(p), m = (G.intD ||= {}), e = m[p]; if(e && e[0] === h) return e[1]; const d = integDays(c); m[p] = [h, d]; return d; };
+// de speler: de duur ligt vast vanaf de verovering (G.intD[p] = [dag van inname, duur], zie setCtrl); de bonus voor kleine landen slinkt, maar verlengt lopende of voltooide
+// integratie niet meer. Een gast bij samen spelen leest alleen: de spelstand is van de gastheer
+const integNeed = p => { const c = G.ctrl[p]; if(c !== G.player) return INTEG; const h = heldSince(p), e = G.intD && G.intD[p]; if(e && e[0] === h) return e[1]; const d = integDays(c); if(NET.rol !== 'gast') (G.intD ||= {})[p] = [h, d]; return d; };
 const integ0 = p => { const c = G.ctrl[p], o = P[p].c; return o !== c && G.day - heldSince(p) >= integNeed(p) && !atWar(c, o); };
 // per dag gecachet (bezit en oorlogen veranderen zelden binnen een dag; bij verandering wordt de cache geleegd)
 let INTC = {day:-1, v:-1, w:-1, m:{}};
@@ -121,7 +121,7 @@ let FTC = {day:-1, m:{}};
 function facTot(c){ if(FTC.day !== G.day || FTC.g !== G) FTC = {day:G.day, g:G, m:{}}; const v = FTC.m[c]; if(v != null) return v; let t = 0; for(const p of owned(c)) t += facN(p) * yieldOf(p); return FTC.m[c] = t; }
 function slotTot(c){ let u = 0, t = 0; for(const p of owned(c)){ u += facN(p); t += SLOTS[p] || 0; } return [u, t]; }
 // luchtmacht: vliegtuigen hebben fabrieken nodig
-function airCap(c){ return Math.round((4 + facTot(c)*0.8) * (c === G.player ? (D().meCap || 1) : 1) * ((nat(c).demil || 0) > G.day ? 0.5 : 1)); }
+function airCap(c){ return Math.round((4 + facTot(c)*0.8) * (c === G.player ? (D().meCap || 1) : 1) * ((nat(c).demil || 0) > G.day ? 0.5 : 1)) + (stratOn() ? 3*veldN(c) : 0); }
 ITEMS.t_inf = {name:'Wapens', pp:250, kind:'tech', tech:'inf'};
 ITEMS.t_arm = {name:'Pantserstaal', pp:300, kind:'tech', tech:'arm'};
 ITEMS.t_air = {name:'Luchtvaart', pp:280, kind:'tech', tech:'air'};
@@ -130,16 +130,17 @@ const SPECIALS = {
   sabot: {name:'Sabotage',       cp:25, cd:30,  km:900,  desc:'Legt de industrie van een vijandelijke provincie 60 dagen half stil.'},
   blitz: {name:'Blitzoffensief', cp:50, cd:80,           desc:'+35% aanvalskracht voor al je divisies, 15 dagen lang.'},
   mobil: {name:'Mobilisatie',    cp:30, cd:200,          desc:'Legerlimiet 180 dagen lang +30%: meer divisies tegelijk.'},
-  bunker:{name:'Bunkerlinie',    cp:20, cd:0,            desc:'Eigen provincie: +20% verdediging per niveau, maximaal 3.'},
+  bunker:{name:'Bunkerlinie',    get cp(){ return Math.round(20/FFAC); }, cd:0,            desc:'Eigen provincie: +20% verdediging per niveau, maximaal 3.'},
   nuke:  {name:'Kernaanval',     cp:60, cd:150,          desc:'Kost één kernbom. Een bommenwerper brengt hem naar een vijandelijke provincie binnen 1400 km van zijn basis. Vernietigt de meeste divisies daar, verwoest de industrie en besmet de provincie. De hele wereld schrikt.'}
 };
 // moeilijkheid: alle AI-voordelen staan open en bloot in het startmenu
 const DIFF = [
-  // pp/need/coal/grace/decl/thr: de AI · me*: jouw land (productie, legerlimiet, gevechtskracht) · ae: hoe snel buren schrikken · win: deel van de kaart voor de overwinning
-  {name:'Makkelijk', pp:0.75, need:1.5, coal:0.12, grace:300, decl:0.5, thr:75, mePp:1.35, meCap:1.6, meCbt:1.35, aiCap:0.9, meSurr:0.25, integ:180, occ:0.5, ae:0.6, win:0.35, prey:3, fear:1.6, desc:'Jij +35% productie, +60% leger, +35% gevechtskracht, veroverd land na een half jaar geïntegreerd · AI −25% productie, −10% leger · winnen: 35% van Europa, 11% van de wereld'},
-  {name:'Normaal',   pp:1.0,  need:1.3, coal:0.3,  grace:150, decl:1,   thr:55, mePp:1.1,  meCap:1.2, meCbt:1.1,  meSurr:0.1, integ:270, occ:0.35, ae:1,   win:0.5,  desc:'Jij +10% productie en gevechtskracht, +20% leger · coalitie bij 55 agressie · winnen: helft van Europa, 15% van de wereld'},
-  {name:'Moeilijk',  pp:1.25, need:1.2, coal:0.45, grace:90,  decl:1.3, thr:48, mePp:1,    meCap:1,   meCbt:1,    ae:1.15, win:0.6, desc:'AI +25% productie · coalitie bij 48 agressie · winnen: 60% van Europa, 18% van de wereld'},
-  {name:'Zwaar',     pp:1.5,  need:1.1, coal:0.6,  grace:45,  decl:1.6, thr:40, mePp:1,    meCap:1,   meCbt:1,    ae:1.3, win:0.75, desc:'AI +50% productie · coalitie bij 40 agressie · winnen: driekwart van Europa, 23% van de wereld'}
+  // pp/need/coal/grace/decl/thr: de AI · prey/fear: hoeveel sterker een land wil zijn voor het jou aanvalt, en als je te groot wordt (de rest van de computerstrategie staat in 05b-strategie.js)
+  // me*: jouw land (productie, legerlimiet, gevechtskracht) · ae: hoe snel buren schrikken · win: deel van de kaart voor de overwinning · nood: om de hoeveel dagen er reservisten komen als het misgaat (noodTick)
+  {name:'Makkelijk', pp:0.6, need:1.7, coal:0.08, grace:420, decl:0.35, thr:95, mePp:1.5, meCap:1.8, meCbt:1.5, aiCap:0.8, meSurr:0.35, integ:180, occ:0.5, ae:0.5, win:0.3, prey:2.6, fear:2.2, nood:45, desc:'Jij +50% productie, +80% leger, +50% gevechtskracht, gratis reservisten als je vijanden sterker zijn, veroverd land na een half jaar geïntegreerd · AI −40% productie, −20% leger, zelden een coalitie · winnen: 30% van Europa, 9% van de wereld'},
+  {name:'Normaal',   pp:1.0,  need:1.3, coal:0.3,  grace:150, decl:1,   thr:55, mePp:1.1,  meCap:1.2, meCbt:1.1,  meSurr:0.1, integ:270, occ:0.35, ae:1,   win:0.5, prey:1.6, fear:1.2, desc:'Jij +10% productie en gevechtskracht, +20% leger · coalities als je hard groeit of bij 55 agressie · winnen: helft van Europa, 15% van de wereld'},
+  {name:'Moeilijk',  pp:1.25, need:1.2, coal:0.45, grace:90,  decl:1.3, thr:48, mePp:1,    meCap:1,   meCbt:1,    ae:1.15, win:0.6, prey:1.4, fear:1.1, desc:'AI +25% productie · grotere coalities, ook bij 48 agressie · winnen: 60% van Europa, 18% van de wereld'},
+  {name:'Zwaar',     pp:1.5,  need:1.1, coal:0.6,  grace:45,  decl:1.6, thr:40, mePp:1,    meCap:1,   meCbt:1,    ae:1.3, win:0.75, prey:1.25, fear:1, desc:'AI +50% productie · grote coalities, ook bij 40 agressie · winnen: driekwart van Europa, 23% van de wereld'}
 ];
 const ROMAN = ['I','II','III','IV'];
 const DPS = [0, 1.1, 2.4, 5.2, 10.5];
@@ -170,6 +171,8 @@ const cname = c => CN[c].name;
 
 /* ================= spelstand ================= */
 let G = null;
+const NET = {rol:null, door:0, set:null, tmp:0};   // samen online spelen (zie 15b): rol = null, 'gastheer' of 'gast'; door = de gast wiens bevel nu wordt uitgevoerd; tmp = voorlopig nummer voor een leger of vloot die een gast maakt
+let STIL = false;   // geen geluid, meldingen of effecten: een bevel dat al te zien was wordt nog een keer toegepast
 const UI = { hintN:(()=>{ try{ return +localStorage.getItem('ve_hint_sel') || 0; }catch(e){ return 0; } })(), sel:new Set(), selAir:new Set(), info:null, target:null, sheet:null, pick:null, confirm:null, winShown:false, loading:false, err:null, diff:1 , opt:{help:0, ai:0}, year:1936};
 let IDX = {};
 const wk = ek;
@@ -202,7 +205,7 @@ const optClean = v => (v === 1 || v === -1) ? v : 0;
 function optDiff(b){
   const o = G && G.opt; if(!o || (!o.help && !o.ai)) return b;
   const d = Object.assign({}, b);
-  if(o.help < 0){ d.mePp = 1; d.meCap = 1; d.meCbt = 1; }
+  if(o.help < 0){ d.mePp = 1; d.meCap = 1; d.meCbt = 1; d.nood = 0; }
   else if(o.help > 0){ d.mePp = (b.mePp || 1) + 0.3; d.meCap = (b.meCap || 1) + 0.3; d.meCbt = (b.meCbt || 1) + 0.2; }
   if(o.ai) d.pp = b.pp * (o.ai > 0 ? 1.25 : 0.8);
   return d;
@@ -221,25 +224,27 @@ function newGame(player, diff, opt, year){
         ctrl:{}, fac:{}, dmg:{}, forts:{}, hold:{}, wars:{}, nations:{}, units:[], air:[], nid:1, battles:[], peaceCd:{}, rally:'cap' };
   for(const p of PIDS) G.ctrl[p] = ann[P[p].c] || P[p].c;
   for(const c of CIDS){
-    const f = CN[c].f, provs = CPROV[c], cap = CN[c].cap;
-    const ws = provs.reduce((s,p) => s + Math.sqrt(P[p].ar || 1), 0);
-    for(const p of provs) G.fac[p] = (p === cap ? f*0.3 : 0) + f*0.7*Math.sqrt(P[p].ar || 1)/ws;
+    const f = CN[c].f, provs = CPROV[c], cap = CN[c].cap, fw = p => Math.sqrt(P[p].ar || 1)*STER_W[STAR[p]];   // de meeste fabrieken staan in en om de steden
+    const ws = provs.reduce((s,p) => s + fw(p), 0);
+    for(const p of provs) G.fac[p] = (p === cap ? f*0.2 : 0) + f*0.8*fw(p)/ws;
     G.nations[c] = { alive:true, capB:8, mobil:0, cp:25, q:[], ro:0, tech:{inf:0,arm:0,air:0}, cd:{}, blitz:-1, auto:false, ppd:0 };
   }
   for(const c of CIDS){
     const f = CN[c].f, pe = popE(c);
     const provs = CPROV[c];
-    const border = provs.filter(p => ADJ[p].some(n => P[n].c !== c));
+    // langs de grens, het land rond: met minder divisies dan grensprovincies staan ze op gelijke afstand in plaats van allemaal aan één kant
+    const [mx, my] = opAt(provs.map(p => ({loc:p}))), hoek = p => Math.atan2(P[p].a[1] - my, P[p].a[0] - mx);
+    const border = provs.filter(p => ADJ[p].some(n => P[n].c !== c)).sort((a, b) => hoek(a) - hoek(b));
     const order = border.length ? border.concat(provs.filter(p => !border.includes(p))) : provs;
     // startleger: ruim de helft van wat het land op de been kan houden, zodat ook kleine landen een echt front kunnen vormen
-    const nArt = Math.floor(f/6), nTank = Math.floor(f/5), nMot = Math.floor(f/7);
-    const start = Math.round(0.6 * (manCap(pe) + 0.3 * f / FAB_ADD));
-    const nInf = Math.max(1, Math.round(pe/9 + f*0.25), start - nArt - nTank - nMot);
-    let k = 0; const own = ann[c] || c;   // een opgegaan land: zijn leger is nu van de nieuwe eigenaar
-    for(let i=0; i<nInf; i++) spawn(own, 'inf', order[k++ % order.length]);
-    for(let i=0; i<nArt; i++) spawn(own, 'art', order[k++ % order.length]);
-    for(let i=0; i<Math.floor(f/5); i++) spawn(own, 'tank', CN[c].cap);
-    for(let i=0; i<Math.floor(f/7); i++) spawn(own, 'mot', CN[c].cap);
+    const nArt = Math.floor(DIVF*f/6), nTank = Math.floor(DIVF*f/5), nMot = Math.floor(DIVF*f/7);
+    const start = Math.round(0.6 * capRaw(pe, f));
+    const nInf = Math.max(1, Math.round(DIVF*(pe/9 + f*0.25)), start - nArt - nTank - nMot);
+    const own = ann[c] || c, st = Math.max(1, border.length/(nInf + nArt)), zet = k => order[Math.floor(k*st) % order.length];   // own: een opgegaan land, zijn leger is nu van de nieuwe eigenaar
+    for(let i=0; i<nInf; i++) spawn(own, 'inf', zet(i));
+    for(let i=0; i<nArt; i++) spawn(own, 'art', zet(nInf + i));
+    for(let i=0; i<nTank; i++) spawn(own, 'tank', CN[c].cap);
+    for(let i=0; i<nMot; i++) spawn(own, 'mot', CN[c].cap);
     for(let i=0; i<Math.min(6, Math.floor(f/3)); i++) spawnAir(own, 'fi', CN[c].cap);
     for(let i=0; i<Math.min(4, Math.floor(f/7)); i++) spawnAir(own, 'cas', CN[c].cap);
     for(let i=0; i<Math.min(4, Math.floor(f/6)); i++) spawnAir(own, 'bo', CN[c].cap);
@@ -257,7 +262,7 @@ function unitById(id){
 }
 function airById(id){ for(const w of G.air) if(w.id === id) return w; return null; }
 // nieuwe troepen: in de hoofdstad zolang daar aanvoer is, anders in de dichtstbijzijnde eigen provincie met ruimte
-function stackAt(c){ const m = {}; for(const u of UBY[c] || G.units.filter(v => v.c === c)){ const k = u.path.length ? u.path[u.path.length - 1] : u.loc; m[k] = (m[k] || 0) + 1; } return m; }
+function stackAt(c){ const m = {}; for(const u of (UFULL && UFULL.c === c ? UFULL.l : UBY[c]) || G.units.filter(v => v.c === c)){ const k = u.path.length ? u.path[u.path.length - 1] : u.loc; m[k] = (m[k] || 0) + 1; } return m; }
 function spawnLoc(c, kind){
   const cap = CN[c].cap;
   const start = G.ctrl[cap] === c ? cap : (CPROV[c].find(p => G.ctrl[p] === c) || PIDS.find(p => G.ctrl[p] === c) || null);
@@ -304,6 +309,7 @@ function decongest(c){
 }
 let UCNT = {}, ACNT = {};
 let UBY = {}, UT = {}, AT = {}, POWC = null, AIRBY = null;
+let UFULL = null;   // {c, l}: het hele leger van c, terwijl UBY[c] even maar een deel is (zie 13b): de ruimte per provincie telt iedereen
 function buildIdx(){
   IDX = {}; UCNT = {}; UBY = {}; UT = {}; AT = {}; ACNT = {}; POWC = null; AIRBY = {};
   computeSupply();
@@ -336,6 +342,7 @@ function computeSupply(force){
 }
 /* ---- legerlimiet: hoeveel divisies je land tegelijk op de been kan houden ---- */
 function manCap(pe){ const e = Math.min(pe, 300) + 0.15*Math.max(0, pe - 300); return 4 + 2.2*Math.sqrt(e) + 0.05*e; }
+const capRaw = (pe, pp) => DIVF*(manCap(pe) + 0.3*pp/FAB_ADD);   // mankracht en een beetje industrie (begrensd door de bouwplekken)
 function armyCap(c){ const n = nat(c), me = c === G.player; return Math.round((((n.capB || 8) * (n.ws == null ? 1 : wsMul(c)) * ((n.mobil || 0) > G.day ? 1.3 : 1) + (n.capX || 0)) * (me ? (D().meCap || 1) : (D().aiCap || 1)) + (me ? D().udCap || 0 : 0)) * ((n.demil || 0) > G.day ? 0.5 : 1)); }   // udCap: vaste bonus voor kleine landen
 function unitsQueued(c){ return nat(c).q.filter(q => (ITEMS[q.k] || {}).kind === 'unit').length; }
 const meB = c => c === G.player ? (D().meCbt || 1) : 1;   // hulp voor de speler op lagere niveaus
@@ -392,10 +399,14 @@ function frontPick(list, W){   // list: [unit, kracht, breedte] → de sterkste 
 // zeeoverwicht: havens tegenover een veel zwakkere vijand overzee worden over zee bevoorraad (×2), zodat een landingsleger
 // zich kan verzamelen. Alleen voor de sterkste partij: de verdediger van een eiland krijgt dit niet.
 let PORTC = {day:-1, m:{}};
+// buren over zee, per provincie één keer uitgezocht (de meeste provincies hebben er geen: dan zijn we meteen klaar)
+let SEAN = {}, SEAN_D = null;
+function seaNb(p){ if(SEAN_D !== DATA){ SEAN = {}; SEAN_D = DATA; } return SEAN[p] ||= ADJ[p].filter(n => SEA.has(ek(p, n))); }
 function portW(p, c){
+  const sn = seaNb(p); if(!sn.length) return false;
   if(PORTC.day !== G.day || PORTC.g !== G || PORTC.v !== WARV) PORTC = {day:G.day, g:G, v:WARV, m:{}};
   const k = p + c; let v = PORTC.m[k]; if(v !== undefined) return v;
-  v = false; for(const n of ADJ[p]) if(SEA.has(ek(p, n)) && atWar(c, G.ctrl[n]) && armyPow(c) >= 1.5 * armyPow(G.ctrl[n])){ v = true; break; }
+  v = false; for(const n of sn) if(atWar(c, G.ctrl[n]) && armyPow(c) >= 1.5 * armyPow(G.ctrl[n])){ v = true; break; }
   return PORTC.m[k] = v;
 }
 let SUPCC = {day:-1, m:{}};
@@ -438,8 +449,9 @@ function battleOdds(us, t){
   }
   const fa = frontPick(al, W);
   for(const x of fa){ a += x[1]; base += x[3]; }
-  const ds = defNow(t);
-  const fd = frontPick(ds.map(v => [v, defPlain(v, t), 1]), W);
+  if(us.length && nat(us[0].c).blitz > G.day) a *= 1.35;   // telt net als in het echte gevecht mee
+  const ds = defNow(t), shk = G.shock && G.shock[t] > G.day;
+  const fd = frontPick(ds.map(v => [v, defPlain(v, t) * (shk ? 0.75 : 1), 1]), W);
   let d = fd.reduce((s2, x) => s2 + x[1], 0);
   const tags = [], aT = a;
   // luchtsteun en luchtafweer tellen mee, net als in het echte gevecht
@@ -454,6 +466,7 @@ function battleOdds(us, t){
   if(al.length > fa.length || ds.length > W) tags.push('breedte ' + W + (al.length > fa.length ? ' (' + (al.length - fa.length) + ' reserve)' : ''));
   if(artB) tags.push('artillerie +');
   if(us.length && nat(us[0].c).blitz > G.day) tags.push('blitz +35%');
+  if(shk && ds.length) tags.push('uitgeput −25%');
   if(tankB) tags.push('pantser +');
   if(base > 0 && aT < base*0.97 && (TER[t] && TER[t] !== 'd' || CAPS.has(t) || us.some(u => { const i = u.path.indexOf(t), f = i > 0 ? u.path[i-1] : u.loc; return RIV[ek(f, t)]; }))){
     const tr = TER[t]; if(tr && tr !== 'd') tags.push(TER_NM[tr]);
@@ -493,7 +506,7 @@ function cover(c, p, t){
   let s = 0;
   const list = AIRBY ? (AIRBY[c] || []) : G.air;
   for(const w of list) if(w.c === c && w.t === t && !w.dead && w.hp > 0 && dist(w.z, p) <= RZ) s += Math.min(100, w.hp)/100;
-  return s * (1 + 0.15*nat(c).tech.air);
+  return s * (1 + 0.15*nat(c).tech.air) * (s && t === 'fi' && c === G.player && stratOn() && radarAt(p) ? 1.15 : 1);   // radarpost: jagers zijn eerder in de lucht
 }
 function airMul(a, b, p, aaEnemy){
   const fa = cover(a, p, 'fi'), fb = cover(b, p, 'fi');

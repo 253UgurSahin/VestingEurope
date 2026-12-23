@@ -2,3 +2,4 @@
 node_modules/
 tools/kaart/node_modules/
 tools/kaart/bron/
+tools/kaart/__pycache__/

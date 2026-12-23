@@ -1,0 +1,164 @@
+/* ================= Commandant: legerkaarten, bevelpaneel, Troepen en Opbouw =================
+   Vijf knoppen, plaatjes in plaats van zinnen. Op een breed scherm staan de knoppen links en openen schermen ernaast over de volle
+   hoogte; op een telefoon staan de knoppen onderaan met de legerkaarten erboven. De uitleg zit in de tooltips (data-tip). */
+body:not(.strat) #bar .so,body:not(.strat) .cm,body.strat .kl{display:none!important}
+
+/* ---- bouwstenen ---- */
+.fig{display:block;width:3rem;height:3rem;background:center/contain no-repeat;flex:none;pointer-events:none;font-style:normal}
+.fig.mini{display:inline-block;width:1.75rem;height:1.6rem;margin:-.15rem -.1rem -.15rem 0;vertical-align:middle}
+.fig.fi0{display:grid;place-items:center} .fig.fi0 .ic{width:52%;height:52%;color:var(--accent)}
+/* ring: vulling --p (0–100) rond een icoon of getal */
+.rg{--rc:var(--accent);display:grid;place-items:center;flex:none;width:1.75rem;height:1.75rem;border-radius:50%;background:conic-gradient(var(--rc) calc(var(--p)*1%), rgba(255,250,225,.16) 0)}
+.rg > i{display:grid;place-items:center;width:calc(100% - .36rem);height:calc(100% - .36rem);border-radius:50%;background:#1C1D16;color:var(--ink);font:600 .72rem var(--f-ui);font-style:normal;font-variant-numeric:tabular-nums}
+.rg .ic{width:.95rem;height:.95rem}
+.rg.ok,.rg.g{--rc:#93C25A} .rg.y{--rc:#E8B84A} .rg.r,.rg.war{--rc:#E2604A} .rg.off{--rc:rgba(255,250,225,.3)} .rg.off2{--rc:#8FB0C8}
+.odd{font:600 1rem var(--f-ui);font-variant-numeric:tabular-nums} .odd.g{color:#A9D46C} .odd.y{color:#F0C860} .odd.r{color:#F0806A}
+/* kleine vierkante knop met icoon */
+.cb{display:inline-flex;align-items:center;justify-content:center;gap:.2rem;min-width:2.1rem;height:2.1rem;padding:0 .4rem;border:1px solid var(--a3);border-radius:var(--r-m);background:var(--a1);color:var(--ink);font:600 .82rem var(--f-ui);cursor:pointer;position:relative}
+.cb .ic{width:1.1rem;height:1.1rem} .cb:hover:not(:disabled){background:var(--a3);border-color:var(--a4)} .cb:disabled{opacity:.38;cursor:default}
+.cb.on{background:rgba(201,164,74,.28);border-color:var(--accent);color:#F6E7B8} .cb.war{background:var(--war);border-color:transparent;color:#fff}
+.cb b{font-weight:600;font-variant-numeric:tabular-nums}
+.cb:focus-visible,.ac:focus-visible,.ord:focus-visible,.ach:focus-visible,.tt:focus-visible,.rqi:focus-visible,.bbt:focus-visible,.sw:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+/* legernummer als knop */
+.ach{display:inline-flex;align-items:center;gap:.3rem;height:2.1rem;padding:0 .5rem 0 .25rem;border:1px solid var(--ac,var(--a3));border-radius:var(--r-m);background:var(--a1);color:var(--ink);font:600 .85rem var(--f-ui);font-variant-numeric:tabular-nums;cursor:pointer;white-space:nowrap}
+.ach > i:not(.cdot):not(.fig),.acn{display:grid;place-items:center;min-width:1.3rem;height:1.3rem;padding:0 .2rem;background:var(--ac);color:#14130C;font:700 .85rem/1 var(--f-ui);font-style:normal;border-radius:1px}
+.ach > b:first-child{padding-left:.25rem} .ach:hover{background:var(--a3)} .ach.on{background:rgba(201,164,74,.24);box-shadow:inset 0 0 0 1px var(--ac,var(--accent))} .ach.gt{padding-left:.5rem}
+/* schakelaar met generaal: laat hem dit deel doen */
+.shk .sw,.sec .sw,.sw[data-cmd]{display:inline-flex;align-items:center;gap:.3rem;width:auto;height:1.7rem;padding:0 .4rem;border:1px solid var(--a3);border-radius:1rem;background:rgba(0,0,0,.25);color:var(--dim);cursor:pointer}
+.sw[data-cmd]::before,.sw[data-cmd]::after{display:none} .sw[data-cmd] .ic{width:1rem;height:1rem;margin:0}
+.sw[data-cmd] i{width:1.5rem;height:.85rem;border-radius:.5rem;background:rgba(255,255,255,.16);position:relative;transition:background-color .15s} .sw[data-cmd] i::after{content:"";position:absolute;left:.1rem;top:.1rem;width:.65rem;height:.65rem;border-radius:50%;background:#C9C4AE;transition:left .15s}
+.sw[data-cmd].on{color:var(--accent);border-color:rgba(201,164,74,.55)} .sw[data-cmd].on i{background:var(--go)} .sw[data-cmd].on i::after{left:.75rem;background:#fff}
+
+/* ---- legerkaarten ---- */
+#armybar{position:fixed;z-index:19;left:calc(var(--rail) + .6rem);bottom:calc(.6rem + var(--sab));display:flex;align-items:flex-end;gap:.3rem;max-width:calc(100vw - var(--rail) - 22.2rem);padding:.35rem .1rem .1rem;overflow-x:auto;scrollbar-width:none}
+#armybar::-webkit-scrollbar{display:none} #armybar[hidden],#armypanel[hidden]{display:none} #armybar.meer{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 2.4rem),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 2.4rem),transparent)}
+.ac{position:relative;flex:none;width:4.5rem;height:4.1rem;padding:0;border:1px solid rgba(0,0,0,.65);border-radius:var(--r-m);background-color:#2B2D23;color:var(--ink);cursor:pointer;box-shadow:inset 0 1px 0 rgba(255,250,225,.13), 0 .2rem .7rem rgba(0,0,0,.45);transition:transform .12s ease}
+.ac:hover{transform:translateY(-2px)} .ac.on{transform:translateY(-3px);box-shadow:0 0 0 2px var(--ac,var(--accent)), 0 .4rem 1rem rgba(0,0,0,.55)}
+.ac .acn{position:absolute;left:0;top:0} .ac .fig{position:absolute;left:50%;top:-.15rem;width:3.5rem;height:3.5rem;transform:translateX(-46%)}
+.ac > b{position:absolute;left:.32rem;bottom:.32rem;font:700 1.05rem/1 var(--f-ui);font-variant-numeric:tabular-nums;text-shadow:0 1px 2px #000,0 0 4px #000}
+.ac .rg{position:absolute;right:.2rem;bottom:.35rem;width:1.6rem;height:1.6rem} .ac .rg .ic{width:.85rem;height:.85rem}
+.acs{position:absolute;left:0;right:0;bottom:0;height:3px;background:rgba(0,0,0,.6)} .acs i{display:block;height:100%}
+.acw{position:absolute;right:-.25rem;top:-.35rem;display:grid;place-items:center;width:1.15rem;height:1.15rem;border-radius:50%;background:var(--war);color:#fff;font:700 .8rem var(--f-ui);font-style:normal;box-shadow:0 0 0 2px #14150F}
+.ac.leeg .fig{opacity:.35;filter:grayscale(1)} .ac.leeg .acs{display:none} .ac.vecht{border-color:#E2604A;background-color:#3A2A21}
+.ac.nav{width:3.9rem} .ac.nav .fig{width:3rem;height:3rem;transform:translateX(-50%)} .ac.plus{width:2.2rem;display:grid;place-items:center;font:500 1.5rem var(--f-ui);color:var(--dim)} .ac:disabled{opacity:.45;cursor:default;transform:none}
+.acsep{flex:none;width:1px;align-self:stretch;margin:.4rem .15rem;background:rgba(201,164,74,.4)}
+
+/* ---- bevelpaneel ---- */
+#armypanel{position:fixed;z-index:19;left:calc(var(--rail) + .6rem);bottom:calc(.75rem + var(--sab) + var(--abh, 4.6rem));display:flex;flex-wrap:wrap;align-items:center;gap:.4rem .9rem;max-width:min(80rem, calc(100vw - var(--rail) - 22.2rem));padding:.45rem .6rem}   /* 22.2rem: blijft vrij van de kaartknoppen en de kleine kaart rechts */
+.cpg{display:flex;align-items:center;gap:.55rem;min-width:0} .cpg .gport{flex:none} .cpg .fig.big{width:2.8rem;height:2.8rem}
+.cpn{display:grid;line-height:1.15;min-width:0} .cpn b{font:600 .95rem var(--f-ui);letter-spacing:.05em;color:var(--ac,var(--ink))} .cpn small{display:inline-flex;align-items:center;gap:.25rem;font:500 .76rem var(--f-ui);color:var(--dim);white-space:nowrap} .cpn small .ic{width:.8rem;height:.8rem;color:var(--accent)}
+.cpxp{display:block;height:2px;margin-top:.15rem;background:rgba(255,255,255,.14)} .cpxp i{display:block;height:100%;background:var(--accent)}
+.cpu{display:flex;flex-wrap:wrap;align-items:center;gap:.1rem .5rem;max-width:13rem;font:600 .9rem var(--f-ui);font-variant-numeric:tabular-nums} .cpu span{display:inline-flex;align-items:center;gap:.15rem} .cpu .ic{width:1.05rem;height:1.05rem;color:var(--dim)}
+.cph{display:block;flex:1 0 100%;height:4px;background:rgba(0,0,0,.5);overflow:hidden} .cph i{display:block;height:100%} .chips .cph{flex:none;width:3.5rem;align-self:center}
+.cpo{display:flex;gap:.2rem}
+.ord{display:grid;justify-items:center;align-content:center;gap:.12rem;min-width:4rem;height:2.9rem;padding:.2rem .5rem;border:1px solid var(--a3);border-radius:var(--r-m);background:var(--a1);color:var(--ink);font:500 .7rem var(--f-ui);letter-spacing:.03em;cursor:pointer}
+.ord .ic{width:1.3rem;height:1.3rem;color:var(--dim)} .ord:hover{background:var(--a3)} .ord.on{background:rgba(201,164,74,.26);border-color:var(--accent);color:#F6E7B8} .ord.on .ic{color:var(--accent)}
+.ord.o-att.on{background:rgba(200,72,50,.34);border-color:#D8604A;color:#FFDCD2} .ord.o-att.on .ic{color:#FF9A84} .ord.o-def.on{background:rgba(93,140,170,.3);border-color:#8FB0C8;color:#DDECF6} .ord.o-def.on .ic{color:#A9CBE0}
+.cpp{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem .6rem;min-height:2.6rem}
+.cpgo{display:inline-flex;align-items:center;gap:.4rem;height:2.1rem;padding:0 .6rem;border:1px solid var(--a3);border-radius:var(--r-m);background:rgba(0,0,0,.25);color:var(--ink);font:600 .9rem var(--f-ui);cursor:pointer} .cpgo b{max-width:9rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .cpgo small{display:inline-flex;align-items:center;gap:.15rem;color:var(--dim)} .cpgo .ic{width:.8rem;height:.8rem}
+.cpk{display:grid;justify-items:center;gap:.05rem;line-height:1.05} .cpk small{display:inline-flex;font:500 .68rem var(--f-ui);color:var(--dim);white-space:nowrap} .cpk .ic{width:.9rem;height:.9rem} .cpk .rg{width:2.05rem;height:2.05rem}
+.cpb,.cpx{display:flex;gap:.2rem} .cpx{margin-left:auto} .cpt{display:inline-flex;align-items:center;gap:.3rem;font:500 .85rem var(--f-ui)} .cpt .ic{width:1rem;height:1rem} .cpt.warc,.warc{color:#F0806A}
+.cpg2{min-width:3rem} .cpg2 .ic{width:1.2rem;height:1.2rem} .cpx .xclose{width:2.1rem;height:2.1rem}
+
+/* ---- kaartjes boven de legers: provincie, selectie, doel kiezen, offensief ---- */
+.ih{display:flex;align-items:center;gap:.55rem;flex:1 1 100%;min-width:0} .ih .chips{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:.25rem} .ih .fig{width:2.4rem;height:2.4rem} .ih > .xclose:last-child{margin-left:auto}
+#strip .ihn{display:grid;line-height:1.15;min-width:0} #strip .ihn b{font:600 1.08rem var(--f-ui);letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .ihn small{font:500 .74rem var(--f-ui);color:var(--dim);white-space:nowrap}
+.ia{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem .8rem;flex:1 1 100%} .cg{display:inline-flex;flex-wrap:wrap;align-items:center;gap:.25rem} .cg > .ic{width:1.25rem;height:1.25rem;color:#A9CBE0} .cg.war > .ic{color:#F0806A}
+.bbt{position:relative;width:2.9rem;height:2.5rem;padding:0;border:1px solid var(--a3);border-radius:var(--r-m);background:var(--a1);cursor:pointer;color:var(--ink)} .bbt .fig{width:2.3rem;height:2.3rem;margin:0 auto} .bbt em{position:absolute;right:.15rem;bottom:.05rem;font:600 .72rem var(--f-ui);font-style:normal;text-shadow:0 1px 2px #000} .bbt:hover:not(:disabled){background:var(--a3)} .bbt:disabled{opacity:.4;cursor:default} .bbt.on{border-color:var(--accent);background:rgba(201,164,74,.2)}
+.offc .ihn b{color:#FFB4A4} #strip .btn small{margin-left:.3rem;opacity:.8;font-size:.76em}
+button.chip2{cursor:pointer;color:var(--ink);font:inherit}
+
+/* ---- schermen Troepen en Opbouw ---- */
+.shk{display:flex;align-items:center;gap:.5rem;margin:0 0 .55rem;padding-bottom:.4rem;border-bottom:1px solid rgba(201,164,74,.35)} .shk > .ic{width:1.2rem;height:1.2rem;color:var(--accent)} .shk > b{flex:1;font:400 1.1rem var(--f-stencil);letter-spacing:.08em}
+.smal{display:none;gap:.25rem}
+.x5{height:1.7rem;padding:0 .6rem;border:1px solid var(--a3);border-radius:1rem;background:rgba(0,0,0,.25);color:var(--dim);font:600 .85rem var(--f-ui);cursor:pointer} .x5.on{background:var(--accent);color:var(--accent-ink);border-color:transparent}
+.mbs{display:flex;gap:.35rem;margin-bottom:.5rem} .mb2{position:relative;flex:1;display:flex;align-items:baseline;gap:.2rem;padding:.3rem .5rem .42rem;border:1px solid var(--a2);border-radius:var(--r-m);background:rgba(0,0,0,.22);font-variant-numeric:tabular-nums} .mb2 .ic{width:1.05rem;height:1.05rem;color:var(--accent);align-self:center;margin-right:.15rem} .mb2 b{font:600 1.1rem var(--f-ui)} .mb2 small{color:var(--dim);font:500 .8rem var(--f-ui)} .mb2 > i{position:absolute;left:0;right:0;bottom:0;height:3px;background:rgba(0,0,0,.4)} .mb2 > i > i{display:block;height:100%;background:var(--ok)} .mb2.vol > i > i{background:var(--war)} .mb2.vol b{color:#F0806A}
+.dst{display:flex;flex-wrap:wrap;align-items:center;gap:.25rem;margin-bottom:.5rem} .dst > span .ic{width:1.1rem;height:1.1rem;color:var(--dim)} .dst .ach{height:1.9rem}
+.rqs{display:flex;flex-wrap:wrap;gap:.25rem;margin-bottom:.55rem;padding:.35rem;border:1px solid var(--a2);border-radius:var(--r-m);background:rgba(0,0,0,.25)}
+.rqi{position:relative;width:2.9rem;height:2.9rem;padding:0;border:1px solid var(--a3);border-bottom:3px solid var(--ac,var(--a4));border-radius:var(--r-m);background:linear-gradient(0deg, rgba(147,172,89,.42) calc(var(--p)*1%), rgba(0,0,0,.2) 0);cursor:pointer;color:var(--ink)} .rqi .fig{width:2.5rem;height:2.5rem;margin:0 auto} .rqi em{position:absolute;right:.12rem;top:.05rem;font:600 .74rem var(--f-ui);font-style:normal;text-shadow:0 1px 2px #000,0 0 3px #000} .rqi:hover{border-color:var(--war)} .rqi:hover::after{content:"×";position:absolute;inset:0;display:grid;place-items:center;background:rgba(120,30,20,.6);font:600 1.4rem var(--f-ui);color:#fff} .rqi.wacht{border-color:var(--war)} .rqi.wacht em{color:#FF9A84} .rqi.vanz{opacity:.72;border-style:dashed;border-bottom-style:solid}
+.ttg{display:grid;grid-template-columns:repeat(auto-fill, minmax(5.4rem, 1fr));gap:.35rem;margin-bottom:.6rem}
+.tt{position:relative;display:grid;justify-items:center;align-content:end;gap:.05rem;min-height:6.1rem;padding:.2rem .2rem .3rem;border:1px solid var(--a3);border-radius:var(--r-m);background:radial-gradient(ellipse at 50% 34%, rgba(255,250,225,.12), rgba(0,0,0,.12) 70%);color:var(--ink);cursor:pointer} .tt .fig{width:4rem;height:3.7rem;margin-top:-.1rem}
+.tt:hover:not(:disabled){border-color:var(--accent);background-color:var(--a2)} .tt:active:not(:disabled){transform:scale(.97)} .tt > b{position:absolute;left:.35rem;top:.2rem;font:600 .95rem var(--f-ui);font-variant-numeric:tabular-nums;color:var(--ink);text-shadow:0 1px 2px #000} .tt > em{position:absolute;right:.25rem;top:.25rem;padding:0 .3rem;border-radius:.6rem;background:var(--go);color:#fff;font:600 .78rem/1.2rem var(--f-ui);font-style:normal}
+.tt small{font:500 .76rem/1.15 var(--f-ui);letter-spacing:.01em;text-align:center} .tt > span:not(.rg):not(.pip){display:inline-flex;align-items:center;gap:.15rem;font:500 .74rem var(--f-ui);color:var(--dim);font-variant-numeric:tabular-nums} .tt > span .ic{width:.75rem;height:.75rem}
+.tt.uit,.tt:disabled{cursor:default} .tt.uit{opacity:.42} .tt.vol .fig{opacity:.55} .tt.vol::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--war)}
+.tt.rs{min-height:5.9rem;gap:.15rem} .tt.rs .fig{width:3.4rem;height:3.1rem} .tt.rs.on{border-color:rgba(147,194,90,.8);background:linear-gradient(0deg, rgba(147,172,89,.4) calc(var(--p)*1%), rgba(0,0,0,.2) 0);opacity:1} .pip{display:flex;gap:.18rem} .pip i{width:.8rem;height:.2rem;background:rgba(255,255,255,.18)} .pip i.on{background:var(--accent)}
+#sheet .sec .sw{margin-left:auto} #sheet .sec small{color:var(--dim);margin-left:.3rem}
+.eco{display:grid;grid-template-columns:repeat(4, 1fr);gap:.3rem;margin-bottom:.4rem} .eco .ord{min-width:0}
+.ecb{display:flex;height:1.9rem;margin-bottom:.4rem;border:1px solid rgba(0,0,0,.6);overflow:hidden} .ecb span{display:flex;align-items:center;justify-content:center;gap:.25rem;min-width:0;font:600 .85rem var(--f-ui);font-variant-numeric:tabular-nums;transition:flex .3s ease;color:#F6F2E2;border-right:1px solid rgba(0,0,0,.45)} .ecb .ic{width:1rem;height:1rem} .ecb .e0{background:#7A3E2C} .ecb .e1{background:#5D6E34} .ecb .e2{background:#3E5F72}
+
+/* ---- Acties, Wereld en Overzicht ---- */
+.tt.arm{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)} .tt.arm small{color:var(--accent)} .mb2.medal .ic{color:#C9C4AE} .mb2.medal.m-goud .ic{color:#FFD45A} .mb2.medal.m-zilver .ic{color:#DCE3E8} .mb2.medal.m-brons .ic{color:#D49A63} button.mb2{cursor:pointer;color:var(--ink)}
+.dst .ach .ic{width:1.1rem;height:1.1rem;color:var(--dim)} .dst .ach.on .ic{color:var(--accent)} .dst .ach b{padding:0}
+body.strat .dprow{grid-template-columns:auto minmax(3rem,1fr) auto 3.4rem 2.3rem;min-height:2.3rem} body.strat .dpb{display:inline-flex;align-items:center;gap:.15rem;padding:.12rem .3rem;font-size:.74rem;border-radius:var(--r-m)} body.strat .dpb .ic{width:.9rem;height:.9rem} .dpb.pw{background:none;min-width:2.2rem;justify-content:flex-end}
+.dpc .spc{flex:1} .dpc .cb{height:1.9rem;min-width:1.9rem}
+.dtg{display:grid;grid-template-columns:repeat(auto-fill, minmax(4.3rem, 1fr));gap:.3rem;margin:.5rem 0 .3rem}
+.dt{position:relative;display:grid;justify-items:center;align-content:center;gap:.1rem;min-height:3.6rem;padding:.3rem .2rem;border:1px solid var(--a3);border-radius:var(--r-m);background:rgba(0,0,0,.2);color:var(--ink);cursor:pointer} .dt .ic{width:1.35rem;height:1.35rem;color:var(--dim)} .dt small{font:500 .74rem/1.1 var(--f-ui)} .dt span{display:inline-flex;align-items:center;gap:.1rem;font:500 .7rem var(--f-ui);color:var(--dim)} .dt span .ic{width:.7rem;height:.7rem}
+.dt.ok{border-color:rgba(147,194,90,.75)} .dt.ok .ic{color:#B7DB84} .dt.ok:hover{background:rgba(147,194,90,.18)} .dt.aan{border-color:var(--accent);background:rgba(201,164,74,.18)} .dt.aan .ic{color:var(--accent)} .dt.x,.dt.cp{cursor:help} .dt.x{opacity:.5} .dt.cp span{color:#F0806A} .dt.war{background:var(--war);border-color:transparent} .dt.war .ic{color:#fff}
+.lnd{margin:.35rem 0 0}
+.owb{margin-bottom:.45rem;padding:.4rem .5rem .5rem;border:1px solid var(--a2);border-left:3px solid var(--war);border-radius:var(--r-m);background:rgba(0,0,0,.22)} .owt{display:flex;align-items:center;gap:.4rem;margin-bottom:.3rem} .owt b{font:600 1.02rem var(--f-ui)}
+.drow{display:flex;align-items:center;gap:.35rem;min-height:2.35rem;border-top:1px solid var(--a2)} .drow > b{flex:1;min-width:0;padding-left:.2rem;font:500 .92rem var(--f-ui)} .drow .rg .ic{color:var(--accent)} .drow .chip2{flex:none;padding:.08rem .35rem;font-size:.78rem} .drow .chip2 .ic{width:.85rem;height:.85rem;color:var(--accent)} .drow.done > b,.drow.fail > b{color:var(--dim)} .drow.done .rg .ic{color:#93C25A} .drow.fail > b{text-decoration:line-through}
+.owr{display:flex;flex-wrap:wrap;align-items:center;gap:.3rem .6rem} .owr .rg{width:2.3rem;height:2.3rem} .owr .btn{margin-left:auto}
+.bdg{display:flex;flex-wrap:wrap;gap:.35rem;padding:.4rem 0} .bdg span{display:grid;place-items:center;width:2.4rem;height:2.4rem;border:1px solid var(--a3);border-radius:50%;background:rgba(0,0,0,.25);opacity:.45} .bdg span .ic{width:1.3rem;height:1.3rem;color:var(--dim)} .bdg .got{opacity:1;border-color:var(--accent)} .bdg .got .ic{color:#FFD45A}
+
+/* ---- telefoon en smal venster ---- */
+@media (max-width:899px){
+  body.strat{--rail:0rem}
+  #armybar{left:0;right:0;max-width:none;bottom:calc(3.6rem + var(--sab));padding:.35rem 6px .1rem} .ac{width:3.9rem;height:3.6rem} .ac .fig{width:3rem;height:3rem} .ac.nav{width:3.4rem} .ac.nav .fig{width:2.6rem;height:2.6rem}
+  #armypanel{left:6px;right:6px;max-width:none;bottom:calc(3.75rem + var(--sab) + var(--abh, 4.2rem));gap:.35rem .5rem;padding:.4rem .5rem} .cpo{flex:1 1 100%} .cpo .ord{flex:1;min-width:0} .cpp{flex:1 1 auto} .cpu{max-width:none;flex:1} .cpxp{display:none}
+  body.strat #strip{margin-bottom:calc(var(--abh, 4.2rem) + .3rem);max-width:none;width:100%}
+  body.strat #dock{padding-left:6px;padding-right:6px;padding-bottom:calc(.3rem + var(--sab))} body.strat #bar{width:100%;justify-content:space-around} body.strat #bar .ib{flex:1;min-width:0;padding:.1rem 0} body.strat #bar .ib .lbl{display:block;font-size:.62rem;letter-spacing:0}
+  body.strat #bar [data-sheet="log"],body.strat #bar [data-sheet="set"]{display:none} .smal{display:inline-flex}
+  body.strat #sheet{width:100%;max-height:calc(100vh - var(--hud-h) - var(--sat) - 5rem)} body.strat.has-sheet #armybar,body.strat.has-sheet #armypanel{display:none} body.strat.has-sheet #strip{display:none}
+  .ttg{grid-template-columns:repeat(auto-fill, minmax(4.7rem, 1fr))} .tt small{font-size:.7rem}
+  body.strat #mapui{top:calc(var(--hud-h) + var(--sat) + .5rem);bottom:auto} body.strat #alerts{left:8px;right:auto;top:calc(var(--hud-h) + var(--sat) + .5rem);justify-content:flex-start}
+  body.strat #toasts{top:calc(var(--hud-h) + var(--sat) + 5.4rem)}   /* onder de waarschuwingen en de kaartknoppen, zodat een melding die nooit afdekt */
+  body.strat.has-sheet #toasts{top:auto;bottom:calc(4.6rem + var(--sab))} body.strat.has-sheet .toast{pointer-events:none}   /* met een scherm open: onderin, en een tik gaat erdoorheen */
+}
+@media (max-width:899px) and (max-height:520px){   /* telefoon op zijn kant: alles op één regel, zodat de kaart de ruimte houdt */
+  body.strat{--hud-h:2.6rem} body.strat #hud{flex-wrap:nowrap} body.strat #hud #status{order:2;flex:1 1 auto;height:2.6rem;border-top:0;box-shadow:none} body.strat #hud .warpill{order:3}
+  body.strat #bar{padding-top:.15rem;padding-bottom:calc(.15rem + var(--sab))} body.strat #bar .ib{height:2.7rem;min-height:2.7rem;flex-direction:row;gap:.35rem} body.strat #bar .ib .ic,body.strat #bar .ib svg{width:1.15rem;height:1.15rem}
+  #armybar{bottom:calc(3.45rem + var(--sab));padding-top:.15rem} .ac{width:3.5rem;height:2.9rem} .ac .fig{width:2.5rem;height:2.5rem} .ac.nav .fig{width:2.2rem;height:2.2rem}
+  #armypanel{bottom:calc(3.5rem + var(--sab) + var(--abh, 3.2rem));right:auto;max-width:calc(100% - 12px);box-sizing:border-box;padding:.25rem .4rem;gap:.2rem .6rem} #armypanel .gport,#armypanel .cpu,#armypanel .cpn small{display:none} .cpo,.cpp{flex:none} .cpo .ord{width:2.7rem;min-height:2.3rem} .cpo .ord span{display:none} .cpp{flex-wrap:nowrap;min-height:2.3rem} .cpgo b{max-width:6rem}
+  body.strat #strip{margin-bottom:calc(var(--abh, 3.2rem) + .1rem)}
+  body.strat #sheet{max-height:calc(100vh - var(--hud-h) - var(--sat) - 4.1rem)}
+}
+.pg{position:absolute;left:12%;right:12%;bottom:.12rem;height:3px;background:linear-gradient(90deg, var(--ok) var(--p,0%), rgba(255,255,255,.14) 0)} #bar .ib{position:relative}
+
+/* ---- breed scherm: knoppen links, schermen ernaast ---- */
+@media (min-width:900px){
+  body.strat{--rail:5.2rem;--side:min(28rem, 38vw);--hud-h:3.1rem}
+  body.strat #hud{height:calc(var(--hud-h) + var(--sat) + .5rem);padding-left:0;background:linear-gradient(180deg,#2B2D22,#1A1B14);border-bottom:2px solid #8E7330;box-shadow:0 .3rem 1rem rgba(0,0,0,.55)}
+  body.strat #hudNat{width:var(--rail);justify-content:center;padding:0;background:rgba(0,0,0,.25);border-right:1px solid rgba(201,164,74,.3)} body.strat #hudNat .hn{display:none}
+  body.strat #hudNat .hflag{width:3.6rem;height:2.4rem;box-shadow:0 0 0 1px #000, 0 0 0 2px #C9A44A, 0 3px 8px rgba(0,0,0,.6)}
+  body.strat #hud #status{margin-left:.4rem} body.strat .hc{padding:0 1rem;margin:.35rem 0;border-left:0;border-right:1px solid rgba(201,164,74,.18);box-shadow:none;background:none} body.strat .hc .ic{width:1.4rem;height:1.4rem} body.strat .hc b{font-size:1.3rem}
+  body.strat #dock #bar{position:fixed;left:0;top:calc(var(--hud-h) + var(--sat) + .5rem);bottom:0;width:var(--rail);display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:1px;padding:.35rem 0;border:0;border-right:1px solid rgba(201,164,74,.35);border-radius:0;overflow-y:auto;scrollbar-width:none;background:linear-gradient(90deg,#24261D,#1C1D16);box-shadow:.3rem 0 1rem rgba(0,0,0,.4)}
+  body.strat #bar .ib{flex:none;width:100%;min-width:0;height:auto;min-height:4.2rem;padding:.5rem .15rem .45rem;gap:.25rem;border:0;border-radius:0;background:none;box-shadow:none;flex-direction:column} body.strat #bar .ib .ic,body.strat #bar .ib svg{width:1.8rem;height:1.8rem} body.strat #bar .ib .cdot{width:1.5rem;height:1.5rem}
+  body.strat #bar .badge{top:.3rem;left:auto;right:.9rem}
+  body.strat #bar .ib .lbl{font:500 .72rem var(--f-ui);letter-spacing:.03em} body.strat #bar .ib:hover:not(:disabled){background:rgba(201,164,74,.08)}
+  body.strat #bar .ib.on{background:linear-gradient(90deg, rgba(201,164,74,.28), rgba(201,164,74,.08));color:#F3E6BE;--plate:#3D3822;box-shadow:inset 3px 0 0 #C9A44A} body.strat #bar .ib.on .ic{color:var(--accent)} body.strat #bar .ib .hk{display:none}
+  body.strat #bar [data-sheet="log"]{margin-top:auto} body.strat #bar [data-sheet="log"],body.strat #bar [data-sheet="set"]{min-height:3.2rem} body.strat #bar [data-sheet="log"] .ic,body.strat #bar [data-sheet="set"] .ic{width:1.3rem;height:1.3rem}
+  body.strat #bar #playBtn,body.strat #bar #date,body.strat #bar #speedBtn,body.strat #bar .sep,body.strat #bar #warBtn{display:none}
+  body.strat #dock #sheet{box-sizing:border-box;position:fixed;left:var(--rail);top:calc(var(--hud-h) + var(--sat) + .5rem);bottom:0;max-height:none;height:auto;width:var(--side);border-radius:0;border:0;border-right:1px solid rgba(201,164,74,.35);box-shadow:.4rem 0 1.4rem rgba(0,0,0,.55);padding:.7rem .9rem 1rem}
+  body.strat #dock{align-items:flex-start;padding-left:calc(var(--rail) + .6rem)} body.strat.has-sheet #dock{padding-left:calc(var(--rail) + var(--side) + .6rem)}
+  body.strat #strip{margin-bottom:calc(var(--abh, 4.6rem) + .25rem);max-width:min(40rem, calc(100vw - var(--rail) - 18rem));justify-content:flex-start}
+  body.strat.has-sheet #armybar,body.strat.has-sheet #armypanel{left:calc(var(--rail) + var(--side) + .6rem);max-width:calc(100vw - var(--rail) - var(--side) - 22.2rem)}
+  body.strat.has-sheet #strip{max-width:min(40rem, calc(100vw - var(--rail) - var(--side) - 22.2rem))}
+  body.strat #alerts{left:calc(var(--rail) + .6rem);right:auto;top:calc(var(--hud-h) + var(--sat) + 1.9rem);flex-direction:row;max-width:50vw} body.strat.has-sheet #alerts{left:calc(var(--rail) + var(--side) + .6rem)}
+}
+/* meldingen als ronde knoppen */
+body.strat .al{position:relative;width:2.7rem;height:2.7rem;min-width:2.7rem;padding:0;border-radius:50%;background:radial-gradient(circle at 50% 35%, #3A3C2E, #1B1C15);border:2px solid var(--ac,#8E7330);box-shadow:0 .2rem .6rem rgba(0,0,0,.55)}
+body.strat .al .ic{width:1.35rem;height:1.35rem} body.strat .al b{position:absolute;right:-.35rem;top:-.35rem;min-width:1.2rem;height:1.2rem;display:grid;place-items:center;border-radius:.6rem;background:var(--ac,#8E7330);color:#14130C;font:700 .74rem var(--f-ui);padding:0 .2rem} body.strat .al.war{animation:none}
+
+/* eerste stappen: kaartje onderin en een lichtring om waar je moet tikken */
+#strip .fsc{gap:.6rem} .fsc .fig{width:2.9rem;height:2.5rem;margin:-.35rem 0} .fsc .dots{display:inline-flex;gap:.25rem} .fsc .dots i{width:.5rem;height:.5rem;border-radius:50%;background:var(--a3)} .fsc .dots i.ok{background:var(--ok)} .fsc .dots i.on{background:var(--accent)} .fsc .btn{margin-left:auto}
+@keyframes fsring{50%{box-shadow:inset 0 0 0 2px var(--accent), 0 0 .9rem rgba(226,196,106,.55)}}
+body.fsc-tijd #playBtn,body.fsc-prod #bar [data-sheet="prod"],body.fsc-prod .tt[data-cmd="rq:inf"],body.fsc-war #strip [data-act^="just:"],body.fsc-plan #armybar .ac:not(.nav):not(.plus):not(.leeg),body.fsc-plan #armypanel .o-att{animation:fsring 1.5s ease-in-out infinite}
+
+/* vredesconferentie op telegrampapier: tegels en tekens in plaats van zinnen */
+.cfp{display:flex;align-items:center;gap:.5rem;font:600 1.05rem var(--f-ui)} .cfp .ic{width:1.15rem;height:1.15rem;color:var(--accent)!important} .cfp .meter{flex:1}
+.cfv{display:grid;grid-template-columns:repeat(3,1fr);gap:.35rem} .cfv .btn{flex-direction:column;gap:.2rem;padding:.45rem .2rem;min-height:3.3rem;justify-content:center} .cfv .btn .ic{width:1.4rem;height:1.4rem}
+.cfg{display:grid;grid-template-columns:repeat(4,1fr);gap:.35rem}
+.cft{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.2rem;min-height:3.4rem;padding:.4rem .1rem .3rem;border:1px solid var(--a3);border-radius:var(--r-m);background:var(--a1);color:var(--ink);cursor:pointer;font:500 .8rem var(--f-ui);letter-spacing:.02em}
+.cft .ic{width:1.5rem;height:1.5rem} .cft i{position:absolute;right:.25rem;top:.15rem;font:600 .8rem var(--f-ui);color:var(--accent)} .cft:hover:not(:disabled){background:var(--a2);border-color:var(--a4)}
+.cft.on{border-color:var(--accent);background:rgba(201,164,74,.35);box-shadow:inset 0 0 0 1px var(--accent)} .cft:disabled{opacity:.38;cursor:not-allowed}
+.cfr{display:flex;flex-wrap:wrap;gap:.3rem;padding-top:.45rem;border-top:1px solid var(--a3)} #card .cfr .chip2{background:var(--a2);font:600 .92rem var(--f-ui);padding:.18rem .5rem} body.strat #card .cfoot{bottom:-.55rem;margin:0 -.65rem -.55rem;padding:.5rem .65rem .55rem} #card .cfr .good{color:var(--ok)} #card .cfr .hot{color:#8F2A1E;background:rgba(170,50,30,.16)}

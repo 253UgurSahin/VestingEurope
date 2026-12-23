@@ -5,7 +5,7 @@ addEventListener('wheel', e => { if(e.ctrlKey) e.preventDefault(); }, {passive:f
 addEventListener('keydown', e => { if((e.ctrlKey || e.metaKey) && ['+', '=', '-', '_', '0'].includes(e.key)) e.preventDefault(); }, true);
 for(const ev of ['gesturestart', 'gesturechange', 'gestureend']) addEventListener(ev, e => e.preventDefault(), {passive:false});
 addEventListener('touchmove', e => { if(e.touches && e.touches.length > 1 && !e.target.closest('#stage')) e.preventDefault(); }, {passive:false});
-{ let lastT = 0; addEventListener('touchend', e => { const t = performance.now(); if(t - lastT < 320 && !e.target.closest('#stage, input, textarea')) e.preventDefault(); lastT = t; }, {passive:false}); }
+{ let lastT = 0; addEventListener('touchend', e => { const t = performance.now(); if(t - lastT < 320 && !e.target.closest('#stage, input, textarea, button, a, label, summary, [data-cmd], [data-go], [data-nopt]')) e.preventDefault(); lastT = t; }, {passive:false}); }   // niet op knoppen: daar moet elke snelle tik tellen (vijf keer Infanterie is vijf divisies)
 const SVGNS = 'http://www.w3.org/2000/svg';
 
 /* ================= kaarten ================= */
@@ -13,6 +13,23 @@ const MAPS = { europe:{file:'europe.json', hd:'europe-hd.json', name:'Europa', t
 let MAPNAME = null, DATA = null, P = {}, ADJ = {}, CN = {}, PIDS = [], CIDS = [], CPROV = {}, W = 1150, H = 950, KM = 4.37, TM = 1;
 let STAR = {}, CITY = {}, STARP = [];
 let LONG = new Set();   // lange zeeroutes (oceaanoversteek)
+/* ---- maten: de spelregels zijn afgesteld op een kaart met grotere provincies (n0 = zoveel had een land er daar, s0 = hun sterren samen) ----
+   SW[p]  hoeveel van die sterren een provincie waard is: een stad telt drie keer en een hoofdstad of wereldstad vijf keer zo zwaar als platteland; per land samen s0
+   PW[p]  hoeveel oude provincies dat zijn (per land samen n0)
+   FFAC   zoveel meer provincies liggen er langs hetzelfde stuk front, en zoveel meer stappen is het naar dezelfde plek
+   DIVF   zoveel meer divisies heeft iedereen, voor evenveel geld en bevolking: anders staat het langere front leeg */
+let SW = {}, PW = {}, FFAC = 1, DIVF = 1;
+const STER_W = [0, 1, 3, 5], stap = n => Math.round(n*FFAC), dvs = n => Math.max(1, Math.round(n*DIVF));   // n stappen of n divisies van de oude maat
+const oudN = ps => { let s = 0; for(const p of ps) s += PW[p]; return s; };   // zoveel oude provincies zijn dit
+function setSizes(){
+  SW = {}; PW = {}; let n0 = 0;
+  for(const c of CIDS){
+    const L = CPROV[c], n = CN[c].n0 || L.length; let w = 0, st = 0; for(const p of L){ w += STER_W[STAR[p]]; st += STAR[p]; }
+    const s0 = CN[c].s0 || st; n0 += n; for(const p of L){ SW[p] = STER_W[STAR[p]]*s0/w; PW[p] = STER_W[STAR[p]]*n/w; }
+  }
+  const f = PIDS.length/Math.max(1, n0); FFAC = Math.sqrt(f); DIVF = Math.round(10*Math.pow(f, 0.36))/10;
+  TM = MAPS[MAPNAME].tm*Math.pow(FFAC, 0.7);   // elke stap kost ook wachttijd (aankomen, hergroeperen, opnieuw aanvallen). Met meer stappen naar dezelfde plek marcheert iedereen sneller, anders duurt dezelfde oorlog bijna twee keer zo lang
+}
 let PPOP = {}, TER = {}, RIV = {}, CAPS = new Set(), SEA = new Set(), JIT = {}, MAJORS = new Set(), ROUTES = [], RTOUCH = {};
 const CACHE = {};
 const ek = (a,b) => a < b ? a+'|'+b : b+'|'+a;
@@ -44,7 +61,7 @@ function loadHD(name){
 }
 function useHD(name){
   if(MAPNAME !== name) return;
-  HD = HDCACHE[name]; HDP = {}; HDO = {}; HDCH = {}; HDM = new DOMMatrix([HD.g, 0, 0, HD.g, 0, 0]);
+  HD = HDCACHE[name]; HDP = {}; HDO = {}; HDCH = {}; DUNHD = null; HDM = new DOMMatrix([HD.g, 0, 0, HD.g, 0, 0]);
   if(V.k < 0.8) baseDirty = true;
   // paden alvast in kleine porties opbouwen, zodat inzoomen later niet hapert
   const hd = HD, todo = PIDS.slice(), todoC = Object.keys(HD.o);
@@ -54,7 +71,7 @@ function useHD(name){
     while(todo.length && performance.now() - t < 6) hdPath(todo.pop());
     // daarna de landsgrenzen in stukjes (voor snel bijwerken na een verovering)
     while(!todo.length && todoC.length && performance.now() - t < 6){ const c = todoC.pop(); HDCH[c] ||= chunksOf(parseRings(HD.o[c][0]), 0, HD.g); }
-    if(todo.length || todoC.length) setTimeout(step, 30);
+    if(todo.length || todoC.length) setTimeout(step, 30); else dunBouw(true);
   };
   setTimeout(step, 300);
 }
@@ -74,16 +91,16 @@ function hdOutline(ctx, x0, y0, x1, y1){
 }
 function setMap(name, d){
   MAPNAME = name; DATA = d; HD = null; HDP = {}; HDO = {}; P = d.provinces; ADJ = d.adj; CN = d.countries;
-  PIDS = Object.keys(P); CIDS = Object.keys(CN); W = d.w; H = d.h; KM = d.kmpx; TM = MAPS[name].tm; ROUTES = d.routes;
+  PIDS = Object.keys(P); CIDS = Object.keys(CN); W = d.w; H = d.h; KM = d.kmpx; ROUTES = d.routes;
   CPROV = {}; CIDS.forEach(c => CPROV[c] = []); PIDS.forEach(p => CPROV[P[p].c].push(p));
-  PPOP = {}; PIDS.forEach(p => PPOP[p] = CN[P[p].c].pop / CPROV[P[p].c].length);   // bevolking per provincie
   TER = d.ter || {}; RIV = {}; for(const [a, b, sz] of (d.riv || [])) RIV[ek(a, b)] = sz;   // terrein en rivierovergangen
   CAPS = new Set(CIDS.map(c => CN[c].cap));                                                   // hoofdsteden = stad
   STAR = {}; CITY = d.city || {};                                                             // sterren: steden die tellen voor de overgave
   for(const p of PIDS) STAR[p] = (d.st && d.st[p]) || 1;
   for(const c of CIDS) STAR[CN[c].cap] = 3;
   STARP = PIDS.filter(p => STAR[p] >= 2);
-  initSlots();
+  setSizes(); initSlots();
+  PPOP = {}; for(const c of CIDS){ const n = CN[c].n0 || CPROV[c].length; for(const p of CPROV[c]) PPOP[p] = CN[c].pop*PW[p]/n; }   // bevolking per provincie: de meesten wonen in de stad
   SEA = new Set(ROUTES.map(r => ek(r[0], r[1])));
   LONG = new Set(ROUTES.filter(r => Math.hypot(r[4]-r[2], r[5]-r[3]) * d.kmpx > 500).map(r => ek(r[0], r[1])));
   RTOUCH = {}; ROUTES.forEach((r,i) => { (RTOUCH[r[0]] ||= []).push(i); (RTOUCH[r[1]] ||= []).push(i); });
