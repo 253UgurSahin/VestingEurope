@@ -121,3 +121,29 @@ test('strategie: de generaal laat legers niet pendelen', { timeout: 120000 }, as
       G.day++; dailyTick(); while(G.cards && G.cards.length) resolveCard(G.cards[0].k === 'surr' ? 'conf' : G.cards[0].k === 'conf' ? 'sign' : 'no'); } } return [stap, pendel]; })()`);
   assert.ok(r[0] > 500, 'er wordt gereden ' + r); assert.ok(r[1] <= 1, 'niemand pendelt ' + r); assert.deepEqual(errors, []);
 });
+
+test('Makkelijk: reservisten als je vijanden sterker zijn, hooguit eens in de 45 dagen en nooit boven de legerlimiet; hogere niveaus krijgen niets', async t => {
+  const { errors, ev } = await open(t); const erbij = `(()=>{ const n = UBY.nl.length; noodTick(); buildIdx(); return UBY.nl.length - n; })()`;
+  await ev(begin('nl', 0, 'easy')); assert.equal(await ev(erbij), 0, 'in vrede komt er niemand');
+  await ev(`declare('de', 'nl')`); const a = await ev(erbij); assert.ok(a >= 4, 'reservisten: ' + a); assert.match(await ev(meldingen), /Reservisten: \d+ divisies extra tegen Duitsland/);
+  assert.equal(await ev(erbij), 0, 'niet twee keer achter elkaar'); assert.ok(await ev(`(()=>{ G.day += 45; G.units = G.units.filter(u => u.c !== 'nl' || u.id % 3 === 0); buildIdx(); return ${erbij}; })()`) > 0, 'na 45 dagen weer');
+  const vol = await ev(`(()=>{ for(let i = 0; i < 12; i++){ G.day += 45; noodTick(); buildIdx(); } return [UBY.nl.length, armyCap('nl')]; })()`); assert.ok(vol[0] <= vol[1], JSON.stringify(vol));
+  // veel sterker dan de vijand: geen hulp nodig
+  await ev(begin('de', 0, 'easy')); assert.equal(await ev(`(()=>{ declare('de', 'dk'); const n = UBY.de.length; noodTick(); buildIdx(); return UBY.de.length - n; })()`), 0);
+  // Normaal en hoger, of een eigen spel zonder voordeel: geen vangnet
+  for(const n of [1, 2, 3]){ await ev(begin('nl', n)); assert.equal(await ev(`(()=>{ declare('de', 'nl'); return ${erbij}; })()`), 0, 'niveau ' + n); }
+  await ev(`newGame('nl', 0, {help:-1, ai:0})`); assert.equal(await ev(`(()=>{ buildIdx(); declare('de', 'nl'); return ${erbij}; })()`), 0, 'eigen spel zonder voordeel');
+  assert.deepEqual(errors, []);
+});
+
+test('Makkelijk is te winnen: met alleen de generaal en steeds de zwakste buur aanvallen overleeft een klein en een groot land drie jaar en groeit het flink', async t => {
+  const { errors, ev } = await open(t);
+  for(const land of ['nl', 'tr']){
+    await ev(begin(land, 0, 'easy')); const start = await ev(`owned('${land}').length`);
+    for(let d = 0; d < 1095 && !await ev('G.won'); d += 15) await ev(`(()=>{ for(let i = 0; i < 15 && !G.over && !G.won; i++){
+      while(G.cards && G.cards.length){ const k = G.cards[0].k; resolveCard(k === 'surr' ? 'conf' : k === 'conf' ? 'sign' : k === 'arm' ? 'yes' : 'no'); }
+      moveUnits(1); G.day++; dailyTick(); if(G.day % 5 === 0 && !enemiesOf('${land}').length && !ezG().atk){ const l = ezNbrs().filter(x => !ezCanAtk(x)).sort((a, b) => ezFoe(a)[0] - ezFoe(b)[0]); if(l.length && ezFoe(l[0])[0] < .95) ezAttack(l[0]); } } })()`);
+    const r = await ev(`({n:owned('${land}').length, over:G.over, won:G.won, dag:G.day})`); assert.ok(r.won || !r.over && r.n >= Math.max(1.8*start, 90), land + ' ' + start + ' ' + JSON.stringify(r));
+  }
+  assert.deepEqual(errors, []);
+});

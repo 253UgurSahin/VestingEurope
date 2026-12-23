@@ -72,6 +72,7 @@ De scripts zijn gewone (geen module-)scripts die in deze volgorde laden en elkaa
 ## Opties bij een nieuw spel
 
 - **Startjaar** (Europa): 1936, of 1939 na de Anschluss, München en de inname van Albanië (grenzen bij benadering). Een spel vanaf 1939 heeft zijn eigen records.
+- **Makkelijk is echt makkelijk**: de computerlanden zijn zwakker, vormen zelden een coalitie en vallen je minder snel aan. Zijn je vijanden samen toch sterker dan jij, of raak je eigen land kwijt, dan krijg je hooguit eens in de 45 dagen gratis reservisten. Je wint met 30% van Europa. De andere niveaus hebben dit vangnet niet.
 - **Eigen spel**: bovenop het niveau kies je jouw voordeel (geen, standaard, groot) en de tegenstand (zwakker, standaard, sterker). Met groot voordeel of zwakkere tegenstand telt je score niet voor de records.
 - **Opslaan als bestand**: Menu → *Bewaar als bestand*; in het hoofdmenu *Spel laden uit bestand*. Handig voor een ander apparaat of als de browser zijn gegevens wist. Tekst uit een geladen bestand wordt opgeschoond.
 - **Toetsenbord op de kaart**: pijltjes kiezen een provincie, Enter selecteert of geeft een bevel, plus en min zoomen.

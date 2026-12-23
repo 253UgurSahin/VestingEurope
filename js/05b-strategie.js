@@ -9,8 +9,8 @@
    - Economie (aiLegerEis) en front (aiEerst, aiKetel, aiHals, aiHulp): wanneer fabrieken en wanneer soldaten, tegen wie eerst, omsingelen zonder zelf
      omsingeld te raken, en hulp sturen naar wie aangevallen wordt. */
 const KAR = {a:['zwaard', 'Aanvaller', 'valt vaker en eerder aan'], v:['schild', 'Verdediger', 'valt zelden aan, sluit zich snel aan bij een coalitie'], s:['oog', 'Sluw', 'slaat toe als een ander het druk heeft']};
-const VB_VAN = [25, 25, 20, 16], VB_MAX = [4, 5, 6, 8], VB_KANS = [.7, .7, .8, .9], VB_TROUW = [.8, .9, 1, 1], VB_SLAG = [1.2, 1.2, 1.1, 1], VB_DAGEN = 30;   // per niveau: vanaf hoeveel vrees, hoeveel leden, kans per maand, hulp bij een aanval, benodigde overmacht
-const AI_EIS = [1.3, 1.2, 1.15, 1.1];   // hoeveel sterker een land wil zijn voor het een ander computerland aanvalt (voor jou: prey en fear in DIFF, met een bonus voor kleine landen). Gemeten over 160 oorlogen: vanaf 1,1 lukt een voorbereide aanval vrijwel altijd, tenzij een derde land zich ermee bemoeit
+const VB_VAN = [45, 25, 20, 16], VB_MAX = [3, 5, 6, 8], VB_KANS = [.4, .7, .8, .9], VB_TROUW = [.3, .9, 1, 1], VB_SLAG = [1.6, 1.2, 1.1, 1], VB_DAGEN = 30;   // per niveau: vanaf hoeveel vrees, hoeveel leden, kans per maand, hulp bij een aanval, benodigde overmacht
+const AI_EIS = [1.6, 1.2, 1.15, 1.1];   // hoeveel sterker een land wil zijn voor het een ander computerland aanvalt (voor jou: prey en fear in DIFF, met een bonus voor kleine landen). Gemeten over 160 oorlogen: vanaf 1,1 lukt een voorbereide aanval vrijwel altijd, tenzij een derde land zich ermee bemoeit
 const aiKr = c => Math.max(1, armyPow(c)*meB(c)), aiDeel = c => owned(c).length/PIDS.length, aiKar = c => nat(c).kar || 's';   // kracht zoals het leger echt vecht: op lagere niveaus krijg jij een bonus
 const bondVan = c => (G.bond || []).find(b => b.l.includes(c)) || null, bondTegen = t => (G.bond || []).find(b => b.t === t) || null;   // de coalitie waar c in zit, en de coalitie tegen t
 const bondNm = l => l.length < 2 ? l.map(cname).join('') : l.slice(0, -1).map(cname).join(', ') + ' en ' + cname(l[l.length - 1]);

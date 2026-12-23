@@ -249,6 +249,7 @@ function peaceTick(){
   }
   nukeTick();
   udTick();
+  noodTick();
 }
 /* ================= reparaties: grondgebied, verdragen naast elkaar, herstel na ontmanteling, atoomproject ================= */
 // bij het begin van een oorlog: wat de ander op dat moment al heeft, hoort niet (meer) bij jouw grondgebied.
@@ -468,6 +469,14 @@ function udTick(){
   if(!k) return;
   for(let i = 0; i < k; i++){ const loc = spawnLoc(me, 'unit'); if(loc) spawn(me, 'inf', loc); }
   toast('Volksleger: ' + k + (k === 1 ? ' divisie' : ' divisies') + ' extra, omdat je land klein is', 'good', 'ud');
+}
+// Makkelijk: zijn je vijanden samen sterker dan jij, of raak je eigen land kwijt, dan komen er reservisten bij. Eén verkeerde oorlog kost zo niet meteen het hele spel.
+// Een vijand die ook tegen anderen vecht telt maar voor een deel mee. Boven de legerlimiet komt er niemand bij
+function noodTick(){
+  const om = D().nood, me = G.player; if(!om || G.day < (G.noodD || 0) || !alive(me)) return; const ens = enemiesOf(me); if(!ens.length) return;
+  let s = 0; for(const e of ens) s += aiKr(e)/enemiesOf(e).length; const cap = armyCap(me), vrij = cap - (UBY[me] || []).length; if(vrij < 2 || s < aiKr(me) && meterOf(me) < .1) return;
+  let k = 0; for(const n = Math.min(vrij, Math.max(4, Math.round(.2*cap))); k < n; k++){ const loc = spawnLoc(me, 'unit'); if(!loc) break; spawn(me, 'inf', loc); } if(!k) return;
+  G.noodD = G.day + om; toast('Reservisten: ' + k + (k === 1 ? ' divisie' : ' divisies') + ' extra tegen ' + bondKort(ens), 'good', 'nood');
 }
 // de bonus in getallen (voor het keuzescherm en het overzicht); ud = de factor van nu, of die bij de start
 function udFacts(c, ud, diff){

@@ -68,3 +68,9 @@ test('figuren: img/figuren.json is compleet en niet te groot', () => {
   for (const k of ['tank', 'kanon', 'aa', 'truck', 'boot', 'kon', 'fi', 'cas', 'bo', 'dd', 'cr', 'bb', 'sub', 'scherm', 'man']) { const m = j.mod[k]; assert.ok(m && m.n > 50, k); assert.equal(m.p.length, m.n*6, k + ': elke hoek heeft een plek'); assert.equal(m.m.length, m.n*2, k); assert.equal(m.a.length, m.n, k); }
   assert.ok(kB < 160, 'ingepakt ' + kB.toFixed(0) + ' kB');
 });
+
+test('een groep die van samenstelling verandert: een soldaat krijgt nooit de kijkrichting van het voertuig dat er eerst stond', async t => {
+  const { errors, ev } = await open(t);
+  assert.equal(await ev(`(()=>{ for(let v = -1; v < 16; v++) for(let a = -7; a < 7; a += .1) for(const n of [8, 16]){ const r = bwRi(a, n, v); if(!(Number.isInteger(r) && r >= 0 && r < n)) return [a, n, v, r].join(' '); } return 'goed'; })()`), 'goed');
+  assert.deepEqual(errors, []);
+});

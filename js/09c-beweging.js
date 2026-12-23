@@ -37,8 +37,8 @@ function bwDraw(ctx, k, i, col, x, y, u){
   ctx.drawImage(s, x - B[2]*w, y - B[3]*w, w, w); return true;
 }
 const BW2 = Math.PI*2, bwMod = (a, n) => ((a % n) + n) % n, bwZacht = (ms, dt) => 1 - Math.exp(-dt/ms);
-// hoek op het scherm → nummer van het plaatje; v = het vorige nummer (pas wisselen als het echt nodig is, anders trilt hij tussen twee richtingen)
-const bwRi = (a, n, v) => { const q = bwMod(a*n/BW2, n); if(v >= 0){ const d = Math.abs(q - v); if(Math.min(d, n - d) < .7) return v; } return Math.round(q) % n; };
+// hoek op het scherm → nummer van het plaatje; v = het vorige nummer (pas wisselen als het echt nodig is, anders trilt hij tussen twee richtingen. Was hij net nog een voertuig (16 richtingen) en nu een soldaat (8), dan telt het vorige nummer niet)
+const bwRi = (a, n, v) => { const q = bwMod(a*n/BW2, n); if(v >= 0 && v < n){ const d = Math.abs(q - v); if(Math.min(d, n - d) < .7) return v; } return Math.round(q) % n; };
 const bwDraai = (a, b, f) => a + (bwMod(b - a + Math.PI, BW2) - Math.PI)*f;
 // punt van de loop: mx vooruit en my omhoog (modeleenheden), bij richting a op het scherm. Geeft de plek op de grond eronder, en hoe hoog hij is
 const bwMond = (x, y, u, a, mx, my) => { const c = Math.cos(a), s = Math.sin(a), h = Math.hypot(c, s/BWSP); return [x + c*mx/h*u, y + s*mx/h*u, my*u]; };

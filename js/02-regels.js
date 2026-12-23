@@ -136,8 +136,8 @@ const SPECIALS = {
 // moeilijkheid: alle AI-voordelen staan open en bloot in het startmenu
 const DIFF = [
   // pp/need/coal/grace/decl/thr: de AI · prey/fear: hoeveel sterker een land wil zijn voor het jou aanvalt, en als je te groot wordt (de rest van de computerstrategie staat in 05b-strategie.js)
-  // me*: jouw land (productie, legerlimiet, gevechtskracht) · ae: hoe snel buren schrikken · win: deel van de kaart voor de overwinning
-  {name:'Makkelijk', pp:0.75, need:1.5, coal:0.12, grace:300, decl:0.5, thr:75, mePp:1.35, meCap:1.6, meCbt:1.35, aiCap:0.9, meSurr:0.25, integ:180, occ:0.5, ae:0.6, win:0.35, prey:1.9, fear:1.4, desc:'Jij +35% productie, +60% leger, +35% gevechtskracht, veroverd land na een half jaar geïntegreerd · AI −25% productie, −10% leger, kleine coalities als je hard groeit · winnen: 35% van Europa, 11% van de wereld'},
+  // me*: jouw land (productie, legerlimiet, gevechtskracht) · ae: hoe snel buren schrikken · win: deel van de kaart voor de overwinning · nood: om de hoeveel dagen er reservisten komen als het misgaat (noodTick)
+  {name:'Makkelijk', pp:0.6, need:1.7, coal:0.08, grace:420, decl:0.35, thr:95, mePp:1.5, meCap:1.8, meCbt:1.5, aiCap:0.8, meSurr:0.35, integ:180, occ:0.5, ae:0.5, win:0.3, prey:2.6, fear:2.2, nood:45, desc:'Jij +50% productie, +80% leger, +50% gevechtskracht, gratis reservisten als je vijanden sterker zijn, veroverd land na een half jaar geïntegreerd · AI −40% productie, −20% leger, zelden een coalitie · winnen: 30% van Europa, 9% van de wereld'},
   {name:'Normaal',   pp:1.0,  need:1.3, coal:0.3,  grace:150, decl:1,   thr:55, mePp:1.1,  meCap:1.2, meCbt:1.1,  meSurr:0.1, integ:270, occ:0.35, ae:1,   win:0.5, prey:1.6, fear:1.2, desc:'Jij +10% productie en gevechtskracht, +20% leger · coalities als je hard groeit of bij 55 agressie · winnen: helft van Europa, 15% van de wereld'},
   {name:'Moeilijk',  pp:1.25, need:1.2, coal:0.45, grace:90,  decl:1.3, thr:48, mePp:1,    meCap:1,   meCbt:1,    ae:1.15, win:0.6, prey:1.4, fear:1.1, desc:'AI +25% productie · grotere coalities, ook bij 48 agressie · winnen: 60% van Europa, 18% van de wereld'},
   {name:'Zwaar',     pp:1.5,  need:1.1, coal:0.6,  grace:45,  decl:1.6, thr:40, mePp:1,    meCap:1,   meCbt:1,    ae:1.3, win:0.75, prey:1.25, fear:1, desc:'AI +50% productie · grote coalities, ook bij 40 agressie · winnen: driekwart van Europa, 23% van de wereld'}
@@ -205,7 +205,7 @@ const optClean = v => (v === 1 || v === -1) ? v : 0;
 function optDiff(b){
   const o = G && G.opt; if(!o || (!o.help && !o.ai)) return b;
   const d = Object.assign({}, b);
-  if(o.help < 0){ d.mePp = 1; d.meCap = 1; d.meCbt = 1; }
+  if(o.help < 0){ d.mePp = 1; d.meCap = 1; d.meCbt = 1; d.nood = 0; }
   else if(o.help > 0){ d.mePp = (b.mePp || 1) + 0.3; d.meCap = (b.meCap || 1) + 0.3; d.meCbt = (b.meCbt || 1) + 0.2; }
   if(o.ai) d.pp = b.pp * (o.ai > 0 ? 1.25 : 0.8);
   return d;
