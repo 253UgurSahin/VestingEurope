@@ -89,11 +89,17 @@ async function loadSaved(s0){
   }catch(err){ UI.loading = false; toast('Opgeslagen spel kon niet worden geladen', 'war'); renderAll(); }
 }
 /* een spel als bestand bewaren en weer laden (voor als de browser zijn gegevens wist, of op een ander apparaat) */
+let DL = null;   // in een claude.ai-pagina mag alleen het platform zelf een bestand aanbieden
+if(window.claude?.use) window.claude.use('downloads').then(d => { DL = d; }).catch(() => {});
 function exportGame(){
   if(!G) return;
   try{
     const name = 'vesting-europa-' + G.player + '-dag' + Math.floor(G.day) + '.json';
     const body = JSON.stringify({app:'vesting-europa', format:1, exported:new Date().toISOString(), map:MAPNAME, G});
+    if(window.claude?.use){
+      if(!DL){ toast('Bewaren als bestand kan op deze pagina niet. Je spel blijft wel op dit apparaat bewaard', 'war'); return; }
+      DL.save({filename:name, data:body}).then(() => toast('Spel bewaard als bestand: ' + name, 'good')).catch(() => toast('Niet bewaard als bestand', 'war')); return;
+    }
     const url = URL.createObjectURL(new Blob([body], {type:'application/json'}));
     const a = document.createElement('a');
     a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
@@ -176,7 +182,7 @@ new ResizeObserver(() => { measure(); sizeCanvases(); if(DATA){ clampView(); app
 if(document.fonts && document.fonts.ready) document.fonts.ready.then(() => { baseDirty = true; overDirty = true; });
 
 // offline spelen en installeren: alleen waar service workers bestaan (https of localhost); in een claude.ai-pagina bestaan ze niet
-if('serviceWorker' in navigator && (location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname))) addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
+if(!window.claude && 'serviceWorker' in navigator && (location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname))) addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
 
 window.claude?.hot?.snapshot(() => ({G, V:{...V}, map:MAPNAME, diff:UI.diff}));
 async function boot(data){
