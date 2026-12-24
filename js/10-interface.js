@@ -338,8 +338,8 @@ function renderSheet(){
   const h = cmdSheetH(UI.sheet); if(h == null){ UI.sheet = null; el.hidden = true; sheetSig = ''; return; }
   if(h === sheetSig || drukt(el)) return;
   sheetSig = h;
-  const st = el.scrollTop;
-  vulIn(el, h); fuxTitles(el); el.hidden = false; el.scrollTop = st;
+  const st = el.scrollTop, rij = el.querySelector('.rqs.vast'), sl = rij ? rij.scrollLeft : 0;
+  vulIn(el, h); fuxTitles(el); el.hidden = false; el.scrollTop = st; if(sl && el.querySelector('.rqs.vast')) el.querySelector('.rqs.vast').scrollLeft = sl;
 }
 $('sheet').addEventListener('change', e => {
   const i = e.target.closest('[data-set]'); if(!i) return;
@@ -643,9 +643,9 @@ function renderCard(){
   }
   const cd = G.cards[0], me = G.player, e = cd.e;
   if(e && (!alive(e) || !atWar(me, e))){ G.cards.shift(); UI.conf = null; cardSig = ''; renderCard(); return; }
-  if(cd.dip && !dipCardOk(cd)){ G.cards.shift(); cardSig = ''; renderCard(); return; }
+  if(cd.dip && !dipCardOk(cd) || cd.k === 'geb' && !gebOk(cd)){ G.cards.shift(); cardSig = ''; renderCard(); return; }
   if(cd.k === 'mysurr' && !enemiesOf(me).length){ G.cards.shift(); cardSig = ''; renderCard(); return; }   // verouderde capitulatiekaart (de oorlog is al voorbij)
-  if(NET.rol !== 'gast' && !ntfUrg(cd) && G.day - (cd.day || 0) > NTF_TTL){ logAdd('Niet beantwoord, vervallen: ' + (cd.dip ? 'voorstel van ' + cname(cd.x) : cd.k === 'arm' ? 'wapenstilstand met ' + cname(e) : 'aanbod van ' + cname(e)), '', 'ntfx'); resolveCard('no'); cardSig = ''; renderCard(); return; }
+  if(NET.rol !== 'gast' && !ntfUrg(cd) && G.day - (cd.day || 0) > NTF_TTL){ if(cd.k !== 'geb') logAdd('Niet beantwoord, vervallen: ' + (cd.dip ? 'voorstel van ' + cname(cd.x) : cd.k === 'arm' ? 'wapenstilstand met ' + cname(e) : 'aanbod van ' + cname(e)), '', 'ntfx'); resolveCard('no'); cardSig = ''; renderCard(); return; }
   const mini = !ntfUrg(cd) && !cd.open;
   if(G.cardPause && !cardBlock()){ G.cardPause = false; if(!(G.won && UI.winShown)) G.paused = false; }
   if(cd.k === 'conf' && !UI.conf) UI.conf = confInit(e);
@@ -655,7 +655,7 @@ function renderCard(){
   const opt = (k, icon, t, sub, cls) => '<button class="copt ' + (cls || '') + '" data-c="' + k + '">' + ic(icon) + '<span><b>' + t + '</b><small>' + sub + '</small></span></button>';
   const nm = e ? esc(cname(e)) : '';
   let h = '';
-  if(cd.dip) h = dipCardH(cd, head, opt); else
+  if(cd.dip) h = dipCardH(cd, head, opt); else if(cd.k === 'geb') h = gebH(cd, head); else
   if(cd.k === 'surr'){
     const occ = occBy(me, e), kills = (G.kill || {})[me + '>' + e] || 0;
     h = head('vlag', nm + ' biedt overgave aan', 'Het leger legt de wapens neer · ' + fmtDate(G.day), 'win')

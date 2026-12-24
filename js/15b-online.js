@@ -146,12 +146,12 @@ const nN = v => Number.isSafeInteger(v) && v >= 0, nP = v => typeof v === 'strin
 const nS = (...l) => v => l.includes(v), nK = o => v => typeof v === 'string' && hasK(o, v), nO = f => v => v == null || f(v);
 const NETA = {
   plan:[[nN, nS('att', 'def', 'vrij', 'zelf'), nO(nP)], 1], opt:[[nN, nS('bz', 'pa', 'ro', 'wait'), nB], 1], go:[[nN], 0], halt:[[nN], 1], neu:[[nO(nL)], 1], naar:[[nN, nL], 1], split:[[nN], 1], bij:[[nN], 1], baas:[[nN], 0], vrij:[[nL], 1], red:[[nN], 0],
-  rq:[[v => typeof v === 'string' && (hasK(SHIPC, v) || hasK(ITEMS, v)), nO(nN), v => nN(v) && v >= 1 && v <= 5], 1], rqd:[[nN, nO(v => typeof v === 'string')], 1], bld:[[nK(BLD), nP], 1], bldd:[[nN, nO(nP)], 1], eco:[[nK(ECO)], 1], res:[[nK(RES)], 1], auto:[[nS('leger', 'prod', 'bld', 'res', 'act', 'vloot', 'air'), nB], 1], gen:[[nB], 1], los:[[nO(nN)], 1],
+  rq:[[v => typeof v === 'string' && (hasK(SHIPC, v) || hasK(ITEMS, v)), nO(nN), v => nN(v) && v >= 1 && v <= 20], 1], rqd:[[nN, nO(v => typeof v === 'string'), nO(v => nN(v) && v >= 1 && v <= 20)], 1], bld:[[nK(BLD), nP], 1], bldd:[[nN, nO(nP)], 1], eco:[[nK(ECO)], 1], res:[[nK(RES)], 1], auto:[[nS('leger', 'prod', 'bld', 'res', 'act', 'vloot', 'air'), nB], 1], gen:[[nB], 1], los:[[nO(nN)], 1],
   lucht:[[nK(AMODE)], 1], vloot:[v => nN(v[0]) && (v[1] === 'm' ? nK(NMODE)(v[2]) : v[1] === 'z' ? nN(v[2]) && v[2] < navZones().length : v[1] === 's' || v[1] === 'b'), 1],
-  spec:[v => nK(SPECIALS)(v[0]) && (v[0] === 'blitz' || v[0] === 'mobil' ? v[1] == null : nP(v[1])), 0], oorlog:[[nC], 0], breek:[[nC], 0], doel:[[nC], 0], deal:[[nC, nS('keep', 'white', 'give')], 0], atoom:[[], 0],
+  spec:[v => nK(SPECIALS)(v[0]) && (v[0] === 'blitz' || v[0] === 'mobil' ? v[1] == null : nP(v[1])), 0], oorlog:[[nC], 0], breek:[[nC], 0], doel:[[nC], 0], deal:[[nC, nS('keep', 'white', 'give')], 0], atoom:[[], 0], vraag:[[], 0],
   dip:[v => nS('imp', 'pact', 'pactx', 'access', 'accessx', 'ally', 'allyx', 'call', 'lend', 'ask', 'fab', 'loan', 'give', 'recall', 'dbrk')(v[0]) && nC(v[1]) && v[1] !== G.player && (v[0] === 'call' ? nC(v[2]) : v[0] === 'lend' ? nS('0', '10', '20', '30')(v[2]) : v[2] == null) && nO(nL)(v[3]), 0],
   halte:[[nL], 1], weg:[[nL], 0], spring:[[nL, nP], 0], vlieg:[[nL, nP], 1], loop:[[nL, nP], 1], pauze:[[nB], 1], tempo:[[v => nN(v) && v >= 1 && v <= 4], 1],
-  kaart:[[v => typeof v === 'string' && v.length < 60, nS('yes', 'no', 'conf', 'fight', 'back', 'sign', 'ok'), nO(x => typeof x === 'object' && Array.isArray(x.sel) && x.sel.every(nP) && Array.isArray(x.s) && x.s.length < 20)], 0]
+  kaart:[[v => typeof v === 'string' && v.length < 60, nS('yes', 'no', 'conf', 'fight', 'back', 'sign', 'ok', 'g0', 'g1', 'g2', 'g3'), nO(x => typeof x === 'object' && Array.isArray(x.sel) && x.sel.every(nP) && Array.isArray(x.s) && x.s.length < 20)], 0]
 };
 const netMag = (k, v) => { const c = hasK(NETA, k) ? NETA[k] : null; return !!c && Array.isArray(v) && (typeof c[0] === 'function' ? v.length < 6 && c[0](v) : v.length <= c[0].length && c[0].every((f, i) => f(v[i]))); };
 // op welke plek in een bevel een leger- of vlootnummer staat, en welke bevelen er een teruggeven (en voor welke keuze op het scherm)

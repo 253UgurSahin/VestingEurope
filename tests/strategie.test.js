@@ -18,10 +18,10 @@ test('wie te groot wordt krijgt een coalitie tegen zich: ze waarschuwen een maan
   const b = await ev(`(()=>{ const b = bondTegen('de'); return b && {l:b.l, go:b.go, bang:b.l.every(x => vbBang(x, 'de')), los:b.l.every(x => !atWar(x, 'de'))}; })()`);
   assert.ok(b && b.l.length >= 2 && b.l.length <= 3 && b.bang && b.los && b.go === null, JSON.stringify(b));
   // een zwakker doel: ze kiezen een dag, dertig dagen vooruit, en dat staat in beeld
-  const plan = await ev(`(()=>{ ${altijd}; G.units = G.units.filter(u => u.c !== 'de' || u.id % 6 === 0); buildIdx(); G.day = 235; bondTick(); const b = bondTegen('de'), D = dreiging(); return {go:b.go - G.day, D, just:b.l.filter(x => neighbors('de').includes(x)).map(x => G.aiJust[x] - G.day), oorlog:enemiesOf('de').length}; })()`);
-  assert.equal(plan.go, 30); assert.equal(plan.D.go, 30); assert.deepEqual(plan.D.l, b.l); assert.deepEqual(plan.D.los, [], 'leden staan niet ook nog eens los in de lijst'); assert.ok(plan.just.length && plan.just.every(x => x === 30)); assert.equal(plan.oorlog, 0);
+  const plan = await ev(`(()=>{ ${altijd}; G.units = G.units.filter(u => u.c !== 'de' || u.id % 6 === 0); buildIdx(); G.day = 235; bondTick(); const b = bondTegen('de'), D = dreiging(); return {go:b.go - G.day, D, just:b.l.filter(x => G.aiJust[x] != null).map(x => G.aiJust[x] - G.day), oorlog:enemiesOf('de').length}; })()`);
+  assert.equal(plan.go, 30); assert.equal(plan.D.go, 30); assert.deepEqual(plan.D.l, b.l); assert.deepEqual(plan.D.los, [], 'leden staan niet ook nog eens los in de lijst'); assert.deepEqual(plan.just, [30, 30], 'op Normaal vallen er hooguit twee tegelijk aan: de sterksten'); assert.equal(plan.oorlog, 0);
   // op die dag: allemaal tegelijk, en de tijd staat stil zodat je kunt reageren
-  const aanval = await ev(`(()=>{ ${altijd}; G.day = bondTegen('de').go; G.paused = false; const buur = bondTegen('de').l.filter(x => neighbors('de').includes(x)); bondTick(); return {buur, vij:enemiesOf('de'), coal:G.stats.coal, stil:G.paused, go:dreiging().go}; })()`);
+  const aanval = await ev(`(()=>{ ${altijd}; G.day = bondTegen('de').go; G.paused = false; const buur = sterkst(bondTegen('de').l.filter(x => neighbors('de').includes(x))).slice(0, 2); bondTick(); return {buur, vij:enemiesOf('de'), coal:G.stats.coal, stil:G.paused, go:dreiging().go}; })()`);
   assert.ok(aanval.buur.length && aanval.buur.every(x => aanval.vij.includes(x)), JSON.stringify(aanval)); assert.deepEqual([aanval.coal, aanval.stil, aanval.go], [1, true, null]);
   await play(ev, 10); assert.deepEqual(errors, []);
 });
@@ -148,16 +148,16 @@ test('vóór een aanval zie je wie er meedoet, en dat klopt met wat er dan gebeu
   const begin = () => `(()=>{ newGame('de', 1); onGameLoaded(true); G.paused = true; G.day = 60; G.prot = {pl:'fr'}; G.pact = {}; G.ally = {it:1}; G.truce = {}; G.bond = [{t:'de', l:['pl', 'cz', 'at', 'gr'], go:null, rust:9999}]; G.ae = {lt:95}; G.cards = []; dipChanged(); })()`;
   await ev(begin());
   const K = await ev(`(()=>{ const K = aanvalKijk('pl'); return {mee:K.mee.map(q => q[0]).sort(), boos:K.boos, bond:K.bond, al:K.al}; })()`);
-  assert.deepEqual(K, { mee: ['at', 'cz', 'fr'], boos: ['lt'], bond: ['it'], al: [] }, 'Griekenland zit in de coalitie maar grenst niet aan ons');
+  assert.deepEqual(K, { mee: ['cz', 'fr'], boos: ['lt'], bond: ['it'], al: [] }, 'Griekenland zit in de coalitie maar grenst niet aan ons, en op Normaal vechten er hooguit drie tegelijk tegen je: Oostenrijk is de zwakste');
   // een verdrag haalt een helper eruit, en een oorlog die al loopt zie je ook
   assert.deepEqual(await ev(`(()=>{ G.pact.fr = 999; G.wars[wk('ua', 'pl')] = 1; warsChanged(); dipChanged(); const K = aanvalKijk('pl'), r = [K.mee.map(q => q[0]).sort(), K.al]; delete G.pact.fr; delete G.wars[wk('ua', 'pl')]; warsChanged(); dipChanged(); return r; })()`), [['at', 'cz'], ['ua']]);
   // het scherm: de namen staan erbij, en de kaart kleurt mee
   await ev(`UI.info = CN.pl.cap; renderAll()`); await waitFor(page, `KIJKT === 'pl' && !!document.querySelector('#strip .kijk')`);
   const tx = await ev(`document.querySelector('#strip .kijk').textContent`);
-  for (const w of ['Helpt Polen', 'Frankrijk', 'Tsjechië', 'Oostenrijk', 'Wordt boos', 'Litouwen', 'Jouw bondgenoten', 'Italië', 'Zij samen']) assert.ok(tx.includes(w), 'mist ' + w + ': ' + tx);
+  for (const w of ['Helpt Polen', 'Frankrijk', 'Tsjechië', 'Wordt boos', 'Litouwen', 'Jouw bondgenoten', 'Italië', 'Zij samen']) assert.ok(tx.includes(w), 'mist ' + w + ': ' + tx);
   await ev(`UI.info = null; renderAll()`); await waitFor(page, 'KIJKT === null');
   // en dan echt aanvallen: precies die landen doen mee (de trouw van een coalitie is hier zeker, omdat het toeval vaststaat)
-  await ev(begin()); assert.deepEqual(await ev(`(()=>{ const r = Math.random; Math.random = () => 0; declare('de', 'pl'); Math.random = r; return enemiesOf('de').slice().sort(); })()`), ['at', 'cz', 'fr', 'pl']);
+  await ev(begin()); assert.deepEqual(await ev(`(()=>{ const r = Math.random; Math.random = () => 0; declare('de', 'pl'); Math.random = r; return enemiesOf('de').slice().sort(); })()`), ['cz', 'fr', 'pl']);
   assert.deepEqual(errors, []);
 });
 

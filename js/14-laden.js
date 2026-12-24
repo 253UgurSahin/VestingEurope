@@ -33,7 +33,7 @@ const G_LST = 'air battles tmpl cards obj lend armies off weak fleets rq bq log 
 function soortSchoon(g){
   const isO = v => !!v && typeof v === 'object' && !Array.isArray(v);
   for(const k of G_OBJ) if(g[k] !== undefined && !isO(g[k])) delete g[k]; for(const k of G_LST) if(g[k] !== undefined) Array.isArray(g[k]) ? g[k] = g[k].filter(x => k === 'tmpl' || k === 'newAch' ? x != null : isO(x)) : delete g[k];
-  if(g.obj) g.obj = g.obj.filter(o => hasK(DOELLOON, o.k) && (o.c == null || hasK(CN, o.c))); if(g.cards) g.cards = g.cards.filter(c => typeof c.k === 'string' && (c.e == null || hasK(CN, c.e)) && (c.p == null || hasK(P, c.p)));
+  if(g.obj) g.obj = g.obj.filter(o => hasK(DOELLOON, o.k) && (o.c == null || hasK(CN, o.c))); if(g.cards) g.cards = g.cards.filter(c => typeof c.k === 'string' && (c.e == null || hasK(CN, c.e)) && (c.x == null || hasK(CN, c.x)) && (c.y == null || hasK(CN, c.y)) && (c.p == null || hasK(P, c.p)));
   g.hold ||= {}; g.peaceCd ||= {}; if(g.stats) for(const k of ['lost', 'caps', 'coal', 'wins', ...Object.keys(g.stats)]) if(!Number.isFinite(g.stats[k])) g.stats[k] = 0;
   for(const k of ['ae', 'wg', 'aiJust', 'rel', 'relB', 'relM', 'pact', 'access', 'ally', 'prot', 'protD']) if(g[k]) for(const c in g[k]){ const v = g[k][c]; if(!hasK(CN, c) || !(k === 'relM' ? isO(v) : k === 'prot' ? hasK(CN, v) : Number.isFinite(v))) delete g[k][c]; }   // per land: een getal (dag of houding), behalve de redenen (relM) en de beschermheer (prot)
   const okT = t => isO(t) && hasK(CN, t.by) && Number.isFinite(t.day);   // vredesverdragen: per verliezer de laatste, met de vorige erachter

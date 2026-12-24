@@ -121,6 +121,7 @@ function alertsOf(){
   const me = G.player, n = nat(me), out = olKnop();
   const D = dreiging(); if(D.l.length) out.push({ic:'verbond', cls:'war', n:D.go != null ? D.go : null, dots:D.l.map(colorOf), c:D.l[0], t:vbTip(D) + '\nKlik: toon het eerste land'});
   for(const [x, d] of D.los) out.push({ic:'oorlog', cls:'war', n:d || null, dot:colorOf(x), c:x, t:cname(x) + ' bereidt een oorlog tegen je voor' + (d ? ' (nog ' + d + ' dagen)' : '') + '\nKlik: toon het land'});
+  if(rustNog()) out.push({ic:'schild', cls:'ok', n:rustNog(), t:'Hersteltijd: nog ' + rustNog() + ' dagen valt niemand je aan\nVal je zelf aan, dan vervalt dat'});
   for(const x in G.wg || {}) if(G.wg[x] >= G.day && CN[x] && alive(x) && !atWar(me, x)) out.push({ic:'vrede', cls:'ok', dot:colorOf(x), c:x, t:'Oorlogsdoel tegen ' + cname(x) + ' is klaar: nog ' + Math.ceil(G.wg[x] - G.day) + ' dagen geldig\nKlik: toon het land'});
   const mM = meterOf(me); if(mM >= 0.5) out.push({ic:'vlag', cls:'war', go:'info', t:'Je overgavemeter staat op ' + pct(mM) + '%: bij 100% moet je capituleren of doorvechten'});
   const oos = (UBY[me] || []).filter(u => SUP[u.loc] === 0);

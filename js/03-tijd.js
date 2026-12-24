@@ -92,7 +92,7 @@ function dailyTick(){
   wsTick();
   if(G.just && G.day >= G.just.until){ G.wg[G.just.c] = G.day + 180; toast('Oorlogsdoel tegen ' + cname(G.just.c) + ' klaar: 180 dagen geldig', 'good'); G.just = null; }
   if(G.day % 5 === 0){ coalitionCheck(); bondTick(); objCheck(); achCheck(); }
-  if(G.day % 10 === 0){ const me = G.player, war = enemiesOf(me).length > 0; for(const x in G.ae) G.ae[x] = Math.max(0, G.ae[x] - (war ? 1.5 : 3)); }
+  if(G.day % 10 === 0){ const me = G.player, war = enemiesOf(me).some(e => (G.aggr[wk(me, e)] || {}).a === me); for(const x in G.ae) G.ae[x] = Math.max(0, G.ae[x] - (war ? 1.5 : 3)); }
   buildIdx();
   airTick();
   battles();
@@ -104,6 +104,7 @@ function dailyTick(){
   if(G.over) return;
   peaceTick();   // lopende verdragen (ontwapening, herstel, grensstrook), atoomprojecten en kerndreiging
   buildIdx();
+  drukDag(); gebDag();   // rust na een oorlog, en gebeurtenissen met een keuze
   offDay();   // Commandant: aangekondigde offensieven van de vijand
   CIDS.forEach((c, i) => {
     if(!alive(c)) return;
@@ -750,7 +751,7 @@ function resolveCard(choice){
   const T = (cd.k === 'offer' || cd.k === 'demand' || cd.k === 'arm') && choice === 'yes' && atWar(me, e) ? cardTerms(cd) : null;   // vóór het wegleggen: de voorwaarden zoals ze op de kaart stonden
   G.cards.shift(); cardSig = '';
   const c = UI.conf; UI.conf = null;
-  if(cd.dip) dipResolve(cd, choice); else
+  if(cd.dip) dipResolve(cd, choice); else if(cd.k === 'geb') gebDoe(cd, choice); else
   if(cd.k === 'surr' && choice === 'fight' && atWar(me, e)) fightOn(e);
   else if(cd.k === 'conf' && choice === 'sign' && c) signConf(c);
   else if(cd.k === 'mysurr'){
@@ -849,6 +850,7 @@ const wgKlaar = c => G.wg[c] != null && G.wg[c] >= G.day;   // ligt er een geldi
 function declare(a, b, joining){
   if(atWar(a,b) || !alive(a) || !alive(b)) return;
   if(G.truce && truceLeft(a, b) > 0 && a !== G.player) return;   // bestand na capitulatie
+  if(b === G.player && !magMij(a, joining)) return;   // niet te veel tegelijk, en rust na een oorlog (05c-gebeurtenis.js)
   if(!dipOnDeclare(a, b, joining)) return;   // verdragen: de AI breekt ze niet, jij alleen tegen een zware prijs
   fxeBaseSplit(a, b);   // wat de ander bij het begin al heeft, hoort niet (meer) bij jouw grondgebied
   G.wars[wk(a,b)] = G.day;
@@ -856,7 +858,7 @@ function declare(a, b, joining){
     const just = a !== G.player || wgKlaar(b);
     G.aggr[wk(a,b)] = {a, just};
     if(a === G.player && !joining){
-      delete G.wg[b];
+      delete G.wg[b]; G.rust = 0;
       for(const x of neighbors(b)) if(x !== a) addAE(x, just ? 4 : 15);
       if(!just) nat(a).ws = clamp(nat(a).ws - 10, 0, 100);
     }

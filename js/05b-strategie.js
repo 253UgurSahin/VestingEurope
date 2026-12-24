@@ -48,7 +48,9 @@ function bondMacht(b){
 // een lid heeft geen eigen aanvalsplan tegen het doel (meer): ze gaan samen, met aftelling, of niet
 const bondStop = (x, b) => { if(b.t === G.player) delete G.aiJust[x]; const n = nat(x); if(n.plan && n.plan.x === b.t) delete n.plan; };
 function bondUit(x){ const b = bondVan(x); if(b){ b.l = b.l.filter(y => y !== x); bondStop(x, b); } }
-function bondGaat(b, dagen){ const nb = neighbors(b.t), l = b.l.filter(x => !atWar(x, b.t) && nb.includes(x)); b.go = G.day + dagen; for(const x of l) if(b.t === G.player) G.aiJust[x] = b.go; else nat(x).plan = {x:b.t, go:b.go}; return l; }
+// tegen jou gaan alleen de sterksten, zoveel als er tegelijk mogen; de rest helpt met productie
+const bondWie = (b, l) => b.t === G.player ? sterkst(l).slice(0, ruimte()) : l;
+function bondGaat(b, dagen){ const nb = neighbors(b.t), l = bondWie(b, b.l.filter(x => !atWar(x, b.t) && nb.includes(x))); b.go = G.day + dagen; for(const x of l) if(b.t === G.player) G.aiJust[x] = b.go; else nat(x).plan = {x:b.t, go:b.go}; return l; }
 function bondTick(){   // elke vijf dagen
   const me = G.player, lv = G.diff, d = G.day; G.bond ||= [];
   for(const b of G.bond){
@@ -60,11 +62,12 @@ function bondTick(){   // elke vijf dagen
     const nb = neighbors(b.t), l = b.l.filter(x => !atWar(x, b.t) && nb.includes(x));
     if(b.go && d >= b.go){   // de dag van de aanval: zijn de kansen nog goed? Een woedende coalitie (bondBoos) gaat altijd
       const r = bondMacht(b), gaat = l.length && alive(b.t) && (b.boos || l.length > 1 && r >= .8*VB_SLAG[lv]); b.go = null; b.rust = d + (gaat ? 300 : 120); delete b.boos; for(const x of l) bondStop(x, b);
+      if(ik && !ruimte()) continue;
       if(!gaat){ if(ik && l.length) toast('De coalitie ziet af van de aanval: je bent te sterk', 'good', 'vbgo'); continue; }
-      if(ik){ G.stats.coal++; toast('De coalitie valt aan: ' + bondNm(l), 'war', 'coal'); for(const x of l){ declare(x, me, 'coal'); if(atWar(x, me)) G.aggr[wk(x, me)] = {a:x, just:true, coal:true}; } G.paused = true; }
+      if(ik){ G.stats.coal++; const wie = bondWie(b, l); toast('De coalitie valt aan: ' + bondNm(wie), 'war', 'coal'); for(const x of wie){ declare(x, me, 'coal'); if(atWar(x, me)) G.aggr[wk(x, me)] = {a:x, just:true, coal:true}; } G.paused = true; }
       else l.forEach((x, i) => declare(x, b.t, i ? l[0] : undefined));
-    } else if(!b.go && l.length > 1 && d >= (b.rust || 0) && (!ik || d >= D().grace) && Math.random() < .3 && bondMacht(b) >= VB_SLAG[lv]){
-      bondGaat(b, VB_DAGEN); if(ik) toast('Coalitie tegen jou: ' + bondNm(l) + ' vallen over ' + VB_DAGEN + ' dagen samen aan', 'war', 'vbgo');
+    } else if(!b.go && l.length > 1 && d >= (b.rust || 0) && (!ik || d >= D().grace && ruimte()) && Math.random() < .3 && bondMacht(b) >= VB_SLAG[lv]){
+      const wie = bondGaat(b, VB_DAGEN); if(ik){ toast('Coalitie tegen jou: ' + bondNm(wie) + (wie.length > 1 ? ' vallen over ' + VB_DAGEN + ' dagen samen aan' : ' valt over ' + VB_DAGEN + ' dagen aan'), 'war', 'vbgo'); gebCoal(wie); }
     }
   }
   G.bond = G.bond.filter(b => { if(alive(b.t) && b.l.length > 1) return true; for(const x of b.l) bondStop(x, b); if(b.t === me && b.l.length) toast('De coalitie tegen jou is uit elkaar gevallen', 'good', 'vb'); return false; });
@@ -86,13 +89,13 @@ function bondSteun(){
     for(const x of b.l) if(x !== v && !enemiesOf(x).length && !G.lend.some(l => l.from === x)){ G.lend.push({from:x, to:v, f:.15, until:G.day + 90}); if(b.t === G.player) toast(cname(x) + ' helpt ' + cname(v) + ' met productie', '', 'lend' + x); } }
 }
 // een lid is aangevallen: de anderen die aan de aanvaller grenzen komen het te hulp
-function bondHulp(a, b){ const v = bondVan(b); if(v && v.t === a){ const nb = neighbors(a); for(const x of v.l.slice()) if(x !== b && alive(x) && nb.includes(x) && !atWar(x, a) && Math.random() < VB_TROUW[G.diff]) declare(x, a, b); } }
+function bondHulp(a, b){ const v = bondVan(b); if(v && v.t === a){ const nb = neighbors(a); for(const x of sterkst(v.l)) if(x !== b && alive(x) && nb.includes(x) && !atWar(x, a) && Math.random() < VB_TROUW[G.diff]) declare(x, a, b); } }
 // drie woedende landen (agressie boven de grens): een coalitie die over twintig dagen aanvalt, hoe de kansen ook liggen
 function bondBoos(hot){
-  const me = G.player; let b = bondTegen(me); if(b && b.go) return; if(!b) G.bond.push(b = {t:me, l:[], go:null, rust:0}); if(G.day < b.rust && b.l.length > 1 && hot.every(x => b.l.includes(x))) return;
+  const me = G.player; let b = bondTegen(me); if(b && b.go || !ruimte()) return; if(!b) G.bond.push(b = {t:me, l:[], go:null, rust:0}); if(G.day < b.rust && b.l.length > 1 && hot.every(x => b.l.includes(x))) return;
   for(const x of hot) if(!b.l.includes(x)){ bondUit(x); b.l.push(x); } for(const x of b.l) bondStop(x, b);
   const l = bondGaat(b, 20); if(!l.length){ b.go = null; b.rust = G.day + 30; return; }   // niemand grenst aan jou: dan sturen ze alleen productie naar je vijanden
-  b.boos = 1; toast('Coalitie tegen jou: ' + bondNm(l) + (l.length > 1 ? ' vallen over 20 dagen samen aan' : ' valt over 20 dagen aan'), 'war', 'vbgo'); sfx('war');
+  b.boos = 1; toast('Coalitie tegen jou: ' + bondNm(l) + (l.length > 1 ? ' vallen over 20 dagen samen aan' : ' valt over 20 dagen aan'), 'war', 'vbgo'); sfx('war'); gebCoal(l);
 }
 // twee landen in oorlog die allebei hetzelfde derde land vrezen, leggen hun ruzie bij
 function aiSamen(a, b){ const g = VB_VAN[G.diff]; return bondDoelen().find(t => t !== a && t !== b && aiVrees(a, t) >= g && aiVrees(b, t) >= g) || null; }
@@ -118,7 +121,7 @@ function aiKans(c, x){
 function aiDoel(c){
   const me = G.player, vb = bondVan(c); let best = null, bs = 0;
   for(const x of neighbors(c)){
-    if(atWar(c, x) || G.truce && truceLeft(c, x) > 0 || dipNoAttack(c, x) || vb && (vb.l.includes(x) || vb.t === x) || x === me && G.day < D().grace) continue;
+    if(atWar(c, x) || G.truce && truceLeft(c, x) > 0 || dipNoAttack(c, x) || vb && (vb.l.includes(x) || vb.t === x) || x === me && (G.day < D().grace || !ruimte())) continue;
     const k = aiKans(c, x); if(k.r < k.eis) continue; let w = 0; for(const p of owned(x)) w += SW[p]*(P[p].c === c ? 3 : 1) + .5*facN(p);
     const s = Math.min(1.7, k.r/k.eis)*Math.sqrt(w)*(k.groot ? 1.6 : 1); if(s > bs){ bs = s; best = k; }
   }
@@ -131,17 +134,17 @@ function aiVriend(c){
   if(b && b.t === G.player){ bondUit(c); toast(cname(c) + ' stapt uit de coalitie tegen jou', 'good', 'vb' + c); }
 }
 function aiDeclare(c){   // elke twintig dagen, en op de dag dat een plan afloopt
-  if(G.day < 90) return; const me = G.player, n = nat(c), vb = bondVan(c), vol = enemiesOf(c).length >= (MAJORS.has(c) ? 2 : 1);
+  if(G.day < 25) return; const me = G.player, n = nat(c), vb = bondVan(c), vol = enemiesOf(c).length >= (MAJORS.has(c) ? 2 : 1);
   if(G.aiJust[c] != null && G.day > G.aiJust[c] + 150) delete G.aiJust[c]; if(vb && vb.go) return;   // de coalitie kiest de dag
   if(!n.plan && G.aiJust[c] != null) n.plan = {x:me, go:G.aiJust[c]};
   if(n.plan){
-    const {x, go} = n.plan; if(vol || !alive(x) || atWar(c, x) || G.truce && truceLeft(c, x) > 0 || dipNoAttack(c, x)){ aiPlanWeg(c); return; } if(G.day < go) return;
-    const k = aiKans(c, x); aiPlanWeg(c); if(k.r >= .85*k.eis) declare(c, x); else if(x === me) toast(cname(c) + ' ziet af van een aanval: je bent te sterk', 'good', 'just' + c); return;
+    const {x, go, vast} = n.plan; if(vol && !vast || x === me && !ruimte() || !alive(x) || atWar(c, x) || G.truce && truceLeft(c, x) > 0 || dipNoAttack(c, x)){ aiPlanWeg(c); return; } if(G.day < go) return;
+    const k = aiKans(c, x); aiPlanWeg(c); if(k.r >= (vast ? DREIG_R : .85)*k.eis) declare(c, x); else if(x === me) toast(cname(c) + ' ziet af van een aanval: je bent te sterk', 'good', 'just' + c); return;
   }
   if(vol || n.ws < 35) return; const k = aiDoel(c);   // een moe volk begint geen nieuwe oorlog
   if(!k) return; const kar = aiKar(c);
   let ch = (MAJORS.has(c) ? .2 : .08)*D().decl*(MAPNAME === 'world' ? .6 : 1)*(kar === 'a' ? 1.6 : kar === 'v' ? .5 : k.bezig > .4 ? 1.8 : 1); if(k.groot) ch *= 2; if(Math.random() >= ch) return;
-  n.plan = {x:k.x, go:G.day + 30}; if(k.x === me){ G.aiJust[c] = n.plan.go; toast(cname(c) + ' rechtvaardigt een oorlog tegen jou (30 dagen)', 'war', 'just' + c); }
+  n.plan = {x:k.x, go:G.day + 30}; if(k.x === me){ G.aiJust[c] = n.plan.go; toast(cname(c) + ' rechtvaardigt een oorlog tegen jou (30 dagen)', 'war', 'just' + c); gebDreig(c); }
 }
 
 /* ---- opbouw ---- */
@@ -218,7 +221,8 @@ function aanvalKijk(c){
   const sig = Math.floor(G.day) + ':' + WARV + ':' + CTRLV + ':' + DIPV; if(KIJK.sig !== sig || KIJK.g !== G) KIJK = {sig, g:G, m:{}}; if(KIJK.m[c]) return KIJK.m[c];
   const me = G.player, vrij = x => x !== me && x !== c && CN[x] && alive(x) && !atWar(me, x) && !dipBound(x) && !truceLeft(me, x), mee = [], g = G.prot && G.prot[c], v = bondVan(c), nb = neighbors(me);
   if(g && vrij(g) && !atWar(g, c)) mee.push([g, 1, 'beschermt ' + cname(c)]);
-  if(v && v.t === me) for(const x of v.l) if(x !== g && vrij(x) && nb.includes(x)) mee.push([x, VB_TROUW[G.diff], 'zit in de coalitie tegen jou']);
+  if(v && v.t === me) for(const x of sterkst(v.l)) if(x !== g && vrij(x) && nb.includes(x)) mee.push([x, VB_TROUW[G.diff], 'zit in de coalitie tegen jou']);
+  mee.length = Math.min(mee.length, Math.max(0, VIJAND_MAX[G.diff] - enemiesOf(me).length - 1));   // niet meer dan er tegelijk tegen jou mogen vechten (05c-gebeurtenis.js), de sterksten eerst
   const al = enemiesOf(c).filter(x => x !== me && alive(x)), bond = Object.keys(G.ally || {}).filter(x => isAlly(x) && alive(x) && x !== c && !al.includes(x)), extra = (wgKlaar(c) ? 4 : 15)*(D().ae || 1);
   return KIJK.m[c] = {mee, al, bond, boos:neighbors(c).filter(x => vrij(x) && !mee.some(q => q[0] === x) && (G.ae[x] || 0) + extra >= COAL_THR())};
 }
