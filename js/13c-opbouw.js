@@ -9,6 +9,7 @@
 const ECO = {leger:[0.8, 0.12, 0.08, 'leger', 'Leger'], mix:[0.6, 0.25, 0.15, 'balk', 'Gemengd'], bouw:[0.35, 0.5, 0.15, 'fab', 'Opbouw'], lab:[0.45, 0.2, 0.35, 'tech', 'Onderzoek']};
 const RQ_D = {inf:10, art:14, mot:14, tank:18, mar:16, para:16, aa:12, fi:14, cas:16, bo:20, dd:12, sub:12, cr:22, bb:45, rocket:14, nuke:60};
 const rqDur = k => (RQ_D[k] || 12)/(BAT[k] ? DIVF : 1);   // minstens zoveel dagen per stuk
+const RQ_KOP = {leger:'Land', fi:'Lucht', vloot:'Zee', rocket:'Raketten'};
 const RQ_G = [['leger', ['inf', 'art', 'tank', 'mot', 'mar', 'para', 'aa']], ['fi', ['fi', 'cas', 'bo']], ['vloot', ['dd', 'sub', 'cr', 'bb']], ['rocket', ['rocket', 'nuke']]];
 const RQ_MAX = 40, BQ_MAX = 40;
 const BLD = {fab:{nm:'Fabriek', d:22, ic:'fab', o3:'fabriek', tip:'+0,9 productie per dag'}, weg:{nm:'Wegen', d:8, ic:'prov', o3:'weg', tip:'Sneller rijden en meer aanvoer'},

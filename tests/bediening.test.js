@@ -57,7 +57,7 @@ test('toetsenbord: Tab loopt langs de knoppen en blijft staan, spatie is pauze, 
 
 test('hooguit twaalf legers: de knoppen zeggen het, alle legers staan in de rijtjes en de kaart is te schuiven', async t => {
   const { page, errors, ev } = await open(t, { viewport: { width: 1024, height: 768 } }); await ev(begin('de', 2)); assert.equal(await ev(splits(20)), 12);
-  assert.deepEqual(await ev(`(()=>{ selArmy(G.armies[0].id); renderAll(); return [document.querySelector('.ac.plus').disabled, document.querySelector('#armypanel [data-cmd^="split"]').disabled, act('neu', []), act('split', G.armies[0].id)]; })()`), [true, true, false, false]);
+  assert.deepEqual(await ev(`(()=>{ UI.meer = true; selArmy(G.armies[0].id); renderAll(); return [document.querySelector('.ac.plus').disabled, document.querySelector('#armypanel [data-cmd^="split"]').disabled, act('neu', []), act('split', G.armies[0].id)]; })()`), [true, true, false, false]);
   assert.deepEqual(await ev(`(()=>{ UI.sheet = 'prod'; renderAll(); const a = document.querySelectorAll('#sheet [data-cmd^="rqa:"]').length; UI.army = null; declare('de', 'pl'); UI.info = CN.pl.cap; renderAll(); return [a, document.querySelectorAll('#strip .ach').length]; })()`), [13, 12]);
   // het bevelpaneel en de rij legers liggen nergens over de kaartknoppen of de kleine kaart; de laatste kaart is met het scrollwiel te bereiken
   await ev(`(()=>{ UI.info = null; selArmy(G.armies[0].id); act('plan', G.armies[0].id, 'att', CN.pl.cap); renderAll(); })()`);

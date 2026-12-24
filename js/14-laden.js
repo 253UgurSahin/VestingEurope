@@ -128,7 +128,7 @@ async function verhuis(s){
   for(const c in g.nations){ const n = g.nations[c]; if(!isO(n)) continue; if(Array.isArray(n.base)) n.base = n.base.flatMap(o => hasK(gr, o) ? gr[o] : []); if(Number.isFinite(n.capX)) n.capX = Math.round(n.capX*DIVF); if(Array.isArray(n.q)) for(const q of n.q) if(isO(q) && q.at) q.at = kop(q.at) || undefined; delete n.nkAim; }
   for(const a of arr(g.armies)){
     if(Array.isArray(a.ids)) a.ids = a.ids.flatMap(id => [id, ...(bij.get(id) || [])]); const o = isO(a.plan) ? a.plan : {}, d = kop(o.k === 'def' ? o.at : o.goal); delete a.sec; delete a.ord;
-    a.plan = o.k === 'att' && d ? {k:'att', goal:d, st:'prep', pr:0} : o.k === 'def' ? {k:'def', at:d} : {k:'vrij'};
+    a.plan = o.k === 'att' && d ? {k:'att', goal:d, st:'prep', pr:0} : o.k === 'def' ? {k:'def', at:d} : {k:o.k === 'zelf' ? 'zelf' : 'vrij'};
   }
   g.bq = arr(g.bq).map(b => Object.assign(b, {p:kop(b.p)})).filter(b => b.p); for(const f of arr(g.fleets)) f.zone = null; if(isO(g.gen)) g.gen.goal = kop(g.gen.goal); if(isO(g.kill)) for(const k in g.kill) g.kill[k] = Math.round(g.kill[k]*DIVF);
   for(const k of ['cards', 'off', 'weak', 'battles']) g[k] = []; for(const k of ['ovT', 'over2', 'fdm', 'navT']) g[k] = {}; delete g.intN;

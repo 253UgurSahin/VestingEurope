@@ -26,10 +26,10 @@ test('een nieuw spel: de divisies staan rondom langs de grens, niet allemaal aan
 });
 
 test('een oorlog duurt op de fijnere kaart ongeveer even lang als op de kaart waarvoor de regels zijn afgesteld', async t => {
-  const { errors, ev } = await open(t);   // daar: 31, 34 en 25 dagen. Zonder het snellere marcheren (TM in setSizes) hier 42, 58 en 81
+  const { errors, ev } = await open(t);   // daar: 31, 34 en 25 dagen. Zonder het snellere marcheren (TM in setSizes) hier 42, 58 en 81. Drie reeksen, want één oorlog kan door toeval lang duren
   const r = await ev(`(()=>{ const uit = {}, dag = y => { while(G.cards.length){ const k = G.cards[0]; if(k.k === 'surr' && k.e === y) return true; resolveCard(k.k === 'surr' ? 'conf' : k.k === 'conf' ? 'sign' : 'no'); } moveUnits(1); G.day++; dailyTick(); return false; };
-    for(const [x, y] of [['de', 'pl'], ['de', 'fr'], ['se', 'no']]){ ${zaad(1)}; SET.sound = SET.music = false; newGame(x, 1); onGameLoaded(true); nat(x).auto = true; G.paused = true; genCfg().prep = y;
-      for(let i = 0; i < 40; i++) dag(y); if(!atWar(x, y)) declare(x, y); let d = 0; while(d < 200 && atWar(x, y) && !dag(y)) d++; uit[x + ' tegen ' + y] = d; } return uit; })()`);
+    for(const [z, x, y] of [1, 2, 3].flatMap(z => [[z, 'de', 'pl'], [z, 'de', 'fr'], [z, 'se', 'no']])){ (n => { ${zaad('n')} })(z); SET.sound = SET.music = false; newGame(x, 1); onGameLoaded(true); nat(x).auto = true; G.paused = true; genCfg().prep = y;
+      for(let i = 0; i < 40; i++) dag(y); if(!atWar(x, y)) declare(x, y); let d = 0; while(d < 200 && atWar(x, y) && !dag(y)) d++; uit[x + ' tegen ' + y + ' ' + z] = d; } return uit; })()`);
   const L = Object.values(r), gem = L.reduce((a, b) => a + b, 0)/L.length; t.diagnostic(JSON.stringify(r)); assert.ok(gem > 10 && gem < 52, 'gemiddeld ' + gem.toFixed(0) + ' dagen: ' + JSON.stringify(r));
   assert.deepEqual(errors, []);
 });

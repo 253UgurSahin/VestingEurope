@@ -96,12 +96,12 @@ function airTarget(c, divs, war, eAir, f){
   return {fi: Math.floor(fi*k), cas: Math.floor(cas*k), bo: Math.floor(bo*k)};
 }
 // van wie de legerleiding afblijft: jouw eigen bevelen, en divisies die nu bij een ander bevel horen (GRP: alleen deze groep doet mee, zie 13b)
-const busy = u => !!(GRP && !GRP.has(u.id)) || (u.c === G.player && !!(u.man || u.hold || u.gst));
+const busy = u => !!(GRP && !GRP.has(u.id)) || (u.c === G.player && !!(u.man || u.hold || u.gst || isZelf(u)));
 // legerleiding: het hele leger doet mee. Eerst aanvallen waar het kan, dan wordt de rest over het front verdeeld
 // (naar dreiging, breedte en kansen); pantser gaat naar de zwakke plekken van de vijand.
 function aiArmy(c){
   if(c === G.player) for(const u of UBY[c] || []) if(u.man && !u.path.length && !u.att && !u.hold) u.man = false;   // bevel uitgevoerd: de generaal neemt het weer over (na Halt niet: die houden positie)
-  const mine = (UBY[c] || []).filter(u => c !== G.player || (!u.man && !u.hold));   // lopende bevelen van jou gaan voor; wie 'positie houden' kreeg blijft staan
+  const mine = (UBY[c] || []).filter(u => c !== G.player || (!u.man && !u.hold && !isZelf(u)));   // lopende bevelen van jou gaan voor; wie 'positie houden' kreeg blijft staan
   if(!mine.length) return;
   const own = owned(c);
   const auto = c === G.player;
@@ -674,7 +674,7 @@ function noFront(ens){
 }
 // parachutisten: lege waardevolle provincies of bijspringen in een krappe aanval
 function aiParas(c){
-  const paras = (UBY[c] || []).filter(u => u.t === 'para' && !(c === G.player && u.man) && !u.att && !u.path.length && (u.dropCd||0) <= G.day && u.hp > 60);
+  const paras = (UBY[c] || []).filter(u => u.t === 'para' && !(c === G.player && busy(u)) && !u.att && !u.path.length && (u.dropCd||0) <= G.day && u.hp > 60);
   if(!paras.length || !enemiesOf(c).length) return;
   const fr = frontier(c, stap(3));
   const attacking = new Set((UBY[c] || []).filter(v => v.att).map(v => v.att));

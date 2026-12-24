@@ -290,7 +290,7 @@ function decongest(c){
   for(const p of over){
     let ex = st[p] - lim(p);
     // wie weg mag: gewonden eerst (die herstellen hier toch niet), dan wie niets doet. Aanvallers en jouw eigen bevelen blijven
-    const idle = mine.filter(u => u.loc === p && !u.path.length && !u.att && !(c === G.player && (u.man || u.hold)) && u.t !== 'para').sort((a, b) => b.hp - a.hp);
+    const idle = mine.filter(u => u.loc === p && !u.path.length && !u.att && !(c === G.player && (u.man || u.hold || isZelf(u))) && u.t !== 'para').sort((a, b) => b.hp - a.hp);
     if(!idle.length) continue;
     const seen = new Map([[p, null]]), q = [p], spots = [];
     for(let i = 0; i < q.length && spots.length < ex; i++){

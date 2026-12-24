@@ -424,24 +424,26 @@ const MODES = [
   {k:'pol', n:'Politiek', key:'5', d:'M5 2.5h1.8v19H5zM6.8 3.5c3-1 5 1 8 0s3.5-.4 4.5.2v8.6c-1-.6-2.4-.9-4.5-.2-3 1-5-1-8 0z'},
   {k:'ter', n:'Terrein', key:'6', d:'M1.5 20.5 8.5 8l3.2 5.4L15 7.5l7.5 13z'},
   {k:'sup', n:'Aanvoer', key:'7', d:'M12 2.2 21.5 7v10L12 21.8 2.5 17V7zM12 4.6 6 7.6l6 3 6-3zM4.5 9.2v6.6l6.5 3.3v-6.6zM13 12.5v6.6l6.5-3.3V9.2z'},
-  {k:'dip', n:'Diplomatie', key:'8', d:'M5 2h10l4.5 4.5V22H5zM7.6 8h8.8v1.4H7.6zM7.6 11h8.8v1.4H7.6zM7.6 14h5.6v1.4H7.6z'},
+  {k:'dip', n:'Verdragen', key:'8', d:'M5 2h10l4.5 4.5V22H5zM7.6 8h8.8v1.4H7.6zM7.6 11h8.8v1.4H7.6zM7.6 14h5.6v1.4H7.6z'},
   {k:'ind', n:'Industrie', key:'9', d:'M2.5 21V10.5l5.5 3.4v-3.4l5.5 3.4V7.6l2.2-2.1h1.8V3h2.8v18z'},
   {k:'zee', n:'Zee', key:'z', d:'M1 14.6h22l-3 4.8H4zM6.6 10.2h9.6v4.4H6.6zM9.4 6.8h4.2v3.4H9.4zM10.9 3.6h1.2v3.2h-1.2z'},
   {k:'air', n:'Lucht', key:'u', strat:1, d:'M12 1.8l1.4 5.8 8.4 4.3v2l-8.4-1.9-.6 6.2 3.1 2.3v1.7L12 21.1l-3.9 1.1v-1.7l3.1-2.3-.6-6.2-8.4 1.9v-2l8.4-4.3z'},
   {k:'inf', n:'Infrastructuur', key:'0', strat:1, d:'M9.6 2h1.8l-1 20H6.8zM12.6 2h1.8l3.2 20h-3.6zM11.2 4h1.6v2.4h-1.6zM11 9h2v3h-2zM10.7 14.6h2.6v3.6h-2.6z'}
 ];
 const TER_COL = {'':'#63824F', h:'#8E8757', m:'#7F7167', d:'#C6AB6C', w:'#4A7F7A'};
-const DIP_COL = {me:'#4FAE6C', war:'#C9483A', ally:'#4C8FD6', access:'#4FA8A0', pact:'#8E73C8', truce:'#C9B24A', fear:'#B5803C', neu:'#59646D'};
-const DIP_NM = {me:'jij', war:'vijand', ally:'bondgenoot', access:'doorgang', pact:'niet-aanvalsverdrag', truce:'bestand', fear:'vreest je', neu:'neutraal'};
+const DIP_COL = {me:'#4FAE6C', war:'#C9483A', ally:'#4C8FD6', access:'#4FA8A0', prot:'#7FB4E6', vas:'#8FB44F', pact:'#8E73C8', truce:'#C9B24A', fear:'#B5803C', neu:'#59646D'};
+const DIP_NM = {me:'jij', war:'in oorlog', ally:'bondgenoot', prot:'beschermt elkaar', vas:'vazal', access:'doorgang', pact:'niet aanvallen', truce:'bestand', fear:'bang voor je', neu:'geen verdrag'};
 const mapMode = () => (G && UI.mapMode) || 'pol';
 const mixHex = (a, b, t) => { const A = hex2rgb(a), B = hex2rgb(b); return '#' + A.map((v, i) => Math.round(v + (B[i] - v)*t).toString(16).padStart(2, '0')).join(''); };
-// verhouding van land c tot de speler (voor de kaartmodus Diplomatie)
-function mapRel(c){
-  const me = G.player, st = dipState(c);
-  if(st === 'self') return 'me';
-  if(st !== 'neutral') return st;
-  if(G.truce && truceLeft(me, c) > 0) return 'truce';
-  if(((G.ae || {})[c] || 0) >= 30) return 'fear';
+// verhouding van land c tot b (standaard de speler, of het land dat je bij Diplomatie koos), voor de kaart Verdragen
+const dipBasis = () => UI.dipC && CN[UI.dipC] && alive(UI.dipC) ? UI.dipC : G.player;
+function mapRel(c, b = dipBasis()){
+  const me = G.player; if(c === b) return 'me'; if(atWar(b, c)) return 'war';
+  if(b === me || c === me){ const st = dipState(b === me ? c : b); if(st !== 'neutral') return st; }
+  const pr = G.prot || {}, vb = bondVan(b); if(vb && vb.l.includes(c)) return 'ally'; if(pr[c] === b || pr[b] === c) return 'prot';
+  for(const [x, y] of [[b, c], [c, b]]) for(const t of fxeTrAll(x)) if(t.by === y){ if(t.vas > G.day) return 'vas'; if(t.pact > G.day) return 'pact'; }
+  if(G.truce && truceLeft(b, c) > 0) return 'truce';
+  if(b === me && ((G.ae || {})[c] || 0) >= 30) return 'fear';
   return 'neu';
 }
 function modeFill(m, p, c){
@@ -476,7 +478,7 @@ function legendH(m){
   const sw = (col, t) => '<span class="mleg"><i style="background:' + col + '"></i>' + t + '</span>';
   if(m === 'ter') return sw(TER_COL[''], 'vlak') + sw(TER_COL.h, 'heuvels') + sw(TER_COL.m, 'bergen') + sw(TER_COL.d, 'woestijn') + sw(TER_COL.w, 'moeras');
   if(m === 'sup') return sw('#86D692', 'veel aanvoer') + sw('#2C5338', 'weinig') + sw('#E0792A', 'afgesneden') + sw('#D98484', 'vijand') + '<span class="mleg">getal = divisies</span>';
-  if(m === 'dip') return ['me', 'war', 'ally', 'access', 'pact', 'truce', 'fear', 'neu'].map(k => sw(DIP_COL[k], DIP_NM[k])).join('');
+  if(m === 'dip') { const b = dipBasis(), al = new Set(CIDS.filter(alive).map(c => mapRel(c, b))); return Object.keys(DIP_COL).filter(k => al.has(k)).map(k => sw(DIP_COL[k], k === 'me' && b !== G.player ? esc(cname(b)) : DIP_NM[k])).join(''); }   // alleen wat er nu op de kaart staat
   if(m === 'zee') return sw('#7FB060', 'jouw overwicht') + sw('#C25A44', 'vijand sterker') + '<span class="mleg">tik op zee: vloot sturen · landen kan vanaf 50%</span>';
   if(m === 'air') return sw('#9BD06A', 'jouw jagers sterker') + sw('#E2735E', 'vijand sterker') + '<span class="mleg">groen: parachutisten kunnen springen</span>';
   if(m === 'inf') return [5, 4, 3, 2, 1].map(l => sw(INF_COL[l], 'niveau ' + l)).join('') + '';
@@ -486,9 +488,10 @@ function legendH(m){
 function renderModes(){
   const el = $('mapmodes'); if(!el) return;
   const m = mapMode();
-  el.innerHTML = '<div class="mmrow">' + MODES.filter(x => !x.strat || stratOn()).map(x => '<button class="mmb' + (x.k === m ? ' on' : '') + '" type="button" data-mode="' + x.k + '" title="' + x.n + ' (' + x.key + ')" aria-label="Kaartmodus ' + x.n + '" aria-pressed="' + (x.k === m) + '"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="' + x.d + '"/></svg><kbd>' + x.key + '</kbd></button>').join('')
-    + '<button class="mmb mmx" type="button" data-mmopen="1" aria-label="Kaartmodi"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2.5 22 8l-10 5.5L2 8zM4.6 11.6 12 15.7l7.4-4.1L22 13l-10 5.5L2 13zM4.6 16.1 12 20.2l7.4-4.1L22 17.5 12 23 2 17.5z"/></svg></button></div>'
-    + '<div id="mapleg"><b>' + MODES.find(x => x.k === m).n + '</b>' + legendH(m) + '</div>';
+  const M = MODES.find(x => x.k === m), tk = d => '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="' + d + '"/></svg>';
+  el.classList.toggle('bij', m !== 'pol');
+  el.innerHTML = '<div id="mapleg"><b>' + (m === 'dip' ? dipBasis() === G.player ? 'Wie heeft een verdrag met jou?' : 'Verdragen van ' + esc(cname(dipBasis())) : M.n) + '</b>' + legendH(m) + '</div><div class="mmrow">' + MODES.map(x => '<button class="mmb' + (x.k === m ? ' on' : '') + '" type="button" data-mode="' + x.k + '" aria-pressed="' + (x.k === m) + '">' + tk(x.d) + '<span>' + (x.k === 'pol' ? 'Gewoon' : x.n) + '</span><kbd>' + x.key.toUpperCase() + '</kbd></button>').join('') + '</div>'
+    + '<div class="mmkop"><button class="mmx" type="button" data-mmopen="1" aria-expanded="' + el.classList.contains('open') + '">' + tk(M.d) + '<span>Kaart' + (m === 'pol' ? '' : ': ' + M.n) + '</span></button>' + (m === 'pol' ? '' : '<button class="mmu" type="button" data-mode="pol" aria-label="Terug naar de gewone kaart" title="Terug naar de gewone kaart">×</button>') + '</div>';
   $('minimap').classList.toggle('off', !!UI.miniOff);
 }
 // cijfers bij de modus (in de kaartbuffer): aanvoer in divisies, fabrieken/bouwplekken
@@ -590,10 +593,11 @@ function mapTick(t){
   const up = e => { if(!drag) return; drag = false; if(e.type === 'pointerup'){ if(mv <= 4) go(e, true); else baseDirty = true; } };
   mc.addEventListener('pointerup', up); mc.addEventListener('pointercancel', up);
   mm.addEventListener('click', e => { if(!e.target.closest('#mmtog')) return; UI.miniOff = !UI.miniOff; try{ localStorage.setItem('ve_mapui', JSON.stringify({mini:!UI.miniOff})); }catch(_){} MM.full = true; mm.classList.toggle('off', UI.miniOff); });
+  $('zoom').addEventListener('click', e => { const b = e.target.closest('[data-zoom]'); if(!b) return; sfx('tap'); const f = +b.dataset.zoom; if(!f){ if(G) fitCountry(G.player); } else { const r = svg.getBoundingClientRect(); zoomAt(r.left + r.width/2, r.top + r.height/2, 1/f); } });
   modes.addEventListener('click', e => {
     const b = e.target.closest('button'); if(!b) return;
-    if(b.dataset.mmopen){ modes.classList.toggle('open'); return; }
-    if(b.dataset.mode){ setMode(b.dataset.mode); modes.classList.toggle('open', b.dataset.mode !== 'pol'); }   // telefoon: legenda blijft staan bij een bijzondere modus
+    if(b.dataset.mmopen){ modes.classList.toggle('open'); renderModes(); return; }
+    if(b.dataset.mode){ setMode(b.dataset.mode); UI.dipM = null; if(b.dataset.mode === 'pol') UI.dipC = null; modes.classList.remove('open'); renderModes(); }
   });
   addEventListener('keydown', e => {
     if(!G || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
@@ -661,6 +665,6 @@ function tipExtra(p){
   const m = mapMode(), c = G.ctrl[p];
   if(m === 'sup' && (c === G.player || atWar(G.player, c))) h += '<div class="tipx"><span>Aanvoer: ' + (SUP[p] === 0 ? '<i class="warc">afgesneden</i>' : 'genoeg voor <i>' + Math.floor(supCap(p, c)) + '</i> divisies') + '</span></div>';
   else if(m === 'ind') h += '<div class="tipx"><span>Fabrieken: <i>' + NF.format(Math.round(facN(p)*10)/10) + '</i> op ' + (SLOTS[p] || 0) + ' bouwplekken</span></div>';
-  else if(m === 'dip' && c !== G.player) h += '<div class="tipx"><span>' + esc(cname(c)) + ': <i>' + DIP_NM[mapRel(c)] + '</i></span></div>';
+  else if(m === 'dip' && c !== G.player) h += bandenVan(c).slice(0, 4).map(b => '<div class="tipx">' + ic(b[0]) + '<span>' + esc(b[1]) + '</span></div>').join('') || '<div class="tipx"><span>Geen verdragen</span></div>';
   return h;
 }

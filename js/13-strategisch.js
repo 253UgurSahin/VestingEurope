@@ -18,7 +18,7 @@ function stratGen(nieuw){
   const nm = pool.length ? pool[k % pool.length] : 'Reserve', tk = Object.keys(GEN_TR), r = (k >>> 8) % 6;
   return {nm, sk:nieuw || r < 3 ? 1 : r < 5 ? 2 : 3, tr:tk[(k >>> 12) % tk.length], xp:0};
 }
-function stratNewArmy(ids, nieuw){ G.aid = (G.aid || 0) + 1; return {id:NET.tmp || G.aid, nm:G.aid + 'e Leger', gen:stratGen(nieuw), ids:ids.slice(), plan:{k:'vrij'}, col:ARMY_COL.find(c => !(G.armies || []).some(a => a.col === c)) || ARMY_COL[(G.aid - 1) % ARMY_COL.length]}; }
+function stratNewArmy(ids, nieuw){ G.aid = (G.aid || 0) + 1; return {id:NET.tmp || G.aid, nm:G.aid + 'e Leger', gen:stratGen(nieuw), ids:ids.slice(), plan:{k:G.legZelf ? 'zelf' : 'vrij'}, col:ARMY_COL.find(c => !(G.armies || []).some(a => a.col === c)) || ARMY_COL[(G.aid - 1) % ARMY_COL.length]}; }
 function stratInit(){
   if(!G) return;
   cmdSane();
@@ -113,7 +113,7 @@ function navAdm(){
   const nm = pool.length ? pool[k % pool.length] : 'Reserve', tk = Object.keys(ADM_TR);
   return {nm, sk:1 + (k % 3), tr:tk[(k * 7 + nm.length) % tk.length], xp:0};
 }
-function navNewFleet(ships, mode){ G.fid = (G.fid || 0) + 1; return {id:NET.tmp || G.fid, nm:G.fid + 'e Vloot', adm:navAdm(), ships:Object.assign({dd:0, cr:0, bb:0, sub:0}, ships), mode:mode || 'auto', zone:null, col:'#8FB0C8'}; }
+function navNewFleet(ships, mode){ G.fid = (G.fid || 0) + 1; return {id:NET.tmp || G.fid, nm:G.fid + 'e Vloot', adm:navAdm(), ships:Object.assign({dd:0, cr:0, bb:0, sub:0}, ships), mode:mode || (G.vlootZelf ? 'sup' : 'auto'), zone:null, col:'#8FB0C8'}; }
 function navInit(){
   if(G.navy) return;
   navZones(); G.navy = {}; G.raid = {}; G.fleets = [];

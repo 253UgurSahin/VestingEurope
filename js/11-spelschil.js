@@ -2,6 +2,7 @@
 /* ================= spelschil: topbalk, hoofdmenu, landkeuze, logboek, sneltoetsen, legerpaneel ================= */
 // extra silhouetten voor de schil (zelfde 24×24-raster als SIL, dus ook via ic() te gebruiken)
 Object.assign(SIL, {
+  meer:  {p:'M5 8.2 12 15.2 19 8.2l1.6 1.6L12 18.4 3.4 9.8z'}, min:{p:'M5 15.8 12 8.8l7 7 1.6-1.6L12 5.6 3.4 14.2z'},
   boek:  {p:'M5 2.5h12.5A1.5 1.5 0 0 1 19 4v14.5H6.6a1.1 1.1 0 0 0 0 2.2H19V22H6.4A2.9 2.9 0 0 1 3.5 19.1V4A1.5 1.5 0 0 1 5 2.5z', d:'M7.5 6h8v1.6h-8zM7.5 9.4h8V11h-8z'},
   wiel:  {p:'M10.4 1.6h3.2l.5 2.6 1.9.8 2.2-1.5 2.3 2.3-1.5 2.2.8 1.9 2.6.5v3.2l-2.6.5-.8 1.9 1.5 2.2-2.3 2.3-2.2-1.5-1.9.8-.5 2.6h-3.2l-.5-2.6-1.9-.8-2.2 1.5-2.3-2.3 1.5-2.2-.8-1.9-2.6-.5v-3.2l2.6-.5.8-1.9-1.5-2.2 2.3-2.3 2.2 1.5 1.9-.8z', d:'M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 1 0 0-6.8z'},
   deur:  {p:'M4 3h10v2.5H6.5v13H14V21H4zM14.5 7.5 20 12l-5.5 4.5v-3H9.5v-3h5z'},
@@ -165,6 +166,7 @@ const disbOk = us => !!(UI.disb && us.length && UI.disb.n === us.length && UI.di
 function armyAct(a){
   if(!G || G.over || !a) return false;
   const me = G.player, us = [...UI.sel].map(unitById).filter(u => u && u.c === me);
+  if(a === 'alhier' || /^(een|only):/.test(a)) UI.gaf = false;
   if(a.startsWith('only:')){ const ids = us.filter(u => u.t === a.slice(5)).map(u => u.id); if(ids.length) UI.sel = new Set(ids); return true; }
   if(a.startsWith('een:') || a === 'alhier'){   // divisies één voor één: eerst alleen deze, daarna erbij of eraf
     const l = new Set(us.map(u => u.loc)), hier = G.units.filter(u => u.c === me && l.has(u.loc)).map(u => u.id), id = +a.slice(4);
@@ -185,7 +187,6 @@ function armyAct(a){
     else toast('Geen eigen divisies in beeld', '', 'hud');
     return true;
   }
-  if(a === 'grp'){ const gr = G.groups ||= {}; let k = 1; while(k < 9 && gr[k] && gr[k].some(id => unitById(id))) k++; groupSave(k); return true; }
   if(a === 'disband'){
     if(disbOk(us)){
       let n = act('weg', us.map(u => u.id)); if(n === 'net') n = us.length; clearSel(); UI.disb = null; overDirty = true;   // 'net': als gast online, de gastheer voert het zo uit
@@ -205,16 +206,16 @@ function applyUiScale(){
 function settingsH(){
   const sc = SET.ui || 1, chk = (attr, k, on, l, tip) => '<label' + (tip ? ' title="' + tip + '"' : '') + '><input type="checkbox" ' + attr + '="' + k + '"' + (on ? ' checked' : '') + '> ' + l + '</label>';
   return '<div class="setrow">' + chk('data-set', 'sound', SET.sound, 'Geluid') + chk('data-set', 'music', SET.music, 'Muziek')
-    + '<label class="vol">' + ic('steun') + '<input type="range" min="0" max="1" step="0.05" value="' + SET.vol + '" data-set="vol" aria-label="Volume"></label>'
-    + chk('data-set', 'cb', SET.cb, 'Kleurenblind', 'Dikke grenzen en patronen op de kaart')
+    + '<label class="vol">Volume <input type="range" min="0" max="1" step="0.05" value="' + SET.vol + '" data-set="vol" aria-label="Volume"></label>'
+    + '</div><div class="gord"><span class="gl">Grootte van knoppen en tekst</span><span class="gsegs">' + [[0.9, 'Klein'], [1, 'Normaal'], [1.12, 'Groot']].map(([v, l]) => '<button class="gseg' + (sc === v ? ' on' : '') + '" data-ui="' + v + '">' + l + '</button>').join('') + '</span></div>'
+    + det('beeld', ic('oog') + 'Beeld', '<div class="setrow">' + chk('data-set', 'cb', SET.cb, 'Kleurenblind', 'Dikke grenzen en patronen op de kaart')
     + chk('data-set2', 'land', SET.land !== false, 'Landschap', 'Akkers, bossen en bergen als je inzoomt')
     + chk('data-set2', 'o3', SET.o3 !== false, '3D-figuren', 'Steden, troepen en schepen als figuren op de kaart')
     + chk('data-set2', 'nato', SET.nato !== false, 'NAVO-tekens', 'Kaders met een kruis in plaats van plaatjes, zoals op een stafkaart')
     + chk('data-set2', 'fx', SET.fx !== false, 'Effecten', 'Rijden, vechten en explosies op de kaart, confetti en schudden')
     + chk('data-set2', 'fxmore', SET.fxmore === true, 'Extra effecten', 'Ook bij andere landen: golven, rook en sporen. Kost meer rekenkracht.')
     + chk('data-set2', 'banner', SET.banner === true, 'Grote meldingen', 'Midden in beeld bij oorlog en verovering')
-    + chk('data-set2', 'tips', SET.tips !== false, 'Uitleg', 'Tekstballon bij aanwijzen of vasthouden')
-    + '</div><div class="gord"><span class="gl">Interface</span><span class="gsegs">' + [[0.9, 'Klein'], [1, 'Normaal'], [1.12, 'Groot']].map(([v, l]) => '<button class="gseg' + (sc === v ? ' on' : '') + '" data-ui="' + v + '">' + l + '</button>').join('') + '</span></div>'
+    + chk('data-set2', 'tips', SET.tips !== false, 'Uitleg bij knoppen', 'Tekstballon bij aanwijzen of vasthouden') + '</div>')
     + '<p class="help bron">Kaart: <a href="https://www.naturalearthdata.com" target="_blank" rel="noopener">Natural Earth</a> · steden: <a href="https://www.geonames.org" target="_blank" rel="noopener">GeoNames</a> (CC BY 4.0)</p>';   // de licentie van GeoNames vraagt om de naam
 }
 // wijzigingen in de instellingen; all = ook de bestaande sleutels (in het paneel doet de eigen luisteraar van het vel die al)
@@ -228,9 +229,9 @@ function setChange(i, all){
   return true;
 }
 const KEYS = [
-  ['Spatie', 'Pauze / verder'], ['1 – 4', 'Snelheid'], ['Shift+1 … 9', 'Leger kiezen'], ['Klik op troepen', 'Die groep; nog een keer: het hele leger'], ['Shift+klik', 'Groep erbij kiezen'], ['Klik op vijand', 'Gekozen troepen vallen aan'], ['Slepen', 'Leger naar een doel (rechtsklik kan ook)'],
-  ['T', 'Leger: aanval, kies het doel'], ['Enter', 'Leger: aanval nu starten'], ['F', 'Leger: verdedigen'], ['G', 'Leger: vrij, de generaal beslist'], ['H', 'Leger: stop'], ['C', 'Kaart naar het leger'], ['N', 'Volgend gevecht'],
-  ['P', 'Troepen'], ['B', 'Opbouw'], ['A', 'Acties'], ['D', 'Wereld'], ['O', 'Overzicht'], ['L', 'Logboek'],
+  ['Spatie', 'Pauze / verder'], ['1 – 4', 'Snelheid'], ['Shift+1 … 9', 'Leger kiezen'], ['Klik op troepen', 'Die groep; nog een keer: het hele leger'], ['Klik op de kaart', 'Gekozen troepen gaan erheen of vallen aan'], ['Slepen', 'Een figuur naar zijn doel (rechtsklik kan ook)'], ['Shift+klik', 'Groep erbij kiezen'], ['Shift+slepen', 'Rechthoek om je troepen'],
+  ['T', 'Leger: aanval, kies het doel'], ['Enter', 'Leger: aanval nu starten'], ['F', 'Leger: verdedigen'], ['G', 'Generaal: wat doet hij voor je? Met een leger gekozen: hij neemt het over'], ['H', 'Leger: stop'], ['C', 'Kaart naar het leger'], ['N', 'Volgend gevecht'],
+  ['P', 'Troepen'], ['B', 'Opbouw'], ['A', 'Acties'], ['D', 'Diplomatie'], ['O', 'Overzicht'], ['L', 'Logboek'],
   ['Home', 'Naar je eigen land'], ['Pijltjes', 'Kaart schuiven'], ['5 – 9', 'Kaartmodus'], ['M', 'Geluid aan / uit'], ['Esc', 'Sluiten, of het menu'], ['?', 'Dit overzicht']
 ];
 const keysH = () => '<div class="kcols">' + [0, 1].map(col => '<div class="khelp">' + KEYS.filter(k => k[0] !== 'D' || document.querySelector('[data-sheet="dip"]')).filter((_, i, a) => (i < Math.ceil(a.length / 2)) === (col === 0)).map(([k, t]) => '<kbd>' + k + '</kbd><span>' + t + '</span>').join('') + '</div>').join('') + '</div>';
@@ -531,7 +532,7 @@ function renderHud(){
 }
 
 /* ---- sneltoetsen ---- */
-const HKEY = {p:'prod', b:'build', a:'spec', d:'dip', o:'info', l:'log'};
+const HKEY = {g:'auto', p:'prod', b:'build', a:'spec', d:'dip', o:'info', l:'log'};
 function setSpeed(v){ if(!G || G.over) return; act('tempo', v); renderBar(); }
 function stripClick(act){ const b = $('strip').querySelector('[data-act="' + act + '"],[data-cmd="' + act + '"]'); if(b && !b.disabled) b.click(); }
 // Tab: naar het volgende gevecht; zijn er geen gevechten, dan langs het front
@@ -573,7 +574,7 @@ function hudKey(e){
   else if(k === '+' || k === '='){ setSpeed(G.speed + 1); }
   else if(k === '-' || k === '_'){ setSpeed(G.speed - 1); }
   else if(k === 'Escape'){
-    if(UI.target) UI.target = null;
+    if(UI.target || UI.kader){ UI.target = null; UI.kader = false; }
     else if(UI.sheet){ UI.sheet = null; UI.armAct = null; }
     else if(UI.sel.size || UI.selAir.size || UI.info || UI.off || UI.seaz != null){ clearSel(); UI.info = null; UI.off = null; UI.seaz = null; UI.confirm = null; }
     else if(UI.army || UI.fleet || UI.airp) selArmy(null);
@@ -581,7 +582,7 @@ function hudKey(e){
     sheetSig = ''; stripSig = null; renderAll();
   }
   else if(lk === 'm'){ const on = !(SET.sound || SET.music); setSound(on); setMusic(on); sheetSig = ''; toast(on ? 'Geluid aan' : 'Geluid uit', '', 'mute'); }
-  else if(HKEY[lk]){
+  else if(HKEY[lk] && !(lk === 'g' && UI.sel.size)){
     const s = HKEY[lk]; if(!document.querySelector('#bar [data-sheet="' + s + '"]')) return;
     sfx('tap'); UI.sheet = UI.sheet === s ? null : s; UI.target = null; UI.armAct = null; sheetSig = ''; renderAll();
   }
@@ -639,9 +640,11 @@ if(isTouch){   // aanraakscherm: een knop even vasthouden laat de uitleg zien (e
 
 /* ---- opbouw: bestaande bedieningselementen verhuizen naar de topbalk, sneltoetsletters op de knoppen ---- */
 {
-  const hud = $('hud'), ck = $('clock'), HKL = {prod:'P', build:'B', spec:'A', dip:'D', info:'O', log:'L', set:'Esc'};
+  const hud = $('hud'), ck = $('clock'), HKL = {auto:'G', prod:'P', build:'B', spec:'A', dip:'D', info:'O', log:'L', set:'Esc'};
   hud.insertBefore($('status'), $('news')); hud.insertBefore($('warBtn'), $('news'));
-  ck.prepend($('playBtn')); ck.insertBefore($('speedBtn'), $('spdUp')); ck.append($('date'));
+  ck.prepend($('playBtn')); ck.append($('speedBtn')); ck.append($('date'));
+  $('speedBtn').insertAdjacentHTML('afterend', '<span id="spds" role="group" aria-label="Snelheid">' + [1, 2, 3, 4].map(v => '<button type="button" data-spd="' + v + '" title="Snelheid ' + v + ' (' + v + ')">' + v + '×</button>').join('') + '</span>');
+  $('spds').addEventListener('click', e => { const b = e.target.closest('[data-spd]'); if(b) setSpeed(+b.dataset.spd); });
   $('dock').prepend($('pausetag'));
   // twee eigen knoppen achteraan in de knoppenbalk: Logboek en Menu (hier aangemaakt, zodat de HTML van de balk ongemoeid blijft)
   $('bar').insertAdjacentHTML('beforeend', '<button class="ib wl" data-sheet="log" type="button" aria-label="Logboek"><svg class="ic" viewBox="0 0 24 24"><path fill="currentColor" d="M5 2.5h12.5A1.5 1.5 0 0 1 19 4v14.5H6.6a1.1 1.1 0 0 0 0 2.2H19V22H6.4A2.9 2.9 0 0 1 3.5 19.1V4A1.5 1.5 0 0 1 5 2.5z"/><path class="icd" d="M7.5 6h8v1.6h-8zM7.5 9.4h8V11h-8z"/></svg><span class="lbl">Logboek</span><i class="badge" id="logBadge" hidden></i></button>'
@@ -651,9 +654,7 @@ if(isTouch){   // aanraakscherm: een knop even vasthouden laat de uitleg zien (e
     const k = HKL[b.dataset.sheet]; if(!k) continue;
     b.insertAdjacentHTML('beforeend', '<kbd class="hk">' + k + '</kbd>'); b.title = (b.getAttribute('aria-label') || '') + ' (' + k + ')';
   }
-  $('speedBtn').title = 'Snelheid (1–4, + en −)'; $('spdDn').title = 'Langzamer (−)'; $('spdUp').title = 'Sneller (+)';
-  $('spdDn').addEventListener('click', () => setSpeed(G ? G.speed - 1 : 1));
-  $('spdUp').addEventListener('click', () => setSpeed(G ? G.speed + 1 : 1));
+  $('speedBtn').title = 'Snelheid: tik voor sneller';
   $('hudNat').addEventListener('click', () => { if(!G) return; UI.sheet = UI.sheet === 'info' ? null : 'info'; sheetSig = ''; renderAll(); });
   $('news').addEventListener('click', () => { if(!G || G.over) return; UI.sheet = UI.sheet === 'log' ? null : 'log'; sheetSig = ''; renderAll(); });
   $('pausetag').addEventListener('click', () => { sfx('tap'); togglePause(); renderAll(); });

@@ -1,7 +1,6 @@
 /* ================= Commandant: legerkaarten, bevelpaneel, Troepen en Opbouw =================
    Vijf knoppen, plaatjes in plaats van zinnen. Op een breed scherm staan de knoppen links en openen schermen ernaast over de volle
    hoogte; op een telefoon staan de knoppen onderaan met de legerkaarten erboven. De uitleg zit in de tooltips (data-tip). */
-body:not(.strat) #bar .so,body:not(.strat) .cm,body.strat .kl{display:none!important}
 
 /* ---- bouwstenen ---- */
 .fig{display:block;width:3rem;height:3rem;background:center/contain no-repeat;flex:none;pointer-events:none;font-style:normal}
@@ -165,5 +164,3 @@ body.fsc-tijd #playBtn,body.fsc-prod #bar [data-sheet="prod"],body.fsc-prod .tt[
 .cft.on{border-color:var(--accent);background:rgba(201,164,74,.35);box-shadow:inset 0 0 0 1px var(--accent)} .cft:disabled{opacity:.38;cursor:not-allowed}
 .cfr{display:flex;flex-wrap:wrap;gap:.3rem;padding-top:.45rem;border-top:1px solid var(--a3)} #card .cfr .chip2{background:var(--a2);font:600 .92rem var(--f-ui);padding:.18rem .5rem} body.strat #card .cfoot{bottom:-.55rem;margin:0 -.65rem -.55rem;padding:.5rem .65rem .55rem} #card .cfr .good{color:var(--ok)} #card .cfr .hot{color:#8F2A1E;background:rgba(170,50,30,.16)}
 
-/* Klassiek: het bevelpaneel van je vloot staat in de gewone strook */
-.vlp{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem .9rem;flex:1 1 100%;min-width:0} .vlp .cpx{margin-left:auto}

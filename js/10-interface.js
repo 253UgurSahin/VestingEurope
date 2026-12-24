@@ -155,15 +155,14 @@ function vulIn(el, h){
 function renderBar(){
   const pb = $('playBtn');
   const running = G && !G.paused && !G.over;
-  if(pb._r !== !!running){ pb._r = !!running; pb.innerHTML = running ? ICON_PAUSE : ICON_PLAY; }
+  if(pb._r !== !!running){ pb._r = !!running; pb.innerHTML = running ? ICON_PAUSE + '<span>Pauze</span>' : ICON_PLAY + '<span>Start</span>'; }
   pb.classList.toggle('pulse', !!(G && G.paused && !G.over));
   pb.disabled = !G || !!G.over;
   { const d = G ? Math.floor(G.day) : 0, dh = G ? '<b>Dag ' + d + '</b><small>jaar ' + (Math.floor(d / 365) + 1) + '</small>' : ''; const de = $('date'); if(de._h !== dh){ de._h = dh; de.innerHTML = dh; } }
   { const pt = running ? 'Pauzeer (spatie)' : 'Verder (spatie)'; if(pb.dataset.tip !== pt){ pb.dataset.tip = pt; pb.setAttribute('aria-label', pt); } }
   const lit = G ? G.speed : 0;
-  [...$('speedBtn').querySelectorAll('i')].forEach((i,k) => i.classList.toggle('lit', k < lit));
+  { const sb = $('speedBtn').firstElementChild, st = (lit || 1) + '×'; if(sb.textContent !== st) sb.textContent = st; } for(const b of document.querySelectorAll('#spds button')) b.classList.toggle('on', +b.dataset.spd === lit);
   $('speedBtn').disabled = !G;
-  $('myDot').style.background = G ? colorOf(G.player) : '#A9B9DB';
   for(const b of document.querySelectorAll('[data-sheet]')){ b.classList.toggle('on', UI.sheet === b.dataset.sheet); b.disabled = !G || !!G.over; }
   const wb = $('warBtn');
   const ens = G && !G.over ? enemiesOf(G.player) : [];
@@ -368,7 +367,7 @@ $('sheet').addEventListener('click', e => {
   sheetSig = ''; renderAll();
 });
 
-function renderAll(){ renderBar(); renderStrip(); renderSheet(); renderEnd(); renderCard(); renderArmies(); renderOl(); overC.classList.toggle('targeting', !!UI.target); overDirty = true; }
+function renderAll(){ dipKaart(); renderBar(); renderStrip(); renderSheet(); renderEnd(); renderCard(); renderArmies(); renderOl(); overC.classList.toggle('targeting', !!UI.target); overDirty = true; }
 /* ================= vrede, kernwapen en kleine landen: interface ================= */
 SIL.nuke = {p:'M16.9 20.49A9.8 9.8 0 0 1 7.1 20.49L10.3 14.94A3.4 3.4 0 0 0 13.7 14.94ZM2.2 12A9.8 9.8 0 0 1 7.1 3.51L10.3 9.06A3.4 3.4 0 0 0 8.6 12ZM16.9 3.51A9.8 9.8 0 0 1 21.8 12L15.4 12A3.4 3.4 0 0 0 13.7 9.06ZM10.1 12a1.9 1.9 0 1 0 3.8 0 1.9 1.9 0 1 0-3.8 0z'};
 SHORT.nuke = 'Vernietigt een provincie; de wereld schrikt'; SICON.nuke = 'nuke';

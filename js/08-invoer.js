@@ -22,7 +22,7 @@ overC.addEventListener('pointerdown', e => {
   clearTimeout(lpTimer); lpDone = false;
   if(ptrs.size === 1){
     moved = 0; multi = false; dragOrd = null;
-    box = (e.shiftKey && e.pointerType === 'mouse' && G && !G.over) ? {x0:e.clientX, y0:e.clientY, x1:e.clientX, y1:e.clientY} : null;
+    box = ((UI.kader || e.shiftKey && e.pointerType === 'mouse') && G && !G.over) ? {x0:e.clientX, y0:e.clientY, x1:e.clientX, y1:e.clientY} : null;
     if(!box){
       const st = ownStackAt(e.clientX, e.clientY);
       if(st){
@@ -30,10 +30,11 @@ overC.addEventListener('pointerdown', e => {
         // slepen vanaf een geselecteerde stapel = bevel geven (anders schuift de kaart)
         if(st.g.ids.some(id => sel.has(id))) dragOrd = {kind:st.kind, key:st.g.key};
         else if(st.kind === 'land' && stratOn() && st.g.army && st.g.army.id === UI.army && !sel.size) dragOrd = {kind:'army', id:UI.army, van:st.g.loc};   // Commandant: slepen vanaf het gekozen leger = opdracht
+        else if(st.kind === 'land' && e.pointerType === 'mouse' && stratOn()) dragOrd = {kind:'land', pak:st.g.ids, van:st.g.loc};   // met de muis: een figuur oppakken en op zijn doel loslaten, zonder eerst te kiezen
         // lang vasthouden = stapel toevoegen aan de selectie
         if(st.kind === 'land') lpTimer = setTimeout(() => {
           if(moved > 8 || ptrs.size !== 1) return;
-          lpDone = true; UI.selAir = new Set(); UI.info = null;
+          lpDone = true; UI.selAir = new Set(); UI.info = null; UI.gaf = false; UI.army = null;
           st.g.ids.forEach(id => UI.sel.add(id));
           try{ navigator.vibrate && navigator.vibrate(12); }catch(_){}
           toast(UI.sel.size + ' divisies geselecteerd', 'good', 'sel'); renderAll();
@@ -59,6 +60,7 @@ overC.addEventListener('pointermove', e => {
     moved += Math.abs(dx) + Math.abs(dy);
     if(moved > 8) clearTimeout(lpTimer);
     if(dragOrd && moved > rek){
+      if(dragOrd.pak && !UI.sel.has(dragOrd.pak[0])){ selArmy(null); UI.sel = new Set(dragOrd.pak); renderAll(); }
       if(!overC.hasPointerCapture(e.pointerId)) try{ overC.setPointerCapture(e.pointerId); }catch(_){}
       const r = stage.getBoundingClientRect();
       UI.dragTo = {x:e.clientX - r.left, y:e.clientY - r.top, p:provinceAt(e.clientX, e.clientY), army:dragOrd.kind === 'army' ? dragOrd.id : null};
@@ -108,7 +110,7 @@ const ptrUp = e => {
   }
   if(box){
     const b = box; box = null; $('boxSel').hidden = true;
-    if(moved > 8){ boxSelect(b); return; }
+    if(UI.kader || moved > 8){ boxSelect(b); return; }
   }
   if(ptrs.size || multi || moved > SPELING(e)) return;
   if(e.pointerType !== 'mouse'){
@@ -122,7 +124,7 @@ const ptrUp = e => {
   if(!h) return;
   if(h.air) onAirGroup(h.air, e);
   else if(h.ctr) onCounter(h.ctr, e);
-  else if(h.fleet && G && !G.over && !UI.target && !UI.sel.size && !UI.selAir.size){ UI.fleet = UI.fleet === h.fleet ? null : h.fleet; UI.army = null; UI.airp = null; UI.info = null; UI.off = null; UI.seaz = null; UI.sheet = null; renderAll(); }   // vloot op de kaart
+  else if(h.fleet && G && !G.over && !UI.target && !UI.sel.size && !UI.selAir.size){ { const was = UI.fleet === h.fleet; selArmy(null); UI.fleet = was ? null : h.fleet; } UI.airp = null; UI.info = null; UI.off = null; UI.seaz = null; UI.sheet = null; renderAll(); }   // vloot op de kaart
   else if(h.p) onProvince(h.p, e);
   else onSea(e);
 };
@@ -150,11 +152,13 @@ function boxSelect(b){
     if(g.c !== G.player) continue;
     if(g.sx >= x0 && g.sx <= x1 && g.sy >= y0 && g.sy <= y1) ids.push(...g.ids);
   }
-  UI.sel = new Set(ids); UI.selAir = new Set(); UI.info = null; renderAll();
+  selArmy(null); UI.sel = new Set(ids);
+  if(ids.length) (G.fs ||= {}).kies = 1; else toast('Geen troepen van jou in dit vak', '', 'sel');
+  stripSig = null; AB.sig = ''; renderAll();
 }
 function onSea(e){
   if(!G){ UI.pick = null; renderAll(); return; }
-  if(e && G.navy && !UI.target && !UI.sel.size && !UI.selAir.size){ const [mx, my] = toMap(e.clientX, e.clientY), z = seaAt(mx, my); if(z >= 0){ if(UI.fleet && UI.seaz !== z){ act('vloot', UI.fleet, 'z', z); sfx('order'); toast(navZones()[z].nm, 'good', 'fleet'); renderAll(); return; } UI.seaz = UI.seaz === z ? null : z; UI.info = null; UI.off = null; UI.army = null; stripSig = null; renderAll(); return; } }   // strategische stand: kaartje van het zeegebied
+  if(e && G.navy && !UI.target && !UI.sel.size && !UI.selAir.size){ const [mx, my] = toMap(e.clientX, e.clientY), z = seaAt(mx, my); if(z >= 0){ if(UI.fleet && !UI.gaf){ act('vloot', UI.fleet, 'z', z); UI.gaf = true; sfx('order'); toast(navZones()[z].nm, 'good', 'fleet'); renderAll(); return; } UI.seaz = UI.seaz === z ? null : z; UI.info = null; UI.off = null; UI.army = null; UI.fleet = null; stripSig = null; renderAll(); return; } }   // strategische stand: kaartje van het zeegebied
   UI.seaz = null; UI.off = null;
   if(UI.target){ UI.target = null; renderAll(); return; }
   clearSel(); UI.info = null; renderAll();
@@ -166,7 +170,7 @@ function onCounter(key, e){
   if(NET.rol && e.altKey){ netWijsAan('kijk', g.loc); return; }
   if(stratOn() && cmdCounter(g, e)) return;   // Commandant: het hele leger kiezen
   if(g.c !== G.player || UI.target || UI.selAir.size){ onProvince(g.loc, e); return; }
-  if(e.shiftKey){ g.ids.forEach(id => UI.sel.add(id)); }
+  UI.gaf = false; UI.army = null; if(e.shiftKey){ g.ids.forEach(id => UI.sel.add(id)); }
   else {
     const same = g.ids.length && g.ids.every(id => UI.sel.has(id)) && UI.sel.size === g.ids.length;
     UI.sel = same ? new Set() : new Set(g.ids);
@@ -187,6 +191,7 @@ function onProvince(p, e){
   if(!G){ UI.pick = ownerNow(p); renderAll(); return; }
   if(G.over) return;
   if(NET.rol && e && e.altKey){ netWijsAan('kijk', p); return; }   // samen spelen: Alt+klik = kijk hier
+  if(UI.sel.size && UI.gaf && !UI.target) clearSel();   // het bevel is al gegeven: dit is weer een gewone tik
   if(stratOn() && cmdProvince(p)) return;   // Commandant: doel van een leger, bouwplek of het provinciekaartje (13d)
   if(UI.target){
     if(UI.target === 'drop'){
@@ -218,12 +223,12 @@ function orderMove(p){
   if(G.navy) outer: for(const u of goers){ let pr = u.loc; for(const q of u.path){ if(SEA.has(ek(pr, q)) && G.ctrl[q] !== G.player && atWar(G.player, G.ctrl[q])){ const b = navBlock(G.player, pr, q); if(b){ toast(b, 'war', 'seablk'); break outer; } } pr = q; } }
   if(!ok && fail){
     const c = G.ctrl[p];
-    toast(c !== G.player && !atWar(G.player, c) ? 'Je bent niet in oorlog met ' + cname(c) + ': vraag doorgangsrecht via Diplomatie' : dipWhyNot(p) || 'Daar kunnen je divisies niet komen', 'war', 'bad');
+    toast(c !== G.player && !atWar(G.player, c) ? 'Je bent niet in oorlog met ' + cname(c) + '. Verklaar oorlog, of vraag doorgang bij Diplomatie' : dipWhyNot(p) || 'Daar kunnen je divisies niet komen', 'war', 'bad');
     if(c !== G.player && !atWar(G.player, c)){ UI.info = p; clearSel(); }
-  }
+  } else UI.gaf = true;
   renderAll();
 }
-function clearSel(){ UI.sel = new Set(); UI.selAir = new Set(); }
+function clearSel(){ UI.sel = new Set(); UI.selAir = new Set(); UI.gaf = false; }
 function togglePause(){ if(!G || G.over) return; if(cardBlock()){ toast('Neem eerst een beslissing', '', 'beslis'); return; } act('pauze', !G.paused); if(!G.paused) UI.winShown = false; renderBar(); }
 
 /* ================= tooltip ================= */
@@ -235,7 +240,7 @@ function hover(e, kp){
   if(!p){ hideTip(); return; }
   const c = ownerNow(p);
   const tip = $('tip');
-  const nm = plek(p); let h = '<b>' + esc(nm) + '</b> <span class="mut">· ' + (nm.startsWith(P[p].n.slice(0, 5)) ? '' : esc(P[p].n) + ' · ') + esc(cname(c));
+  const nm = plek(p), doe = G && !G.over && !isTouch ? doeTip(p) : null; let h = (doe ? '<span class="doe ' + doe[1] + '">' + esc(doe[0]) + '</span>' : '') + '<b>' + esc(nm) + '</b> <span class="mut">· ' + (nm.startsWith(P[p].n.slice(0, 5)) ? '' : esc(P[p].n) + ' · ') + esc(cname(c));
   if(G && P[p].c !== c) h += ' (bezet)';
   h += '</span>';
   if(G && c !== G.player && atWar(G.player, c)) h += ' <span class="warc">oorlog</span>';
@@ -247,10 +252,6 @@ function hover(e, kp){
   if(G && TER[p]) h += ' <span class="mut">· ' + TER_NM[TER[p]] + '</span>';
   if(G) h += tipPeace(p);
   if(STAR[p] >= 2) h += ' ' + starsH(STAR[p]) + (CITY[p] && !CAPS.has(p) && !stratOn() ? ' <span class="mut">' + esc(CITY[p]) + '</span>' : '');
-  if(G && UI.sel.size && !UI.selAir.size && c !== G.player && atWar(G.player, c)){
-    const o = selOdds(p);
-    h += ' <span class="' + (!o.n || o.r >= 1 ? 'okc' : 'warc') + '">' + esc(oddsTxt(o)) + '</span>';
-  }
   h += tipExtra(p);
   tip.innerHTML = h; tip.hidden = false;
   const r = tip.getBoundingClientRect();
@@ -299,6 +300,9 @@ const SIL = {
   medaille:{p:'M8 1.8h3l1 4.4L13 1.8h3l-2.4 7a6.5 6.5 0 1 1-3.2 0z', d:'M12 11.4l1.2 2.4 2.6.3-1.9 1.8.5 2.6-2.4-1.3-2.4 1.3.5-2.6-1.9-1.8 2.6-.3z'},
   stop: {p:'M6 6h12v12H6z'},
   check:{p:'M9.4 16.2 4.8 11.6 3.2 13.2l6.2 6.2L21 7.8l-1.6-1.6z'},
+  hand: {p:'M5 2.2 19.4 12.8l-6.5.8 3.7 7-2.9 1.5-3.6-7.1L5 19.6z'},
+  kader:{p:'M3 3h6v2.2H5.200V9H3zM15 3h6v6h-2.2V5.200H15zM3 15h2.2v3.8H9V21H3zM18.800 15H21v6h-6v-2.2h3.8zM10.900 8h2.2v2.9H16v2.2h-2.9V16h-2.2v-2.9H8v-2.2h2.9z'},
+  huis: {p:'M12 2.8 22 11.6h-2.8V21h-5v-6H9.800v6h-5v-9.4H2z'},
   gen:  {p:'M12 2 14.4 7l5.6.8-4 3.9 1 5.5-5-2.6-5 2.6 1-5.5-4-3.9 5.6-.8z'},
   berg: {p:'M1.5 20.5 8.5 8l3.2 5.4L15 7.5l7.5 13z'},
   heuvel:{p:'M1.5 19.5c2.5-6 6-9 9.5-9s6 2 7.5 5c1.2-.8 2.4-1.2 4-1v5z'},

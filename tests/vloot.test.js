@@ -51,7 +51,7 @@ test('landen kan alleen waar je de zee beheerst, ook op een lege kust, en dat ge
 test('zee aanklikken, vloot sturen en de kaart Zee', async t => {
   const { ev, errors } = await open(t);
   await ev(begin('gb'));
-  const r = await ev(`(()=>{ const z = G.fleets[0].zone; UI.seaz = z; renderAll(); const a = document.body.textContent.includes(navZones()[z].nm); UI.seaz = null; UI.fleet = G.fleets[0].id; renderAll(); const b = !!document.querySelector('.vlp'), ander = navZones().find(q => q.id !== z && ZP.zw.gb.has(q.id)).id; act('vloot', G.fleets[0].id, 'z', ander); navTick(); setMode('zee'); return [a, b, G.fleets[0].zone === ander, mapMode()]; })()`);
+  const r = await ev(`(()=>{ const z = G.fleets[0].zone; UI.seaz = z; renderAll(); const a = document.body.textContent.includes(navZones()[z].nm); UI.seaz = null; UI.fleet = G.fleets[0].id; renderAll(); const b = !$('armypanel').hidden && $('armypanel').textContent.includes(G.fleets[0].nm), ander = navZones().find(q => q.id !== z && ZP.zw.gb.has(q.id)).id; act('vloot', G.fleets[0].id, 'z', ander); navTick(); setMode('zee'); return [a, b, G.fleets[0].zone === ander, mapMode()]; })()`);
   assert.deepEqual(r, [true, true, true, 'zee']); assert.deepEqual(errors, []);
 });
 

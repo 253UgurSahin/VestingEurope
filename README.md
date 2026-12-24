@@ -44,7 +44,7 @@ hoeveel er mag blijven liggen) staan bovenin `online/relay.php`.
 | Map / bestand | Inhoud |
 |---|---|
 | `index.html` | alleen de pagina: kop, de vaste HTML-elementen, en de stijlen en scripts in volgorde |
-| `css/basis.css` · `css/eenvoudig.css` · `css/skin.css` · `css/online.css` · `css/fonts.css` | basisopmaak · eenvoudige stand · uiterlijk (tokens, militaire stijl) · samen spelen · lettertypes |
+| `css/basis.css` · `css/skin.css` · `css/commandant.css` · `css/online.css` · `css/fonts.css` · `css/stijl.css` | basisopmaak · onderdelen · schermen en legerkaarten · samen spelen · lettertypes · de look die bij de kaart hoort (komt als laatste: kleuren en maten pas je hier aan) |
 | `js/01-kaarten.js` | kaarten laden, landkleuren |
 | `js/02-regels.js` | spelregels, spelstand, gevechtswaarden |
 | `js/03-tijd.js` | dagelijkse tik, economie, luchtmacht, gevechten, oorlogsverloop |
@@ -59,11 +59,10 @@ hoeveel er mag blijven liggen) staan bovenin `online/relay.php`.
 | `js/09d-figuren.js` · `js/09e-houding.js` · `img/figuren.json` | dezelfde figuren in echt 3D met de grafische kaart (WebGL 2): torens die richten, terugslag, vering, schaduw en licht van explosies · de houdingen van de soldaten: lopen, rennen, knielen, liggen, vallen. `node tools/objecten/maak3d.js` maakt de modellen opnieuw. Kan of haalt een apparaat dit niet, dan komen vanzelf de plaatjes |
 | `js/15a-strijd.js` · `img/vuur.webp` · `img/atoom.webp` | gevechten in beeld: schoten, inslagen, explosies, rook en brand. De explosies komen uit een echte stromingssimulatie (`tools/objecten/rookkamer.c`, een C-compiler nodig): `node tools/objecten/maakvuur.js` maakt ze opnieuw, `maakatoom.js` de paddenstoelwolk |
 | `js/10-interface.js` · `js/11-spelschil.js` | geluid, meldingen, balk, panelen · topbalk, hoofdmenu, logboek |
-| `js/12-eenvoudig.js` | de speelstijl Eenvoudig |
-| `js/13-strategisch.js` | de marine (in elke speelstijl) · Commandant, basis: legers, vliegvelden en luchtoorlog |
-| `js/13b-commandant.js` | Commandant, opdrachten: vrij, verdedigen of aanvallen per leger, voorbereiden en doorstoten, aangekondigde offensieven van de vijand |
-| `js/13c-opbouw.js` | Commandant, opbouw: troepen bestellen, bouwen, onderzoek, aanvoer |
-| `js/13d-scherm.js` · `js/13e-wereld.js` · `css/commandant.css` | Commandant, schermen: legerkaarten, opdrachtenbalk, Troepen, Opbouw en de kaart · Acties, Wereld en Overzicht |
+| `js/13-strategisch.js` | de marine · legers, vliegvelden en luchtoorlog |
+| `js/13b-commandant.js` | opdrachten per leger: generaal, zelf, verdedigen of aanvallen, voorbereiden en doorstoten, aangekondigde offensieven van de vijand |
+| `js/13c-opbouw.js` | opbouw: troepen bestellen, bouwen, onderzoek, aanvoer |
+| `js/13d-scherm.js` · `js/13e-wereld.js` | schermen: legerkaarten, bevelen, Generaal, Troepen, Opbouw en de kaart · Acties, Diplomatie en Overzicht |
 | `js/14-laden.js` · `js/15-effecten.js` · `js/16-hoofdlus.js` | laden en opslaan · effecten · start en hoofdlus |
 | `js/15b-online.js` · `js/klok.js` | samen spelen: kamer, verschillen sturen, bevelen van gasten controleren · klok die doorloopt als het tabblad van de gastheer op de achtergrond staat |
 | `online/relay.php` · `tools/server.js` | doorgeefluik voor samen spelen: op je hosting (PHP) · thuis en in de tests (Node, serveert ook het spel) |
@@ -87,8 +86,8 @@ npm test
 ```
 
 De tests (`tests/`) openen de echte pagina met CSP in Chromium: laden zonder fouten en zonder verzoeken naar andere sites,
-200 dagen spelen in alle speelstijlen, de vloot in elke speelstijl, start in 1939, eigen spel, opslaan en laden als bestand, opschonen van geladen tekst en
-beschadigde spellen, foutmelding bij een ontbrekende kaart, telefoonformaat, de opdrachten en de aanvalskans in Commandant,
+200 dagen spelen, de vloot, start in 1939, eigen spel, opslaan en laden als bestand, opschonen van geladen tekst en
+beschadigde spellen, foutmelding bij een ontbrekende kaart, telefoonformaat, de besturing, de opdrachten en de aanvalskans,
 legers die op de kaart rijden en vechten (en rustig blijven als dat hoort), de kaartbestanden zelf (sluit alles aan, klopt elke
 naam en buur), oude spellen die naar de fijnere kaart verhuizen, de coalities en oorlogsplannen van de computerlanden, en
 samen spelen met meerdere browsers via beide
@@ -97,29 +96,27 @@ elke push (`.github/workflows/tests.yml`).
 
 ## Wat zit erin
 
-- **Speelstijlen**, te kiezen bij de start en in Menu → Instellingen:
-  - *Eenvoudig* (standaard): leger en productie lopen automatisch, jij kiest via Aanvallen, Diplomatie en Productie. Een adviesregel noemt steeds een goede zet, en je admiraal vaart zelf.
-  - *Commandant*: jij maakt de plannen voor je legers. Zie hieronder.
-  - *Klassiek* (onder Meer): de oude schermen, met alles in lijsten. De auto-generaal staat ook hier vanaf het begin aan; uitzetten kan in Overzicht.
-- **Commandant**, alles met tekens en figuren in plaats van tekst:
-  - *Eén opdracht per leger*: **Vrij** (de generaal beslist), **Verdedig** (+25% verdediging en sneller ingraven) of **Aanval** (kies een doel op de kaart: het leger verzamelt, bereidt zich voor en stoot door, tot +40%). De kans die erbij staat is gemeten en klopt. *Blitz* kost 25 bevelpunten en maakt een aanval sneller, sterker en langer.
-  - *Hoe hoger het niveau, hoe meer jouw plannen tellen*: op Makkelijk en Normaal doet de vrije generaal bijna alles, op Moeilijk pakt hij alleen nog makkelijke prooien en op Zwaar houdt hij alleen stand.
+- **Besturing met één regel**: tik je troepen aan en tik waar ze heen moeten. Eigen land = erheen, vijand = aanvallen. Wie jij stuurt blijft daar staan. Eén tik kiest een groep, nog een tik het hele leger; losse divisies kies je in de balk onderin, en met *Kies* trek je een rechthoek om je figuren. Met de muis kun je een figuur ook oppakken en op zijn doel loslaten; de tekst bij de muis zegt vooraf wat een klik doet.
+- **De knop Generaal** zegt altijd *aan*, *deels* of *uit*. Je kiest zelf wat hij doet: troepen besturen, troepen maken, bouwen, onderzoek, vloot, luchtmacht en speciale acties, en dat ook per leger. Een nieuw spel begint met de vraag wie je leger bestuurt.
+- **Legers en plannen**:
+  - *Eén opdracht per leger*: **Generaal** (hij beslist), **Zelf** (het leger wacht op jouw bevel), **Verdedig** (+25% verdediging en sneller ingraven) of **Aanval** (kies een doel op de kaart: het leger verzamelt, bereidt zich voor en stoot door, tot +40%). De kans die erbij staat is gemeten en klopt. *Blitz* kost 25 bevelpunten en maakt een aanval sneller, sterker en langer.
+  - *Hoe hoger het niveau, hoe meer jouw plannen tellen*: op Makkelijk en Normaal doet de generaal bijna alles, op Moeilijk pakt hij alleen nog makkelijke prooien en op Zwaar houdt hij alleen stand.
   - *Vijandelijke offensieven* worden aangekondigd met een pijl op de kaart en een aftelling. Stuur een leger, bouw een bunker of schiet een raket; loopt het offensief vast, dan is de vijand twee weken kwetsbaar voor een tegenaanval.
   - *Troepen*: tik op een figuur en die komt in de rij, voor het leger dat je kiest. *Opbouw*: verdeel je productie over troepen, bouwen en onderzoek. De generaal vult lege rijen aan; dat kun je per onderdeel uitzetten.
-  - *Vloot en luchtmacht*: elk één kaart met een taak (auto, overwicht, konvooien; auto, leger, zee). Landen over zee kan vanaf 50% overwicht.
-  - *Eerste stappen*: een nieuw spel staat op pauze en leidt je in vier stappen naar je eerste aanval.
-- **Samen spelen** (alleen in Commandant): met maximaal vier spelers hetzelfde land leiden. Verdeel de legers, stuur korte seinen, en ga verder waar je was als de verbinding wegvalt.
-- **Vormgeving**: militair (veldgrijs en messing, stafkaart met raster, NAVO-tekens op de fiches; plaatjes kan ook in de instellingen) en compact, met een schaal die de schermhoogte volgt (telefoon tot 5K2K). Meldingen staan bovenaan, één tegelijk, en alleen wat jou direct raakt; de rest staat in het logboek. Beslissingen verschijnen ook bovenaan: dringende (overgave, eigen capitulatie, kernaanval) open en met pauze, voorstellen als één regel die je openklapt en die na 14 dagen vervalt.
+  - *Vloot en luchtmacht*: elk een kaart met een taak in gewone woorden. Landen over zee kan vanaf 50% overwicht.
+  - *Eerste stappen*: een nieuw spel staat op pauze en leert je de besturing door het te doen.
+- **Samen spelen**: met maximaal vier spelers hetzelfde land leiden. Verdeel de legers, stuur korte seinen, en ga verder waar je was als de verbinding wegvalt.
+- **Vormgeving**: panelen in de kleur van de zee met de zwarte kustlijn van de kaart, goud voor kiezen, groen voor de generaal en rood voor oorlog; elke knop heeft een woord. Compact, met een schaal die de schermhoogte volgt (telefoon tot 5K2K). Meldingen staan bovenaan, één tegelijk, en alleen wat jou direct raakt; de rest staat in het logboek. Beslissingen verschijnen ook bovenaan: dringende (overgave, eigen capitulatie, kernaanval) open en met pauze, voorstellen als één regel die je openklapt en die na 14 dagen vervalt.
 - **Echt landschap**: zoom je in, dan verandert de effen kaart in land met akkers, bossen, heuvels, besneeuwde bergen en woestijn. Van wie het is zie je aan een lichte zweem en een gekleurde rand langs de grens; de vijand heeft een rode rand. Bergen, heuvels, moeras en woestijn liggen waar het spel er ook mee rekent, bossen en akkers zijn verzonnen. Uit te zetten met *Landschap*.
-- **Kaart die leeft**: elk leger is een groepje figuren met een uniform in de kleur van zijn land. Ze gaan naast een stad staan en niet ervoor, en niet in elkaar. Erbij staat een plaatje dat zegt hoeveel divisies erin zitten. Legers rijden, varen en vliegen echt, en wie vecht staat in linie te schieten: met inslagen, explosies, rook en wrakken. Dorpen, vrachtwagens en soldaten zie je pas als je echt inzoomt; daarboven blijft de kaart rustig, met alleen plaatjes (in *Eenvoudig* zelfs alleen die aan het front). Hoe verder uitgezoomd, hoe meer legers samen één plaatje worden. Uit te zetten met *Effecten* (de figuren staan dan stil) of *3D-figuren* (gewone fiches).
+- **Kaart die leeft**: elk leger is een groepje figuren met een uniform in de kleur van zijn land. Ze gaan naast een stad staan en niet ervoor, en niet in elkaar. Erbij staat een plaatje dat zegt hoeveel divisies erin zitten. Legers rijden, varen en vliegen echt, en wie vecht staat in linie te schieten: met inslagen, explosies, rook en wrakken. Dorpen, vrachtwagens en soldaten zie je pas als je echt inzoomt; daarboven blijft de kaart rustig, met alleen plaatjes. Hoe verder uitgezoomd, hoe meer legers samen één plaatje worden. Uit te zetten met *Effecten* (de figuren staan dan stil) of *3D-figuren* (gewone fiches).
 - **Twee kaarten**: Europa (1010 provincies, 41 landen, met West-Rusland tot de Wolga, Turkije en Cyprus; de Krim hoort bij Oekraïne) en de wereld (2436 provincies, 175 landen). Een stad telt drie keer zo zwaar als platteland en een hoofdstad vijf keer: voor de overgave van een land, de bevolking, de fabrieken en de vredesconferentie. Elk land heeft een kleur die duidelijk verschilt van zijn buren; rivieren, steden, terrein en **oversteekplaatsen** (een stippellijn over zee, een streepje bij een smalle zeestraat) staan op de kaart.
-- **Kaartmodi** (toetsen 5–9): politiek, terrein, aanvoer, diplomatie, industrie. Minimap rechtsonder.
-- **Leger**: divisies uit bataljons (eigen ontwerpen), frontbreedte, aanvoer, ingraven, bunkers, luchtmacht met missiezones, parachutisten en mariniers.
-- **Vloot**, in elke speelstijl: je schepen varen zichtbaar op zee en vechten om de zeeën (Noordzee, Het Kanaal, Oostzee…). Landen over zee kan alleen waar jouw kant minstens de helft van de zee beheerst, en dat geldt ook voor de vijand. Onderzeeboten vallen de handel aan, torpedobootjagers beschermen die. De admiraal kiest zelf waar hij vaart. In *Eenvoudig* tik je op *schepen* bovenaan om te zien wie de baas is op zee en om een schip bij te bouwen; in *Klassiek* en *Commandant* kun je een vloot ook zelf sturen.
-- **Generaal** (auto-generaal): voert het leger voor je. Hij trekt troepen samen voor een aanval, bewaakt de hoofdstad, breekt uit een omsingeling, belegert vestingen, stuurt niet meer troepen dan de vijand waard is en vecht ook vanuit het land van bondgenoten. Met *Positie* houd je divisies buiten zijn bereik. Zijn productie verdeelt hij over het leger, de luchtmacht en de vloot: ook in vrede en voordat het leger vol is, met extra aandacht voor schepen zodra je een vijand of doelwit met een vloot hebt.
+- **Kaartmodi** (toetsen 5–9): gewoon, terrein, aanvoer, verdragen, industrie; daarnaast zee, lucht en infrastructuur. Eén knop *Kaart* met een lijst, zoomknoppen en een minimap rechtsonder.
+- **Leger**: divisies uit bataljons, frontbreedte, aanvoer, ingraven, bunkers, luchtmacht met missiezones, parachutisten en mariniers.
+- **Vloot**: je schepen varen zichtbaar op zee en vechten om de zeeën (Noordzee, Het Kanaal, Oostzee…). Landen over zee kan alleen waar jouw kant minstens de helft van de zee beheerst, en dat geldt ook voor de vijand. Onderzeeboten vallen de handel aan, torpedobootjagers beschermen die. De admiraal kiest zelf waar hij vaart. Je kunt een vloot ook zelf sturen: tik hem aan en tik op een zee.
+- **Generaal** (auto-generaal): voert het leger voor je. Hij trekt troepen samen voor een aanval, bewaakt de hoofdstad, breekt uit een omsingeling, belegert vestingen, stuurt niet meer troepen dan de vijand waard is en vecht ook vanuit het land van bondgenoten. Divisies die jij ergens neerzet laat hij staan, tot je ze teruggeeft. Zijn productie verdeelt hij over het leger, de luchtmacht en de vloot: ook in vrede en voordat het leger vol is, met extra aandacht voor schepen zodra je een vijand of doelwit met een vloot hebt.
 - **Tegenstanders met een plan**: elk land heeft per spel een karakter (aanvaller, verdediger of sluw). Het kiest een buur, trekt een maand lang zijn leger samen en valt aan als de kansen dan goed zijn. Wie te hard groeit, jij of een ander, krijgt een **coalitie** tegen zich: val je één lid aan, dan helpen de anderen, en worden ze sterk genoeg, dan slaan ze op dezelfde dag toe. Dat staat dertig dagen van tevoren in beeld. Een verdrag met een lid haalt het eruit.
 - **Vóór een aanval zie je wie er meedoet**: tik op een land en je ziet wie het helpt, welke buren boos worden, wie er al tegen vecht, wie jouw bondgenoten zijn en hoe sterk zij samen zijn te land, in de lucht en op zee. Op de kaart zijn helpers rood, boze buren oranje en jouw kant groen; de rest wordt donker.
-- **Diplomatie**: relaties, niet-aanvalsverdrag, doorgangsrecht, bondgenootschap (meevechten, te wapen roepen), lend-lease, fabrieken schenken, divisies uitlenen of schenken.
+- **Diplomatie**: bij elk land staat in gewone woorden met wie het een verdrag heeft, en de kaart kleurt mee met het land dat je kiest. Relaties, niet-aanvalsverdrag, doorgangsrecht, bondgenootschap (meevechten, te wapen roepen), lend-lease, fabrieken schenken, divisies uitlenen of schenken.
 - **Oorlog en vrede**: oorlogsdoelen, agressie en coalities, oorlogssteun, overgave, vredesconferentie en onderhandelde vrede. Elke vrede toont vooraf wat jij krijgt en wat de ander houdt, ook op de kaart. Sancties: industrie ontmantelen, herstelbetalingen, ontwapening, gedemilitariseerde grens, niet-aanvalsgarantie, bevriend bewind, vazalstaat.
 - **Kernwapen**: atoomproject (vanaf 12 fabrieken), kernbom en kernaanval per bommenwerper, met besmetting en een wereldwijde schrikreactie. Grote AI-landen kunnen het laat in het spel ook, met waarschuwing vooraf.
 - **Kleine landen**: een bonus die slinkt naarmate je groeit (productie, legerlimiet, reservisten, verdediging op eigen grond, snellere integratie), plus een kansinschatting per land in het keuzescherm.
@@ -131,17 +128,17 @@ elke push (`.github/workflows/tests.yml`).
 |---|---|
 | Spatie | Pauze / doorgaan |
 | 1–4, + / − | Snelheid |
-| P / A / D / O / L | Productie (Troepen), Acties, Diplomatie (Wereld), Overzicht, Logboek; in Commandant ook B voor Opbouw |
+| G / P / B / A / D / O / L | Generaal, Troepen, Opbouw, Acties, Diplomatie, Overzicht, Logboek |
 | 5–9 | Kaartmodus |
-| Tab | Volgend gevecht of frontstuk (in Commandant N; daar loopt Tab langs de knoppen) |
+| N | Volgend gevecht of frontstuk (Tab loopt langs de knoppen) |
 | Home | Naar je eigen land |
 | Esc | Annuleren, sluiten, deselecteren |
 | ? | Alle sneltoetsen |
 
-Klik op troepen: die groep; nog een keer: het hele leger. In de strook onderin kies je losse divisies, Shift+klik voegt een groep toe.
+Klik op troepen: die groep; nog een keer: het hele leger. Shift+klik voegt een groep toe, Shift+slepen trekt een rechthoek.
 
-In Commandant: Shift+1…9 kiest een leger (het cijfer op de legerkaart); daarna T (aanval, kies het doel), Enter (nu beginnen), F (verdedigen), G (vrij),
-H (stop) en C (toon op de kaart). In Klassiek: Shift+1…9 / Alt+1…9 voor legergroepen, en H / F / G voor de selectie.
+Shift+1…9 kiest een leger (het cijfer op de legerkaart); daarna T (aanval, kies het doel), Enter (nu beginnen), F (verdedigen), G (generaal),
+H (stop) en C (toon op de kaart).
 
 ## Kaartbestanden
 

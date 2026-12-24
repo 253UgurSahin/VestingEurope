@@ -6,18 +6,23 @@ const { open, play, waitFor, zaad } = require('./helpers');
 
 const begin = (land, niveau) => `(()=>{ ${zaad(1)}; newGame('${land}', ${niveau}); onGameLoaded(true); G.paused = true; renderAll(); })()`;
 
-test('een nieuw spel beginnen met de knoppen, en de vier eerste stappen', async t => {
-  const { page, errors, ev } = await open(t);
-  await page.click('[data-m="new"]'); await ev(`(()=>{ UI.pick = 'de'; renderAll(); })()`);
-  await page.click('.stl[data-ezmode="2"]'); await page.click('.nv[data-pd="1"]'); await page.click('[data-pk="start"]');
-  await waitFor(page, 'G && !UI.intro'); assert.deepEqual(await ev('[G.player, G.diff, stratOn(), G.day, G.paused]'), ['de', 1, true, 0, true], 'Commandant begint op pauze');
-  assert.equal(await ev('fscAt()[0]'), 'prod');
-  await page.click('[data-cmd^="fsc"]'); await waitFor(page, `UI.sheet === 'prod'`); await page.click('#sheet [data-cmd^="rq:inf"]'); assert.ok(await ev(`G.rq.some(x => x.k === 'inf')`));
-  const twee = await ev('fscAt()[0]'); assert.notEqual(twee, 'prod');
-  await ev(`(()=>{ declare('de', 'pl'); cmdDo('army:' + G.armies[0].id); cmdProvince(CN.pl.cap); })()`);
-  assert.equal(await ev('G.armies[0].plan.k'), 'att'); assert.equal(await ev(`!!G.fs.att`), true);
+test('een nieuw spel: eerst kies je wie je leger bestuurt, daarna leer je het door het te doen', async t => {
+  const { page, errors, ev } = await open(t); const stap = () => ev('(fscAt() || [])[0]');
+  const start = async () => { await page.click('[data-m="new"]'); await ev(`(()=>{ UI.pick = 'de'; renderAll(); })()`); await page.click('.nv[data-pd="1"]'); await page.click('[data-pk="start"]'); await waitFor(page, 'G && !UI.intro'); };
+  await start(); assert.deepEqual(await ev('[G.player, G.diff, stratOn(), G.day, G.paused]'), ['de', 1, true, 0, true], 'het spel begint op pauze');
+  // zelf: kiezen, sturen, maken, vijand, tijd
+  assert.equal(await stap(), 'wie'); await page.click('[data-cmd="wie:zelf"]'); assert.deepEqual(await ev(`[genDoet('leger'), G.armies.every(a => a.plan.k === 'zelf'), document.querySelector('#genBtn em').textContent]`), [0, true, 'deels']);
+  assert.equal(await stap(), 'kies'); await ev(`(()=>{ const g = Object.values(GROUPS).find(q => q.c === 'de' && q.army); cmdCounter(g, {}); })()`);
+  assert.equal(await stap(), 'stuur'); await ev(`(()=>{ const u = unitById([...UI.sel][0]); onProvince(ADJ[u.loc].find(q => G.ctrl[q] === 'de'), {}); clearSel(); renderAll(); })()`);
+  assert.equal(await stap(), 'prod'); await page.click('[data-cmd^="fsc"]'); await waitFor(page, `UI.sheet === 'prod'`); await page.click('#sheet [data-cmd^="rq:inf"]'); assert.ok(await ev(`G.rq.some(x => x.k === 'inf')`));
+  assert.equal(await stap(), 'war'); await ev(`(()=>{ declare('de', 'pl'); UI.sheet = null; renderAll(); })()`);
   await waitFor(page, `document.body.classList.contains('fsc-tijd')`); await page.click('#playBtn'); await waitFor(page, 'G.day > 0 || G.frac > 0'); assert.equal(await ev('G.paused'), false, 'de laatste stap start de tijd');
   assert.deepEqual(errors, []);
+});
+
+test('kies je de generaal, dan hoef je alleen nog een vijand te kiezen en de tijd te starten', async t => {
+  const { page, errors, ev } = await open(t); await ev(begin('de', 1)); await page.click('[data-cmd="wie:gen"]');
+  assert.deepEqual(await ev(`[genStaat(), G.armies.every(a => a.plan.k === 'vrij'), fscL().map(f => f[0]).join()]`), ['aan', true, 'wie,war,tijd']); assert.equal(await ev('fscAt()[0]'), 'war'); assert.deepEqual(errors, []);
 });
 
 test('op dag 0 ligt er nog geen oorlogsdoel klaar: meteen oorlog is een verrassingsaanval met een prijs', async t => {
@@ -128,7 +133,7 @@ test('op Moeilijk kondigt de vijand een offensief aan voordat het begint', async
 test('alle panelen van Commandant tekenen zonder fouten, op een groot scherm en op een telefoon', async t => {
   for (const o of [{}, { viewport: { width: 390, height: 844 }, mobile: true }]) {
     const { errors, ev } = await open(t, o); await ev(begin('de', 1)); await play(ev, 30);
-    for (const k of ['prod', 'build', 'spec', 'dip', 'info', 'log', 'ol', 'hud']) { await ev(`(()=>{ UI.sheet = '${k}'; sheetSig = ''; renderAll(); })()`); assert.ok(await ev(`!$('sheet').hidden && $('sheet').textContent.length > 10`), 'paneel ' + k); }
+    for (const k of ['prod', 'build', 'spec', 'dip', 'info', 'log', 'ol', 'auto']) { await ev(`(()=>{ UI.sheet = '${k}'; sheetSig = ''; renderAll(); })()`); assert.ok(await ev(`!$('sheet').hidden && $('sheet').textContent.length > 10`), 'paneel ' + k); }
     await ev(`(()=>{ UI.sheet = null; for(const c of ['army:' + G.armies[0].id, 'fleet:' + G.fleets[0].id, 'air']) { cmdDo(c); renderAll(); } })()`);
     assert.equal(await ev('document.documentElement.scrollWidth <= innerWidth'), true); assert.deepEqual(errors, []);
   }

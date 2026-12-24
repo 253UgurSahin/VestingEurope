@@ -179,8 +179,8 @@ test('de generaal vergeet de luchtmacht en de vloot niet', async t => {
 
 test('de generaal staat vanaf het begin aan, en blijft uit als jij hem uitzet', async t => {
   const { ev, errors } = await open(t);
-  await ev(begin('nl', 1)); assert.deepEqual(await ev(`[nat('nl').auto, G.armies.every(a => a.plan.k === 'vrij'), G.prodAuto]`), [true, true, true]);
+  await ev(begin('nl', 1)); assert.deepEqual(await ev(`[nat('nl').auto, G.armies.every(a => a.plan.k === 'vrij'), genStaat(), document.querySelector('#genBtn em').textContent]`), [true, true, 'aan', 'aan']);
   // uit blijft uit na opslaan en laden, ook op dag 0
-  await ev(`newGame('nl', 1); onGameLoaded(true); nat('nl').auto = false; G = JSON.parse(JSON.stringify(G)); onGameLoaded(false)`); assert.equal(await ev(`nat('nl').auto`), false);
+  await ev(`newGame('nl', 1); onGameLoaded(true); act('gen', false); G = JSON.parse(JSON.stringify(G)); onGameLoaded(false)`); assert.deepEqual(await ev(`[genStaat(), G.armies.every(a => a.plan.k === 'zelf'), G.prodAuto, G.fleets.some(f => f.mode === 'auto')]`), ['uit', true, false, false]);
   assert.deepEqual(errors, []);
 });

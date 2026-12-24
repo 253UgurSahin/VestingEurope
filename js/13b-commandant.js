@@ -5,6 +5,7 @@
    · aanvallen  {k:'att', goal}: verzamelen aan de grens, voorbereiden (tot +40% aanval), dan doorstoten langs de route naar het doel.
      st 'prep' of 'go', pr = voorbereiding 0..1, m = vaart 1..0, rt = de vijandelijke provincies tot en met het doel, A = verzamelplaats.
      Extra's die de speler erbij zet: bz (blitz), pa (parachutisten), ro (raket), wait (wacht op mijn teken).
+   · zelf       {k:'zelf'}     : jij stuurt de divisies, het leger doet uit zichzelf niets.
    · vrij       {k:'vrij'}     : de generaal beslist zelf, zonder bonus. Alle vrije legers samen zijn één leger voor aiArmy.
    Vijandelijke landen werken met dezelfde regels: G.off bevat hun aangekondigde offensieven (offDay).
    De rest van het spel roept alleen aan: cmdDay, offDay, genMul (13), entMax, drawPlans en de knoppen in 13d. */
@@ -50,12 +51,13 @@ const oddPct = k => Math.round(100*k), oddCls = k => k >= 0.7 ? 'g' : k >= 0.45 
 const opDuur = o => o.c !== G.player ? OP_D : OP_VAART[0] + OP_VAART[1]*(o.pr0 || 0) + (o.bz === 2 ? OP_VAART[2] : 0);   // hoeveel dagen vaart zit er in deze aanval?
 const opBonus = o => o.st !== 'go' || !(o.m > 0) ? 0 : (o.c === G.player ? OP_B : OP_AIB[G.diff] || 0) * o.pr * (0.35 + 0.65*o.m) + (o.bz === 2 ? OP_BZ : 0);
 // ingraven: gewoon tot 20%, een leger met de opdracht verdedigen tot 35% (een verdediger 45%) en twee keer zo snel
+const isZelf = u => { if(!ARMYOF.size || u.c !== G.player) return false; const a = ARMYOF.get(u.id); return !!(a && a.plan && a.plan.k === 'zelf'); };   // dit leger bestuur jij: niemand anders verplaatst het
 const isDef = u => { if(!ARMYOF.size || u.c !== G.player || !stratOn()) return null; const a = ARMYOF.get(u.id); return a && a.plan && a.plan.k === 'def' ? a : null; };
 // geordend terugtrekken: een leger op Verdedig wijkt op tijd, andere troepen blijven staan tot ze bijna op zijn
 const fallAt = u => isDef(u) ? 40 : 20;
 function entUp(u){ const a = isDef(u); u.ent = a ? Math.max(u.ent || 0, Math.min(a.gen.tr === 'def' ? 45 : 35, (u.ent || 0) + 2)) : Math.max(Math.min(u.ent || 0, 45), Math.min(20, (u.ent || 0) + 1)); }
 // een leger met een opdracht reist per spoor door eigen gebied
-const opMove = (u, nx) => { if(u.c !== G.player || !ARMYOF.size || !stratOn()) return 1; const a = ARMYOF.get(u.id), o = a && a.plan; if(!o || o.k === 'vrij' || SEA.has(ek(u.loc, nx))) return 1; const v = o.st === 'go' && o.bz === 2 ? OP_BZV : 1; return G.ctrl[nx] === u.c && G.ctrl[u.loc] === u.c ? Math.max(OP_RAIL, v) : v; };
+const opMove = (u, nx) => { if(u.c !== G.player || !ARMYOF.size || !stratOn()) return 1; const a = ARMYOF.get(u.id), o = a && a.plan; if(!o || o.k === 'vrij' || o.k === 'zelf' || SEA.has(ek(u.loc, nx))) return 1; const v = o.st === 'go' && o.bz === 2 ? OP_BZV : 1; return G.ctrl[nx] === u.c && G.ctrl[u.loc] === u.c ? Math.max(OP_RAIL, v) : v; };
 function opIndex(){
   OPOF = new Map(); if(!stratOn()) return;
   for(const a of G.armies) if(a.plan && a.plan.k === 'att'){ a.plan.c = G.player; for(const id of a.ids) OPOF.set(id, a.plan); }
@@ -279,7 +281,7 @@ function cmdDay(){
     const us = armyU(a); if(!us.length){ if(a.plan.k === 'att'){ a.plan.pr = 0; opLeeg(a.plan); } continue; }
     if(a.plan.k === 'def' && a.plan.at){ if((G.day + a.id) % 2 === 0 || !a.sec || G.battles.some(b => b.def === me && b.t in a.sec)) defRun(a, us); }   // onder vuur: elke dag bijsturen
     else if(a.plan.k === 'att') attRun(a, us, all);
-    else for(const u of us) if(!(u.gst && dipGuest(u))) (a.plan.k === 'def' ? def : vrij).push(u);
+    else if(a.plan.k !== 'zelf') for(const u of us) if(!(u.gst && dipGuest(u))) (a.plan.k === 'def' ? def : vrij).push(u);
   }
   if(def.length){ if(G.day % 2) genRun(def, DEF_GEN); secAll(); }
   if(vrij.length && G.day % 2 === 0) genRun(vrij, VRIJ[G.diff] || VRIJ[1]);
@@ -288,8 +290,9 @@ function cmdDay(){
 }
 // een groep legers samen onder de generaal van altijd, met het front dat niet al door een ander leger met een opdracht gehouden wordt
 function genRun(us, cfg){
+  us.sort((a, b) => a.id - b.id);   // vaste volgorde: anders krijgen divisies na het herschikken van de legers steeds een andere plek en lopen ze heen en weer
   const me = G.player, saveU = UBY[me], saveG = G.gen, ids = new Set(us.map(u => u.id));
-  const skip = new Set(); for(const a of G.armies){ if(!a.ids.length || ids.has(a.ids[0])) continue; if(a.plan.k === 'def') for(const p in a.sec || {}) if(a.sec[p] >= 0.7) skip.add(p); if(a.plan.k === 'att') for(const p of a.plan.A || []) if((IDX[p] || []).filter(u => ARMYOF.get(u.id) === a).length >= 3) skip.add(p); }
+  const skip = new Set(); for(const a of G.armies){ if(!a.ids.length || ids.has(a.ids[0])) continue; if(a.plan.k === 'def') for(const p in a.sec || {}) if(a.sec[p] >= 0.7) skip.add(p); if(a.plan.k === 'att') for(const p of a.plan.A || []) if((IDX[p] || []).filter(u => ARMYOF.get(u.id) === a).length >= 3) skip.add(p); if(a.plan.k === 'zelf') for(const u of armyU(a)) if((IDX[u.loc] || []).filter(x => ARMYOF.get(x.id) === a).length >= 3) skip.add(u.loc); }
   try{
     UFULL = {c:me, l:saveU || []}; UBY[me] = us; GRP = ids; FRONT_SKIP = skip.size ? skip : null;
     G.gen = Object.assign({}, genCfg(), {goal:null}, cfg);

@@ -49,7 +49,7 @@ const bwPlek = (x, y) => [V.cx + (x - CW/2)*V.k, V.cy + (y - CH/2)*V.k];   // sc
 const bwU = () => clamp(11*Math.pow(V.k, -.62), 17, 29)*Math.min(1, Math.sqrt(.8/V.k))*REM/16, bwE = () => bwU()/17.3;
 const FGS = 1.45, bwG = () => bwE()*(fgAan() ? FGS : 1);   // in 3D zijn de legers groter getekend dan de plaatjes, de schepen en de vliegtuigen
 // figuren zie je pas als je echt inzoomt (BWRIJ); daarboven is een leger een plaatje, en dat houdt de kaart rustig. Alleen wie vecht, en wat je zelf gekozen
-// hebt, blijft langer een figuur (tot BWVER). In de stand Eenvoudig, waar de generaal alles doet, zie je daarboven alleen nog wie aan het front staat (09-tekenen.js)
+// hebt, blijft langer een figuur (tot BWVER).
 const BWRIJ = .19, BWVER = .42, bwGrens = k => k < .13 ? 1 : k < .16 ? 2 : k < BWRIJ ? 4 : 1e9;
 // per divisie: plek (kaart), richting, het spoor achter zich (voor de bochten), verschuiving naast andere groepen, en in welke toestand ze is:
 // w.r = op haar plek, w.c = in colonne, w.l = in de linie, w.z = op een schip, w.b = in landingsboten (samen 1: ze gaan vloeiend in elkaar over)
