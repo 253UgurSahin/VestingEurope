@@ -2,36 +2,54 @@
 <html lang="nl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <title>Vesting Europa</title>
-<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="description" content="Vesting Europa: een grand-strategyspel over Europa en de wereld in 1936. Bouw je industrie, leid je leger of laat de generaal het doen, en herschrijf de geschiedenis. Gratis, zonder account, aankopen of advertenties.">
-<meta name="theme-color" content="#0A1117">
+<meta name="theme-color" content="#1B1C15">
 <meta property="og:title" content="Vesting Europa">
 <meta property="og:description" content="Grand strategy in de browser: kies een land in 1936, bouw je industrie, leid je leger of laat de generaal het doen, en herschrijf de geschiedenis. Gratis, zonder account, aankopen of advertenties.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230A1117'/%3E%3Cpath d='M12 50V26h8v-8h6v8h12v-8h6v8h8v24z' fill='%23E3A23C'/%3E%3Cpath d='M28 50V38h8v12z' fill='%230A1117'/%3E%3C/svg%3E">
+<link rel="icon" href="icons/icoon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="css/fonts.css">
+<link rel="stylesheet" href="css/basis.css">
+<link rel="stylesheet" href="css/eenvoudig.css">
+<link rel="stylesheet" href="css/skin.css">
+<link rel="stylesheet" href="css/commandant.css">
+<link rel="stylesheet" href="css/online.css">
 </head>
 <body>
-
-<div id="stage"><canvas id="base" aria-hidden="true"></canvas><canvas id="over" tabindex="0" role="application" aria-label="Speelkaart met provincies. Pijltjestoetsen kiezen een provincie, Enter selecteert of geeft een bevel, plus en min zoomen, Escape annuleert" aria-describedby="mapLive"></canvas></div>
+<input type="file" id="importFile" accept=".json,application/json" hidden aria-label="Spelbestand kiezen">
+<div id="stage"><canvas id="und" aria-hidden="true"></canvas><canvas id="base" aria-hidden="true"></canvas><canvas id="base2" aria-hidden="true"></canvas><canvas id="drw" aria-hidden="true"></canvas><canvas id="gl" aria-hidden="true" hidden></canvas><canvas id="top" aria-hidden="true"></canvas><canvas id="over" tabindex="0" role="application" aria-label="Speelkaart met provincies. Pijltjestoetsen kiezen een provincie, Enter selecteert of geeft een bevel, plus en min zoomen, Escape annuleert"></canvas></div>
+<div id="mapLive" class="sr" aria-live="polite"></div>
 <div id="toasts" aria-live="polite"></div>
 <div id="flash" aria-hidden="true"></div>
-<div id="hero" hidden><b>Vesting Europa</b><span>Kies je land en herschrijf de geschiedenis</span><span class="promise">Gratis · geen account · geen aankopen · geen advertenties · je spel blijft op dit apparaat</span></div>
+<header id="hud" hidden>
+  <button id="hudNat" type="button" aria-label="Je land: open het overzicht"></button>
+  <button id="news" type="button" aria-label="Laatste melding: open het logboek"></button>
+  <div id="clock"><button class="ib" id="spdDn" type="button" aria-label="Langzamer">−</button><button class="ib" id="spdUp" type="button" aria-label="Sneller">+</button></div>
+</header>
+<div id="pausetag" hidden><i></i><b>Gepauzeerd</b><span>spatie = verder</span></div>
+<div id="alerts" aria-label="Waarschuwingen en legergroepen"></div>
+<div id="banner" role="status" hidden></div>
+<div id="menu" hidden></div>
+<div id="pickcard" class="glass" hidden></div>
+<div id="keys" role="dialog" aria-label="Sneltoetsen" hidden></div>
+<div id="veil" class="on" aria-hidden="true"><div class="vl"><svg viewBox="0 0 64 64" aria-hidden="true"><path fill="currentColor" d="M12 50V26h8v-8h6v8h12v-8h6v8h8v24z"/><path class="icd" d="M28 50V38h8v12z"/></svg><b>Vesting Europa</b><span id="veilT">Kaart laden…</span><i class="vbar"></i></div></div>
+<div id="tip2" class="glass" role="tooltip" hidden></div>
+<div id="hero" hidden><b>Kies je land</b><span>Klik een land aan op de kaart en herschrijf de geschiedenis</span></div>
 <div id="endcard" class="glass" hidden></div>
 <div id="card" class="glass" role="dialog" aria-label="Beslissing" hidden></div>
-<div id="queue" role="group" aria-label="Productiewachtrij"></div>
+<div id="queue" aria-label="Productiewachtrij"></div>
 <button id="status" class="glass" type="button" aria-label="Status van je land, open het overzicht" hidden></button>
 <div id="tip" class="glass" hidden></div>
-<div id="mapLive" class="sr" aria-live="polite"></div>
 <div id="boxSel" hidden></div>
-<input type="file" id="importFile" accept=".json,application/json" hidden aria-label="Spelbestand kiezen">
+<div id="mapui" hidden><div id="mapmodes" class="glass" role="group" aria-label="Kaartmodus"></div><div id="minimap" class="glass"><canvas id="mmc" aria-label="Minimap: klik of sleep om de kaart te verplaatsen"></canvas><button id="mmtog" type="button" aria-label="Minimap tonen of verbergen" title="Minimap"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20zM9 4v13.5M15 6.5V20"/></svg></button></div></div>
 
 <div id="dock">
   <div id="sheet" class="glass" hidden></div>
@@ -42,21 +60,39 @@
     <button class="ib" id="speedBtn" type="button" aria-label="Snelheid"><span class="spd"><i></i><i></i><i></i><i></i></span></button>
     <button class="warpill" id="warBtn" type="button" aria-label="Oorlogen" hidden></button>
     <span class="sep"></span>
-    <button class="ib wl" data-sheet="prod" type="button" aria-label="Productie"><svg class="ic" viewBox="0 0 24 24"><path fill="currentColor" d="M2.5 21V10.5l5.5 3.4v-3.4l5.5 3.4V7.6l2.2-2.1h1.8V3h2.8v18z"/><path class="icd" d="M5 16h2v2H5zM9.5 16h2v2h-2zM14 16h2v2h-2z"/></svg><span class="lbl">Productie</span></button>
+    <button class="ib wl" data-sheet="prod" type="button" aria-label="Productie en troepen"><svg class="ic kl" viewBox="0 0 24 24"><path fill="currentColor" d="M2.5 21V10.5l5.5 3.4v-3.4l5.5 3.4V7.6l2.2-2.1h1.8V3h2.8v18z"/><path class="icd" d="M5 16h2v2H5zM9.5 16h2v2h-2zM14 16h2v2h-2z"/></svg><svg class="ic cm" viewBox="0 0 24 24"><path fill="currentColor" d="M5.2 10.4C5.2 6 8.2 3.2 12 3.2s6.8 2.8 6.8 7.2l1.7 1.3v1.7H3.5v-1.7zM7 14.9h10v1.5a5 5 0 0 1-10 0z"/><path fill="currentColor" d="M4.5 22c.6-1.7 1.9-2.6 3.7-2.9a7 7 0 0 0 7.6 0c1.8.3 3.1 1.2 3.7 2.9z"/></svg><span class="lbl"><span class="kl">Productie</span><span class="cm">Troepen</span></span><i class="pg cm" id="prodPg"></i></button>
+    <button class="ib wl so" data-sheet="build" type="button" aria-label="Opbouw"><svg class="ic" viewBox="0 0 24 24"><path fill="currentColor" d="M2.5 21V10.5l5.5 3.4v-3.4l5.5 3.4V7.6l2.2-2.1h1.8V3h2.8v18z"/><path class="icd" d="M5 16h2v2H5zM9.5 16h2v2h-2zM14 16h2v2h-2z"/></svg><span class="lbl">Opbouw</span></button>
     <button class="ib wl" data-sheet="spec" type="button" aria-label="Speciale acties"><svg class="ic" viewBox="0 0 24 24"><path fill="currentColor" d="M13.6 1.8 4.4 13.4h6.2l-1.2 8.8 9.4-12h-6.4z"/></svg><span class="lbl">Acties</span></button>
-    <button class="ib wl" data-sheet="info" type="button" aria-label="Overzicht"><span class="cdot" id="myDot" style="background:#8E9CA5"></span><span class="lbl">Overzicht</span></button>
+    <button class="ib wl" data-sheet="dip" type="button" aria-label="Diplomatie"><svg class="ic cm" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2.4a9.6 9.6 0 1 0 0 19.2 9.6 9.6 0 0 0 0-19.2z"/><path class="icd" d="M4.6 9.6c1.6-.9 3-.2 4.3 1.2.9 1 .3 2-.6 2.9-.9.9-.3 2.6-1.5 3.1C5 15.6 4 12.8 4.6 9.6zM12.6 5c2.4-.3 4.4.7 5.7 2.4-.9 1-2.2.7-2.9 1.7-.6 1 .5 1.8 1.6 1.9 1.2.1 2 .9 1.8 2.2-.4 2.2-1.9 4-4 5-1-1.2-.1-2.5-.9-3.7-.7-1-2-1.3-2-2.7 0-1.5 1.6-1.9 1.5-3.2-.1-1.3-1.5-1.9-.8-3.6z"/></svg><svg class="ic kl" viewBox="0 0 24 24"><path fill="currentColor" d="M5 2h10l4.5 4.5V22H5z"/><path class="icd" d="M7.6 8h8.8v1.4H7.6zM7.6 11h8.8v1.4H7.6zM7.6 14h5.6v1.4H7.6zM13.5 18.5a2 2 0 1 0 4 0 2 2 0 1 0-4 0z"/></svg><span class="lbl"><span class="kl">Diplomatie</span><span class="cm">Wereld</span></span></button>
+    <button class="ib wl" data-sheet="info" type="button" aria-label="Overzicht"><svg class="ic cm" viewBox="0 0 24 24"><path fill="currentColor" d="M7 3h10v2h3.5v3.2a4.3 4.3 0 0 1-4 4.3A5.2 5.2 0 0 1 13 15.4V18h3.5v3h-9v-3H11v-2.6a5.2 5.2 0 0 1-3.5-2.9 4.3 4.3 0 0 1-4-4.3V5H7z"/><path class="icd" d="M5.4 7v1.2c0 1 .7 1.9 1.6 2.2V7zM17 7v3.4c.9-.3 1.6-1.2 1.6-2.2V7z"/></svg><span class="cdot kl" id="myDot" style="background:#8E9CA5"></span><span class="lbl">Overzicht</span></button>
   </nav>
 </div>
-
-<script src="js/kaart.js"></script>
-<script src="js/regels.js"></script>
-<script src="js/oorlog.js"></script>
-<script src="js/vloot.js"></script>
-<script src="js/ai.js"></script>
-<script src="js/tekenen.js"></script>
-<script src="js/leven.js"></script>
-<script src="js/interface.js"></script>
-<script src="js/start.js"></script>
-
-
-</body></html>
+<script src="js/01-kaarten.js"></script>
+<script src="js/02-regels.js"></script>
+<script src="js/03-tijd.js"></script>
+<script src="js/04-diplomatie.js"></script>
+<script src="js/05-ai.js"></script>
+<script src="js/05b-strategie.js"></script>
+<script src="js/06-vrede.js"></script>
+<script src="js/07-kaart.js"></script>
+<script src="js/08-invoer.js"></script>
+<script src="js/09-tekenen.js"></script>
+<script src="js/09b-objecten.js"></script>
+<script src="js/09c-beweging.js"></script>
+<script src="js/09d-figuren.js"></script>
+<script src="js/09e-houding.js"></script>
+<script src="js/10-interface.js"></script>
+<script src="js/11-spelschil.js"></script>
+<script src="js/12-eenvoudig.js"></script>
+<script src="js/13-strategisch.js"></script>
+<script src="js/13b-commandant.js"></script>
+<script src="js/13c-opbouw.js"></script>
+<script src="js/13d-scherm.js"></script>
+<script src="js/13e-wereld.js"></script>
+<script src="js/14-laden.js"></script>
+<script src="js/15-effecten.js"></script>
+<script src="js/15a-strijd.js"></script>
+<script src="js/15b-online.js"></script>
+<script src="js/16-hoofdlus.js"></script>
+</body>
+</html>

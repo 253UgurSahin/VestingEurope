@@ -1,52 +1,30 @@
-'use strict';
-/* Vesting Europa: service worker. Na één bezoek werkt het spel zonder internet.
-   De code (html, js, css, manifest) komt eerst van het net, met de cache als terugval: een nieuwe versie van het spel
-   komt dus meteen binnen als je online bent. Kaarten, lettertypes en iconen komen uit de cache.
-   Verander CACHE hieronder (het versienummer) als een kaartbestand, lettertype of icoon verandert, dan worden ze opnieuw opgehaald.
-   De wereldkaart (zwaar, 8 MB) wordt pas bewaard als je hem een keer hebt gebruikt. */
-const CACHE = 'vesting-europa-2';
-const CORE = [
-  './', 'index.html', 'style.css', 'manifest.webmanifest',
-  'js/kaart.js', 'js/regels.js', 'js/oorlog.js', 'js/vloot.js', 'js/ai.js', 'js/tekenen.js', 'js/leven.js', 'js/interface.js', 'js/start.js',
-  'europe.json', 'europe-zee.json', 'europe-hd.json',
-  'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png',
-  'fonts/barlow-latin-400-normal.woff2', 'fonts/barlow-latin-500-normal.woff2', 'fonts/barlow-latin-600-normal.woff2',
-  'fonts/barlow-latin-ext-400-normal.woff2', 'fonts/barlow-latin-ext-500-normal.woff2', 'fonts/barlow-latin-ext-600-normal.woff2',
-  'fonts/barlow-condensed-latin-500-normal.woff2', 'fonts/barlow-condensed-latin-600-normal.woff2', 'fonts/barlow-condensed-latin-700-normal.woff2',
-  'fonts/barlow-condensed-latin-ext-500-normal.woff2', 'fonts/barlow-condensed-latin-ext-600-normal.woff2', 'fonts/barlow-condensed-latin-ext-700-normal.woff2'
+/* Vesting Europa: service worker voor offline spelen en installeren als app.
+   Werkwijze: eerst het netwerk (zo krijg je altijd de nieuwste versie), en lukt dat niet, dan de bewaarde kopie.
+   Bij installeren worden de kernbestanden en de Europakaart alvast bewaard; de wereldkaart en de scherpe kaarten
+   worden bewaard zodra je ze een keer hebt geladen. Pas VERSIE aan als de lijst met bestanden verandert. */
+const VERSIE = 've-2026-12-23b';
+const KERN = [
+  './', 'index.html', 'manifest.webmanifest', 'europe.json',
+  'css/fonts.css', 'css/basis.css', 'css/eenvoudig.css', 'css/skin.css', 'css/commandant.css', 'css/online.css',
+  'js/01-kaarten.js', 'js/02-regels.js', 'js/03-tijd.js', 'js/04-diplomatie.js', 'js/05-ai.js', 'js/05b-strategie.js', 'js/06-vrede.js',
+  'js/07-kaart.js', 'js/08-invoer.js', 'js/09-tekenen.js', 'js/09b-objecten.js', 'js/09c-beweging.js', 'js/09d-figuren.js', 'js/09e-houding.js', 'js/10-interface.js', 'js/11-spelschil.js', 'js/12-eenvoudig.js',
+  'js/13-strategisch.js', 'js/13b-commandant.js', 'js/13c-opbouw.js', 'js/13d-scherm.js', 'js/13e-wereld.js', 'js/14-laden.js', 'js/15-effecten.js', 'js/15a-strijd.js', 'js/15b-online.js', 'js/klok.js', 'js/16-hoofdlus.js',
+  'img/objecten.webp', 'img/figuren.json', 'img/vuur.webp', 'img/atoom.webp',   // beweging.webp en vloot.webp niet: die zijn alleen voor apparaten zonder 3D-laag, en worden bewaard zodra ze gebruikt zijn
+  'fonts/inter-latin.woff2', 'fonts/inter-latin-ext.woff2', 'fonts/oswald-latin.woff2', 'fonts/oswald-latin-ext.woff2',
+  'fonts/saira-stencil-one-latin.woff2', 'fonts/saira-stencil-one-latin-ext.woff2',
+  'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png', 'icons/icoon.svg'
 ];
-const CODE = /\.(html|js|css|webmanifest)$|\/$/;
-
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(VERSIE).then(c => c.addAll(KERN)).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys()
-    .then(keys => Promise.all(keys.filter(k => k.startsWith('vesting-europa-') && k !== CACHE).map(k => caches.delete(k))))
-    .then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSIE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 self.addEventListener('fetch', e => {
-  const req = e.request, url = new URL(req.url);
-  if(req.method !== 'GET' || url.origin !== location.origin) return;
-  e.respondWith(req.mode === 'navigate' || CODE.test(url.pathname) ? networkFirst(req) : cacheFirst(req));
-});
-async function networkFirst(req){
-  const cache = await caches.open(CACHE);
-  try{
-    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 4000);
-    const res = await fetch(req.url, {signal: ctl.signal, cache: 'no-cache'});   // vraagt de server of het bestand veranderd is (ook als de browsercache het nog 'vers' vindt)
-    clearTimeout(timer);
-    if(res.ok) cache.put(req, res.clone());
+  const r = e.request;
+  if(r.method !== 'GET' || new URL(r.url).origin !== location.origin) return;
+  e.respondWith(fetch(r).then(res => {
+    if(res.ok){ const kopie = res.clone(); caches.open(VERSIE).then(c => c.put(r, kopie)); }
     return res;
-  }catch(err){
-    return (await cache.match(req, {ignoreSearch: true})) || (await cache.match('index.html')) || Response.error();
-  }
-}
-async function cacheFirst(req){
-  const cache = await caches.open(CACHE);
-  const hit = await cache.match(req);
-  if(hit) return hit;
-  const res = await fetch(req);
-  if(res.ok) cache.put(req, res.clone());
-  return res;
-}
+  }).catch(() => caches.match(r, {ignoreSearch: true}).then(m => m || (r.mode === 'navigate' ? caches.match('index.html') : Response.error()))));
+});

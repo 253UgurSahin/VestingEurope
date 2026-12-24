@@ -1,0 +1,475 @@
+# Indeling van de wereldkaart: welke provincies er uit elke provincie van de oude kaart (1576 stuks) komen. Uitleg van de regels: zie streken-europa.txt.
+# Rusland, Oekraïne, Wit-Rusland, Kazachstan
+rus_0: Kemerovo, Abakan, Gorno-Altajsk=Gorno-Altaysk
+rus_1: Brjansk=Bryansk, Lipetsk, Pskov, Smolensk
+rus_2: Krasnodar, Stavropol, Sotsji=Sochi, Tichoretsk=Tikhoretsk
+rus_3: Machatsjkala=Makhachkala, Vladikavkaz, Tsjerkessk=Cherkessk
+rus_4: Moermansk=Murmansk, Kandalaksja=Kandalaksha
+rus_5: Petrozavodsk, Kem=Kem'
+rus_7: Koersk=Kursk, Rostov a/d Don=Rostov-na-Donu, Voronezj=Voronezh, Millerovo
+rus_8: Oelan-Oede=Ulan-Ude, Severobajkalsk=Severobaykal'sk
+rus_9: Kyzyl
+rus_10: Tsjita=Chita, Krasnokamensk
+rus_11: Blagovesjtsjensk=Blagoveshchensk, Birobidzjan=Birobidzhan, Tynda
+rus_12: Chabarovsk=Khabarovsk, Komsomolsk=Komsomolsk-on-Amur, Nikolajevsk=Nikolayevsk-on-Amure, Ajan@56.5,138.2
+rus_13: Vladivostok, Dalnegorsk=Dal'negorsk
+rus_14: Tjoemen=Tyumen, Isjim=Ishim
+rus_15: Omsk, Tara
+rus_16: Novosibirsk, Barabinsk
+rus_17: Tsjeljabinsk=Chelyabinsk, Koergan=Kurgan, Magnitogorsk
+rus_18: Barnaoel=Barnaul, Roebtsovsk=Rubtsovsk
+rus_19: Orenburg, Orsk
+rus_20: Saratov, Samara, Balasjov=Balashov
+rus_21: Wolgograd=Volgograd, Oerjoepinsk=Uryupinsk
+rus_26: Salechard=Salekhard, Nojabrsk=Noyabrsk
+rus_28: Jakoetsk=Yakutsk, Mirny@62.54,113.96, Viljoejsk=Vilyuysk, Verchojansk=Verkhoyansk, Aldan, Tiksi, Ojmjakon@63.46,142.8, Srednekolymsk
+rus_29: Archangelsk=Arkhangel'sk, Kotlas
+rus_30: Krasnojarsk=Krasnoyarsk, Norilsk, Jenisejsk=Yeniseysk, Toera=Tura, Chatanga=Khatanga, Dikson
+rus_31: Elista, Astrachan=Astrakhan
+rus_33: Oefa=Ufa, Sibaj=Sibay
+rus_34: Jekaterinenburg=Yekaterinburg, Serov, Tavda
+rus_35: Soergoet=Surgut, Chanty-Mansiejsk=Khanty-Mansiysk
+rus_36: Tomsk, Strezjevoj=Strezhevoy
+rus_37: Kazan, Izjevsk=Izhevsk
+rus_38: Nizjni Novgorod=Nizhniy Novgorod, Oeljanovsk=Ulyanovsk, Saransk
+rus_39: Irkoetsk=Irkutsk, Bratsk, Kirensk, Bodajbo=Bodaybo
+rus_40: Ivanovo, Kostroma
+rus_41: Rjazan=Ryazan', Penza
+rus_42: Vologda, Veliki Oestjoeg=Velikiy Ustyug
+rus_43: Sint-Petersburg=Saint Petersburg, Tver, Novgorod=Velikiy Novgorod, Tichvin=Tikhvin
+rus_44: Moskou, Jaroslavl=Yaroslavl, Toela=Tula, Kaloega=Kaluga
+rus_45: Kirov, Kotelnitsj=Kotel'nich
+rus_46: Syktyvkar, Vorkoeta=Vorkuta, Oechta=Ukhta
+rus_47: Perm, Solikamsk
+ukr_0: Tsjernihiv=Chernihiv, Nizjyn=Nizhyn
+ukr_1: Rivne, Loetsk=Lutsk, Ternopil
+ukr_2: Zjytomyr=Zhytomyr, Vinnytsja=Vinnytsia
+ukr_3: Kiev, Bila Tserkva
+ukr_4: Ivano-Frankivsk, Chmelnytsky=Khmelnytskyi
+ukr_5: Odessa, Izmaïl=Izmail
+ukr_6: Lviv, Oezjhorod=Uzhhorod
+ukr_7: Charkov, Izjoem=Izium
+ukr_8: Donetsk, Loehansk=Luhansk, Marioepol=Mariupol
+ukr_9: Cherson=Kherson, Mykolajiv=Mykolaiv
+ukr_10: Zaporizja=Zaporizhzhia, Melitopol
+ukr_11: Poltava, Soemy=Sumy
+ukr_12: Dnipro, Kryvy Rih=Kryvyi Rih
+ukr_13: Kirovohrad=Kropyvnytskyi, Tsjerkasy=Cherkasy
+blr_0: Gomel, Mozyr=Mazyr
+blr_1: Brest, Pinsk, Baranavitsji=Baranovichi
+blr_2: Vitebsk, Polotsk=Polatsk
+blr_3: Grodno=Hrodna, Lida
+blr_4: Mogilev=Mahilyow, Bobroejsk=Babruysk
+blr_5: Minsk, Sloetsk=Slutsk, Borisov=Barysaw
+kaz_0: Oest-Kamenogorsk=Ust-Kamenogorsk, Semej=Semey, Ajagoz=Ayagoz
+kaz_1: Alma-Ata=Almaty, Taldykorgan, Bakanas
+kaz_2: Taraz, Sjoe=Shu
+kaz_3: Sjymkent=Shymkent, Toerkestan=Turkestan
+kaz_4: Aktaoe=Aktau, Bejneoe=Beyneu
+kaz_5: Kyzylorda, Aralsk=Aral
+kaz_6: Aktjoebinsk=Aktobe, Sjalkar=Shalqar
+kaz_7: Petropavlovsk@54.87,69.15
+kaz_8: Koestanaj=Kostanay, Arkalyk
+kaz_9: Pavlodar, Ekibastoez=Ekibastuz
+kaz_10: Oeralsk=Oral, Zjanibek=Zhanibek
+kaz_11: Atyraoe@47.1,51.9
+kaz_12: Akmolinsk=Astana, Koksjetaoe=Kokshetau, Atbasar
+kaz_13: Karaganda=Karagandy, Balchasj=Balqash, Zjezkazgan=Zhezqazghan, Karkaralinsk@49.41,75.47
+# Frankrijk, Duitsland, Lage Landen, Britse eilanden
+fra_1: Rijsel=Lille, Amiens, Calais=Boulogne-sur-Mer
+fra_2: Straatsburg=Strasbourg, Reims, Metz, Troyes, Épinal
+fra_3: Marseille, Nice, Gap
+fra_4: Lyon, Clermont-Ferrand, Grenoble, Annecy, Valence
+fra_5: Bordeaux, Limoges, Pau, La Rochelle, Poitiers, Agen
+fra_6: Toulouse, Montpellier, Perpignan, Tarbes, Rodez, Nîmes
+fra_7: Dijon, Besançon, Nevers
+fra_9: Nantes, Le Mans, Angers
+fra_10: Rennes, Brest
+fra_11: Parijs=Paris, Rouen, Caen, Cherbourg
+fra_14: Orléans, Tours, Bourges
+deu_0: Dresden, Leipzig
+deu_1: München=Munich, Neurenberg=Nürnberg, Würzburg, Augsburg, Regensburg, Passau, Bayreuth
+deu_2: Mainz, Saarbrücken, Koblenz, Trier
+deu_3: Hannover, Bremen, Osnabrück, Lüneburg, Braunschweig, Emden
+deu_4: Keulen=Köln, Essen, Münster, Bielefeld, Siegen
+deu_5: Stuttgart, Freiburg, Karlsruhe, Ulm
+deu_6: Berlijn=Berlin, Cottbus, Neuruppin, Frankfurt a/d Oder=Frankfurt (Oder)
+deu_7: Hamburg, Rostock, Kiel, Schwerin, Stralsund
+deu_8: Frankfurt=Frankfurt am Main, Kassel
+deu_9: Erfurt, Gera
+deu_10: Maagdenburg=Magdeburg, Halle
+bel_0: Brussel=Brussels, Antwerpen, Gent
+bel_1: Luik=Liège, Charleroi, Bastenaken=Bastogne
+nld_2: Amsterdam, Rotterdam
+nld_3: Groningen, Zwolle
+gbr_0: Belfast, Derry=Londonderry County Borough@54.95,-7.1
+gbr_1: Manchester, Glasgow, Newcastle=Newcastle upon Tyne, Carlisle
+gbr_2: Birmingham, Cardiff, Caernarfon@53.05,-4.0, Aberystwyth@52.3,-3.8, Stoke=Stoke-on-Trent
+gbr_3: Bristol, Exeter, Bournemouth
+gbr_4: Edinburgh, Aberdeen
+gbr_5: Nottingham, Leeds, Hull, Lincoln
+gbr_6: Cambridge, Norwich, Colchester
+gbr_7: Londen=London, Southampton, Oxford, Dover@51.2,1.0
+gbr_8: Inverness, Fort William, Hebriden=Stornoway
+irl_1: Dublin, Athlone
+irl_2: Limerick, Waterford
+# Iberië, Italië
+esp_2: Zaragoza, Teruel
+esp_3: Barcelona, Lleida
+esp_4: Badajoz, Cáceres
+esp_5: Sevilla, Granada, Cádiz, Córdoba, Almería
+esp_6: La Coruña=A Coruña, Vigo
+esp_7: Valladolid, León, Burgos, Salamanca
+esp_8: Valencia, Alicante
+esp_12: Madrid, Toledo, Albacete, Ciudad Real, Cuenca
+prt_2: Braga, Bragança
+prt_4: Santarém, Setúbal
+prt_5: Lissabon=Lisbon, Porto, Coimbra
+ita_0: Turijn=Turin, Cuneo, Novara
+ita_1: Milaan=Milan, Brescia, Trento, Bozen=Bolzano
+ita_2: Bologna, Parma, Rimini
+ita_3: Venetië=Venice, Verona, Udine
+ita_4: Bari, Foggia, Lecce
+ita_5: Napels=Naples, Reggio Calabria, Cosenza, Potenza, Salerno
+ita_6: Rome, Pescara, L'Aquila, Cassino
+ita_7: Florence, Perugia, Ancona, Pisa, Grosseto
+ita_8: Palermo, Catania, Messina
+ita_9: Cagliari, Sassari
+# Polen, Tsjechië, Slowakije, Oostenrijk, Zwitserland, Hongarije
+pol_0: Katowice, Opole, Częstochowa
+pol_1: Krakau=Kraków, Kielce, Tarnów
+pol_2: Wrocław, Legnica, Zielona Góra
+pol_3: Białystok, Suwałki
+pol_4: Olsztyn, Ełk
+pol_5: Gdańsk, Szczecin, Koszalin, Słupsk
+pol_6: Lublin, Rzeszów, Zamość
+pol_7: Warschau=Warsaw, Radom, Płock
+pol_8: Łódź, Bydgoszcz, Toruń
+pol_9: Poznań, Kalisz, Piła
+cze_0: Pilsen=Plzeň, Ústí nad Labem
+cze_1: Brno, Budweis=České Budějovice
+cze_2: Ostrava, Olomouc
+cze_3: Hradec Králové, Jihlava
+cze_4: Praag@50.0,14.25, Kolín
+svk_0: Prešov, Žilina
+svk_2: Bratislava, Trenčín
+svk_3: Nitra, Banská Bystrica
+aut_0: Wenen=Vienna, Sankt Pölten
+aut_2: Innsbruck, Bregenz=Dornbirn
+aut_3: Salzburg, Klagenfurt=Klagenfurt am Wörthersee
+aut_4: Graz, Eisenstadt@47.4,16.4
+che_1: Zürich, Genève=Geneva, Basel
+che_3: Bern, Sion
+hun_0: Debrecen, Szolnok
+hun_1: Szeged, Kecskemét
+hun_3: Pécs, Kaposvár
+hun_4: Miskolc, Eger
+hun_5: Boedapest=Budapest, Veszprém, Székesfehérvár
+# Balkan, Scandinavië, Baltische landen, Turkije
+rou_0: Cluj=Cluj-Napoca, Oradea, Arad
+rou_2: Constanța, Galați, Călărași
+rou_3: Iași, Suceava, Bacău
+rou_4: Baia Mare, Bistrița
+rou_5: Craiova, Târgu Jiu
+rou_6: Brașov, Sibiu, Râmnicu Vâlcea
+rou_7: Boekarest=Bucharest, Pitești, Ploiești
+rou_8: Târgu Mureș, Piatra Neamț
+bgr_0: Boergas=Burgas
+bgr_2: Sofia, Blagoëvgrad=Blagoevgrad, Lovetsj=Lovech
+bgr_3: Varna, Roese=Ruse
+bgr_4: Pleven, Vidin
+bgr_5: Plovdiv, Veliko Tarnovo, Stara Zagora
+srb_0: Novi Sad, Subotica
+srb_2: Belgrado=Belgrade, Šabac
+srb_3: Leskovac, Požarevac
+srb_4: Niš, Kragujevac
+hrv_0: Osijek, Sisak
+hrv_1: Split, Zadar
+hrv_2: Zagreb, Varaždin
+hrv_3: Rijeka, Karlovac
+bih_0: Mostar, Trebinje
+bih_3: Sarajevo, Tuzla, Zenica
+grc_0: Thessaloniki, Kavala, Alexandroupoli
+grc_1: Athene=Athens, Larissa, Lamia
+grc_2: Patras, Ioannina, Kalamata
+swe_0: Luleå, Kiruna
+swe_1: Umeå, Lycksele
+swe_5: Göteborg, Skövde
+swe_6: Sundsvall, Gävle
+swe_9: Stockholm, Västerås
+swe_10: Malmö, Jönköping
+nor_6: Oslo, Skien, Gol
+nor_8: Bergen, Førde
+fin_0: Rovaniemi, Sodankylä@67.9,26.7
+fin_1: Oulu, Kuusamo
+fin_9: Helsinki, Tampere
+est_3: Tallinn, Narva
+lva_1: Riga, Tukums
+ltu_0: Vilnius, Ukmergė
+ltu_4: Kaunas, Šiauliai
+tur_0: Urfa=Şanlıurfa, Mardin
+tur_1: Erzurum, Trabzon, Artvin
+tur_3: Istanboel=Istanbul, Edirne, Bursa, Çanakkale
+tur_4: Izmir=İzmir, Balıkesir, Kütahya
+tur_5: Antalya, Muğla
+tur_6: Sivas, Tokat, Giresun
+tur_7: Konya, Karapınar
+tur_8: Adana, Kayseri
+tur_9: Isparta, Denizli
+tur_10: Mersin, Yozgat, Niğde
+tur_11: Kırşehir, Bolu
+tur_12: Ankara, Eskişehir, Afyon=Afyonkarahisar
+tur_13: Malatya, Maraş=Kahramanmaraş, Antakya
+tur_14: Kars, Elazığ, Ağrı
+tur_15: Diyarbakır, Antep=Gaziantep, Van
+# Midden-Oosten
+irn_4: Ahvaz, Abadan
+irn_7: Mashhad, Sabzevar, Gonabad@34.35,58.68
+irn_9: Zahedan, Chabahar, Iranshahr=Iranshahr
+irn_17: Isfahan, Nain@32.86,53.09
+irn_19: Shiraz, Lar
+irn_20: Kerman, Bam, Sirjan
+irn_22: Yazd, Tabas
+irn_23: Teheran=Tehran, Qom
+irq_7: Ramadi, Rutba=Ar Ruţbah
+sau_0: Dammam, Hofuf=Al Hufūf, Hafar al-Batin=Hafar Al-Batin
+sau_8: Djedda=Jeddah, Taif=Ta’if
+sau_9: Riyad=Riyadh, Sulayyil=As Sulayyil, Afif
+syr_0: Homs, Palmyra=Tadmur
+afg_1: Mazar-e Sharif, Kunduz
+afg_10: Kabul, Jalalabad
+# India, Pakistan, Bangladesh, Nepal
+ind_3: Calcutta=Kolkata, Siliguri, Asansol
+ind_4: Guwahati, Dibrugarh
+ind_11: Ludhiana, Amritsar
+ind_12: Jaipur, Jodhpur, Bikaner, Udaipur, Kota, Jaisalmer
+ind_13: Ahmedabad, Surat, Rajkot, Bhuj
+ind_16: Patna, Purnia, Muzaffarpur
+ind_17: Lucknow, Agra, Kanpur, Varanasi, Gorakhpur, Meerut
+ind_18: Vijayawada, Visakhapatnam, Nellore, Kurnool
+ind_19: Bhubaneswar, Sambalpur, Koraput
+ind_20: Mumbai, Nagpur, Pune, Aurangabad, Solapur, Nanded, Jalgaon
+ind_22: Bangalore=Bengaluru, Hubli=Hubballi, Mangalore=Mangaluru, Gulbarga=Kalaburagi, Bellary=Ballari
+ind_23: Cochin=Kochi, Calicut=Kozhikode
+ind_24: Madras=Chennai, Coimbatore, Madurai, Tiruchirappalli
+ind_25: Ranchi, Dhanbad
+ind_26: Bhopal, Indore, Jabalpur, Gwalior, Rewa, Khandwa
+ind_27: Raipur, Bilaspur, Jagdalpur
+ind_28: Delhi, Hisar
+ind_29: Hyderabad, Warangal, Nizamabad
+pak_1: Peshawar, Dera Ismail Khan, Chitral
+pak_3: Quetta, Khuzdar, Turbat, Dalbandin, Gwadar, Loralai
+pak_4: Lahore, Rawalpindi, Multan, Bahawalpur, Faisalabad
+pak_5: Karachi, Hyderabad, Sukkur
+bgd_0: Chittagong, Comilla
+bgd_2: Dhaka, Mymensingh
+npl_5: Pokhara, Butwal
+# China, Japan, Korea
+chn_0: Urumqi=Ürümqi, Aksu, Hami, Kashgar, Hotan, Yining, Altay, Korla, Karamay, Ruoqiang=Ruoqiang Town@39.0,88.2
+chn_1: Lhasa, Shigatse, Gar=Gar@32.5,80.1, Qamdo, Nagqu
+chn_2: Hohhot, Baotou, Chifeng, Hulunbuir=Hailar, Xilinhot, Tongliao, Bayan Nur, Alxa=Bayan Hot@39.6,103.5
+chn_3: Lanzhou, Tianshui, Zhangye, Wuwei, Dunhuang, Qingyang
+chn_4: Kunming, Dali, Baoshan, Zhaotong, Jinghong, Mengzi
+chn_5: Harbin, Qiqihar, Mudanjiang, Jiamusi, Heihe, Mohe@52.6,123.5
+chn_6: Changchun, Jilin, Tonghua, Baicheng, Yanji
+chn_7: Shenyang, Dalian, Dandong, Jinzhou, Chaoyang
+chn_8: Nanning, Guilin, Liuzhou, Baise, Wuzhou
+chn_9: Kanton=Guangzhou, Shantou, Zhanjiang, Shaoguan, Shenzhen
+chn_11: Fuzhou, Xiamen, Longyan, Nanping
+chn_12: Hangzhou, Ningbo, Wenzhou, Quzhou
+chn_14: Nanking=Nanjing, Suzhou, Xuzhou, Yancheng
+chn_15: Jinan, Qingdao, Yantai, Linyi, Heze
+chn_16: Shijiazhuang, Tangshan, Zhangjiakou, Handan, Chengde, Cangzhou
+chn_18: Peking=Beijing
+chn_19: Chengdu, Luzhou, Dazhou, Xichang, Guangyuan, Garzê=Kangding, Mianyang
+chn_20: Chongqing, Wanzhou
+chn_21: Guiyang, Zunyi, Bijie, Xingyi, Kaili
+chn_22: Changsha, Hengyang, Changde, Chenzhou, Huaihua
+chn_23: Yinchuan, Guyuan
+chn_24: Xi'an, Yan'an, Hanzhong, Yulin, Ankang
+chn_25: Xining, Golmud, Yushu, Delingha
+chn_26: Taiyuan, Datong, Changzhi, Linfen
+chn_27: Nanchang, Ganzhou, Jiujiang, Ji'an, Shangrao
+chn_28: Zhengzhou, Luoyang, Nanyang, Xinyang, Kaifeng
+chn_29: Wuhan, Yichang, Xiangyang, Shiyan, Enshi
+chn_30: Hefei, Anqing, Fuyang, Wuhu, Bengbu
+jpn_0: Fukuoka, Kumamoto, Kagoshima, Oita=Ōita
+jpn_3: Matsuyama, Kochi=Kōchi, Tokushima
+jpn_4: Hiroshima, Okayama, Matsue, Yamaguchi
+jpn_5: Osaka, Kyoto, Tsu, Himeji
+jpn_6: Nagoya, Niigata, Shizuoka, Kanazawa, Nagano
+jpn_7: Sendai, Aomori, Akita, Fukushima, Morioka
+jpn_8: Tokio=Tokyo, Utsunomiya, Chiba
+jpn_9: Sapporo, Hakodate, Asahikawa, Kushiro
+kor_1: Seoul, Suwon
+kor_3: Busan, Gwangju
+kor_4: Daegu, Andong
+prk_0: Pyongyang, Kaesong
+prk_5: Wonsan, Nampo
+prk_6: Hamhung, Kimchaek@40.67,129.2
+twn_0: Chiayi, Hualien
+twn_1: Taipei, Taichung
+# Zuidoost-Azië
+idn_0: Samarinda, Tanjung Selor
+idn_2: Pontianak, Sintang
+idn_3: Jayapura, Merauke, Biak, Wamena
+idn_4: Surabaya, Malang
+idn_7: Makassar, Palopo
+idn_8: Semarang, Surakarta
+idn_9: Jakarta, Bandung, Cirebon
+idn_12: Manado, Palu
+idn_15: Pekanbaru, Dumai
+idn_17: Palembang, Lubuklinggau
+idn_18: Bandar Lampung, Bengkulu
+idn_20: Medan, Sibolga
+idn_22: Palangkaraya, Sampit
+phl_0: Davao, Butuan
+phl_2: Cagayan de Oro, Zamboanga, Cotabato
+phl_6: Manilla=Quezon City, Naga
+phl_8: Cebu=Cebu City, Iloilo
+mys_4: Kuching, Miri
+vnm_0: Qui Nhon, Nha Trang
+vnm_2: Saigon=Ho Chi Minh City, Phan Thiet
+vnm_3: Can Tho, Ca Mau
+vnm_5: Hue, Vinh
+vnm_7: Thai Nguyen, Lao Cai, Lang Son
+tha_2: Tak, Kanchanaburi
+tha_3: Chiang Rai, Uttaradit
+tha_4: Udon Thani, Phitsanulok
+tha_6: Surat Thani, Hua Hin
+tha_10: Bangkok, Suphan Buri
+mmr_2: Myitkyina, Putao
+mmr_3: Monywa, Kalemyo
+mmr_4: Taunggyi, Kengtung=Kēng Tung, Lashio
+mmr_13: Mandalay, Naypyidaw=Nay Pyi Taw
+# Noord-Amerika
+usa_0: Seattle, Spokane, Yakima
+usa_1: Boise, Coeur d'Alene, Pocatello
+usa_2: Billings, Missoula, Great Falls
+usa_3: Bismarck, Fargo
+usa_4: Minneapolis, Duluth, Rochester
+usa_5: Detroit, Grand Rapids, Marquette
+usa_6: Columbus, Cleveland, Cincinnati
+usa_7: Philadelphia, Pittsburgh, Scranton
+usa_8: New York=New York City, Buffalo, Albany, Syracuse
+usa_12: Phoenix, Tucson, Flagstaff
+usa_13: Los Angeles, San Francisco, Sacramento, San Diego, Fresno, Redding
+usa_14: Albuquerque, Las Cruces, Roswell
+usa_15: Houston, Dallas, San Antonio, El Paso, Amarillo, Corpus Christi, Lubbock, Austin
+usa_16: Anchorage, Fairbanks, Juneau, Nome, Bethel, Barrow=Utqiagvik
+usa_17: New Orleans, Shreveport
+usa_18: Jackson, Tupelo
+usa_19: Birmingham, Mobile
+usa_20: Miami, Tampa, Tallahassee, Jacksonville
+usa_21: Atlanta, Savannah, Macon
+usa_22: Columbia, Charleston
+usa_23: Charlotte, Raleigh, Wilmington
+usa_24: Richmond, Roanoke
+usa_29: Portland, Medford, Bend, Pendleton
+usa_31: Salt Lake City, Cedar City, Moab
+usa_32: Cheyenne, Casper, Rock Springs, Cody
+usa_33: Las Vegas, Reno, Elko, Ely
+usa_34: Denver, Grand Junction, Pueblo
+usa_35: Sioux Falls, Rapid City, Pierre
+usa_36: Omaha, North Platte, Scottsbluff
+usa_37: Wichita, Topeka, Dodge City
+usa_38: Oklahoma City, Tulsa, Lawton
+usa_39: Des Moines, Cedar Rapids, Sioux City
+usa_40: Saint Louis=St. Louis, Kansas City, Joplin
+usa_41: Milwaukee, Green Bay, Eau Claire
+usa_42: Chicago, Springfield, Peoria
+usa_43: Louisville, Lexington, Paducah
+usa_44: Little Rock, Fort Smith, Jonesboro
+usa_45: Nashville, Memphis, Knoxville
+usa_46: Huntington, Morgantown
+usa_47: Indianapolis, Fort Wayne, Evansville
+can_0: Vancouver, Prince George, Kamloops, Fort Nelson, Terrace
+can_1: Edmonton, Calgary, Fort McMurray, Peace River=Peace River
+can_2: Regina, Saskatoon, La Ronge
+can_3: Winnipeg, Thompson, The Pas
+can_4: Toronto, Ottawa, Thunder Bay, Sudbury=Greater Sudbury, Timmins, Moosonee, Red Lake@51.5,-93.5
+can_5: Montreal=Montréal, Quebec=Québec, Saguenay, Sept-Îles, Chibougamau, Kuujjuaq, Val-d'Or
+can_9: St. John's, Labrador=Labrador City, Gander
+mex_0: Hermosillo, Ciudad Obregón
+mex_2: Chihuahua, Ciudad Juárez
+mex_3: Saltillo, Monclova
+mex_14: Veracruz, Coatzacoalcos
+mex_15: Guadalajara, Puerto Vallarta
+mex_18: Oaxaca=Oaxaca City, Salina Cruz
+mex_25: Durango, Gómez Palacio
+# Zuid-Amerika
+bra_0: Porto Alegre, Santa Maria, Pelotas
+bra_2: Belém, Santarém, Marabá, Altamira
+bra_5: Campo Grande, Dourados
+bra_6: Curitiba, Londrina
+bra_8: Manaus, Tefé, São Gabriel da Cachoeira, Humaitá
+bra_10: Cuiabá, Sinop, Barra do Garças
+bra_11: São Luís, Imperatriz
+bra_13: Fortaleza, Juazeiro do Norte
+bra_16: Recife, Petrolina
+bra_19: Salvador, Vitória da Conquista, Barreiras
+bra_22: São Paulo, Ribeirão Preto, Bauru, Campinas
+bra_23: Goiânia, Rio Verde
+bra_25: Belo Horizonte, Uberlândia, Montes Claros, Juiz de Fora
+arg_16: Buenos Aires, Mar del Plata, Bahía Blanca, Junín
+arg_17: Rosario, Reconquista
+arg_22: Córdoba, Río Cuarto
+col_9: Bogotá, Cali
+col_10: Medellín, Apartadó
+# Afrika
+cod_0: Mbandaka, Gemena
+cod_1: Kikwit, Inongo
+cod_4: Kisangani, Bunia, Buta
+cod_6: Elisabethstad=Lubumbashi, Kolwezi, Kalemie, Kamina
+cod_8: Kananga, Tshikapa
+cod_9: Mbuji-Mayi, Lodja
+eth_0: Awasa, Mizan Teferi, Arba Minch
+eth_1: Jijiga, Gode, Dolo@5.2,42.5
+eth_3: Gondar=Gonder, Dessie, Debre Markos@10.35,37.73
+eth_7: Addis Abeba=Addis Ababa, Harar, Jimma, Negele=Negēlē, Nekemte@9.09,36.55
+ken_0: Nakuru, Lodwar
+ken_1: Meru, Marsabit
+ken_2: Garissa, Wajir
+mar_5: Meknes, Errachidia
+mar_6: Agadir, Ouarzazate
+dza_1: Tamanrasset, In Salah
+nga_3: Ibadan, Ogbomosho=Ogbomoso
+nga_11: Kano, Katsina
+nga_13: Port Harcourt, Benin City
+egy_2: Hurghada, Berenice@23.95,35.45
+egy_4: Kharga=Al Khārjah, Farafra=Qaşr al Farāfirah
+lby_2: Kufra=Al Jawf, Tazirbu=Tāzirbū
+sdn_7: El Fasher, Kutum
+sdn_9: Port Sudan, Halaib@21.5,36.3
+sdn_16: El Obeid, Sodari@14.4,29.1
+tun_4: Tunis, El Kef
+zaf_0: Kimberley, Upington, Springbok
+zaf_1: Durban, Newcastle
+zaf_2: Bloemfontein, Bethlehem
+zaf_3: Port Elizabeth=Gqeberha, Oost-Londen=East London, Umtata=Mthatha
+zaf_4: Polokwane, Musina
+zaf_5: Rustenburg, Vryburg
+zaf_6: Nelspruit=Mbombela, Witbank=Emalahleni
+zaf_7: Kaapstad=Cape Town, George, Beaufort-Wes=Beaufort West
+zaf_8: Johannesburg
+# Australië
+aus_0: Perth, Kalgoorlie, Broome, Port Hedland, Geraldton, Esperance, Carnarvon, Kununurra, Warburton@-26.1,126.6
+aus_1: Darwin, Alice Springs, Katherine, Tennant Creek
+aus_2: Adelaide, Port Augusta, Coober Pedy, Mount Gambier
+aus_3: Brisbane, Townsville, Cairns, Rockhampton, Mount Isa, Longreach, Charleville
+aus_4: Sydney, Newcastle, Dubbo, Broken Hill, Wagga Wagga, Tamworth
+aus_5: Melbourne, Mildura, Bendigo, Traralgon
+
+# Regels voor samenstellen.py: extra sterren (belangrijke steden die nu een eigen provincie hebben) en moeras.
+!sterren: rus Vladivostok, rus Chabarovsk, rus Omsk, rus Tsjeljabinsk, rus Samara, rus Wolgograd, rus Kazan, rus Nizjni Novgorod, rus Krasnojarsk, rus Irkoetsk, rus Archangelsk, rus Moermansk, rus Voronezj, rus Smolensk, rus Toela, rus Krasnodar
+!sterren: ukr Odessa, ukr Lviv, ukr Zaporizja, blr Brest, blr Vitebsk, kaz Karaganda
+!sterren: usa New York, usa San Francisco, usa Houston, usa New Orleans, usa Saint Louis, usa Pittsburgh, usa Cleveland, usa Buffalo, usa San Diego, usa Richmond, usa Milwaukee, usa Memphis, usa Salt Lake City, usa Oklahoma City, usa Omaha, usa Hawaï, usa Anchorage
+!sterren: can Quebec, can Winnipeg, can Ottawa, can Edmonton, can Nova Scotia, mex Veracruz, arg Bahía Blanca, arg Mendoza
+!sterren: chn Dalian, chn Suzhou, chn Luoyang, chn Baotou, chn Tangshan, chn Xiamen, chn Ningbo, chn Jinan, chn Yichang, chn Hengyang, chn Xuzhou, chn Datong, chn Zunyi, chn Hainan, chn Lhasa
+!sterren: jpn Hiroshima, jpn Nagasaki, jpn Niigata, jpn Kanazawa, jpn Himeji, jpn Shizuoka, kor Gwangju, prk Hamhung, vnm Hue, phl Zamboanga, tha Chiang Mai
+!sterren: ind Kanpur, ind Nagpur, ind Pune, ind Madurai, ind Jabalpur, ind Amritsar, ind Guwahati, ind Surat, ind Agra, pak Rawalpindi, pak Multan, pak Quetta, irn Abadan, irn Kerman
+!sterren: tur Bursa, tur Konya, tur Erzurum, tur Diyarbakır, fra Rijsel, fra Straatsburg, fra Bordeaux, fra Nantes, fra Nice, fra Brest, fra Dijon, deu Leipzig, deu Neurenberg, deu Keulen, deu Bremen, deu Kiel, deu Maagdenburg
+!sterren: gbr Glasgow, gbr Newcastle, gbr Bristol, gbr Edinburgh, gbr Belfast, gbr Cardiff, ita Bari, ita Florence, ita Catania, ita Cagliari, pol Wrocław, pol Poznań, pol Szczecin, pol Lublin, pol Białystok
+!sterren: esp Zaragoza, esp Baskenland, esp Granada, esp Valladolid, esp La Coruña, swe Göteborg, swe Malmö, nor Bergen, nor Sør-Trøndelag, hun Debrecen, rou Constanța, rou Ploiești, rou Cluj, rou Iași, bgr Varna, bgr Plovdiv
+!sterren: grc Thessaloniki, grc Kreta, srb Niš, cze Brno, cze Pilsen, svk Košice, aut Graz, aut Opper-Oostenrijk, bel Luik, irl Munster, aus Adelaide, aus Darwin, aus Townsville, zaf Port Elizabeth, eth Harar, cod Kisangani
+!moeras: blr Pinsk, blr Mozyr, rus Tichvin, rus Salechard

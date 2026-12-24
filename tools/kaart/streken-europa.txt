@@ -1,0 +1,328 @@
+# Indeling van de Europakaart: welke provincies er uit elke provincie van de oude kaart (324 stuks) komen.
+# Een regel:  oude provincie : naam, naam, ...
+#   naam               een stad; de provincie heet zo en ligt eromheen
+#   naam=Stad          de provincie heet anders dan de stad waar hij omheen ligt (of: hoe de stad in GeoNames heet)
+#   naam@65.2,-14.3    een plaats die niet in GeoNames staat: breedte en lengte in graden (ook: naam=Stad@65.2,-14.3)
+#   naam=Stad+3        begint 3 kaartpunten eerder te groeien (groter), -3 juist kleiner
+#   >oud=Stad(6)       een rand van 6 kaartpunten rond die stad gaat naar de provincie van 'oud' (kleine stadstaten worden zo groot genoeg om aan te tikken)
+#   naam={A+B+C}       precies deze echte streken (namen uit Natural Earth), nooit verder verdeeld
+#   samen={A+B}        deze echte streken worden eerst één geheel (tegen enclaves) en daarna verdeeld
+#   =oud               deze oude provincie gaat in zijn geheel op in de eerste provincie van 'oud'
+# Zonder regel blijft een provincie zoals hij is. Een echte streek (Natural Earth) met één stad blijft heel; met meer steden wordt hij verdeeld.
+is0: Egilsstaðir@65.26,-14.39, Höfn@64.25,-15.21
+is1: Selfoss, Vík@63.50,-18.9
+is2: Reykjavik+2, Borgarnes@64.75,-21.6, Ísafjörður@65.9,-23.1, Blönduós@65.55,-20.0
+is3: Akureyri, Húsavík@65.9,-16.6
+no0: Tromsø
+no1: Narvik@68.44,17.0, Bodø, Mosjøen@65.84,13.6
+no2: Namsos, Trondheim
+no3: Hamar, Tynset@62.2,10.9, Lillehammer, Otta@61.9,9.2
+no4: Alta, Kirkenes@69.9,28.6
+no5: Oslo, Skien, Drammen, Arendal, Fredrikstad
+no6: Bergen, Stavanger, Kristiansand
+no7: Sogn=Førde, Ålesund
+se0: Luleå, Kiruna, Jokkmokk@66.4,19.3
+se1: Umeå, Lycksele
+se2: Östersund, Sveg@62.0,14.0
+se3: Stockholm, Uppsala, Västerås, Nyköping, Falun, Mora
+se4: Göteborg, Skövde, Karlstad, Örebro, Linköping
+se5: Sundsvall, Gävle
+se6: Gotland=Visby
+se7: Malmö, Halmstad, Jönköping, Växjö, Kalmar, Karlskrona
+fi0: Rovaniemi, Sodankylä@67.9,26.7, Kemi
+fi1: Oulu, Kuusamo, Ylivieska
+fi2: Kajaani, Joensuu
+fi3: Kuopio, Jyväskylä
+fi4: Mikkeli, Lappeenranta, Lahti, Kotka
+fi5: Seinäjoki, Turku, Pori, Vaasa, Kokkola
+fi6: Helsinki, Tampere, Hämeenlinna
+dk0: Esbjerg, Haderslev, Odense
+dk1: Aarhus, Herning
+dk2: Aalborg
+dk3: Roskilde, Lolland=Nykøbing Falster
+dk4: Kopenhagen
+ie0: Donegal=Letterkenny, Sligo, Cavan@53.95,-7.0
+ie1: Dublin, Athlone=Mullingar, Tullamore
+ie2: Cork, Kerry=Tralee, Limerick, Tipperary=Clonmel, Waterford, Wexford
+ie3: Galway, Mayo=Castlebar
+gb0: Belfast, Derry=Londonderry County Borough@54.95,-7.1, Enniskillen
+gb1: Cardiff, Wrexham, Brecon@52.2,-3.4
+gb2: Liverpool, Manchester, Lancaster, Carlisle
+gb3: Birmingham, Stoke=Stoke-on-Trent, Hereford
+gb4: Cornwall=Truro@50.4,-4.8, Exeter, Bristol, Bournemouth, Swindon
+gb5: Edinburgh, Perth@56.55,-3.9, Hawick@55.4,-2.8
+gb6: Newcastle=Newcastle upon Tyne, Durham@54.65,-1.75
+gb7: Glasgow, Ayr@55.4,-4.5, Dumfries@55.05,-3.9
+gb8: Leeds, York, Hull, Sheffield
+gb9: Nottingham, Lincoln, Northampton
+gb10: Norwich, Cambridge, Colchester, Ipswich
+gb11: Southampton, Oxford, Brighton, Dover@51.2,1.0
+gb12: Swansea, Aberystwyth@52.35,-3.9, Caernarfon@53.05,-4.0
+gb13: Inverness, Fort William, Wick@58.3,-4.0, Hebriden=Stornoway, Orkney=Kirkwall
+gb14: Aberdeen
+nl2: Zwolle, Twente=Enschede
+nl3: Arnhem@52.15,5.85, Nijmegen@51.9,5.6, Achterhoek=Doetinchem
+nl6: Eindhoven, Breda
+nl7: Rotterdam, Den Haag=The Hague
+nl8: Amsterdam, Den Helder@52.75,4.9
+be0: Brugge, Ieper=Roeselare
+be1: Bergen=Mons, Charleroi
+be2: Namen=Namur
+be3: Bastenaken=Bastogne
+be4: Luik=Liège
+be5: Gent
+be6: Antwerpen
+be7: Hasselt
+be9: =be8
+be10: =be8
+fr0: Rijsel=Lille, Arras, Amiens, Compiègne, Laon
+fr1: Straatsburg=Strasbourg, Mulhouse, Metz, Nancy, Épinal, Verdun, Sedan, Reims, Troyes, Chaumont
+fr2: Marseille, Toulon, Nice, Avignon, Digne=Digne-les-Bains, Gap
+fr3: Lyon, Saint-Étienne, Grenoble, Bourg-en-Bresse, Annecy, Chambéry, Valence, Privas, Le Puy=Le Puy-en-Velay, Clermont-Ferrand, Vichy, Aurillac
+fr4: Bordeaux, Mont-de-Marsan, Pau, Agen, Périgueux, Angoulême, La Rochelle, Niort, Poitiers, Limoges, Brive=Brive-la-Gaillarde
+fr5: Toulouse, Foix, Tarbes, Auch, Montauban, Cahors, Rodez, Albi, Carcassonne, Perpignan, Montpellier, Nîmes, Mende
+fr6: Dijon, Mâcon, Nevers, Auxerre, Besançon, Vesoul, Jura=Lons-le-Saunier
+fr7: Nantes, Angers, Le Mans, Laval, Vendée=La Roche-sur-Yon
+fr8: Rennes, Brest, Saint-Brieuc, Lorient
+fr9: Rouen, Évreux, Caen, Cherbourg, Alençon
+fr10: Bastia, Ajaccio
+fr11: Orléans, Chartres, Tours, Blois, Bourges, Châteauroux
+fr12: Parijs=Paris, Melun
+es0: Pamplona
+es1: Bilbao, Vitoria=Vitoria-Gasteiz
+es2: Zaragoza, Calatayud, Huesca, Teruel
+es3: Barcelona, Tarragona, Lleida, Girona
+es4: Badajoz, Mérida, Cáceres, Plasencia
+es5: Sevilla, Cádiz=Jerez de la Frontera, Huelva, Córdoba, Jaén, Granada, Málaga, Almería
+es6: La Coruña=A Coruña, Lugo, Ourense, Vigo
+es7: León, Burgos, Salamanca, Zamora, Soria, Valladolid, Palencia, Ávila, Segovia
+es8: Valencia, Castellón=Castelló de la Plana, Alicante
+es9: Murcia
+es10: Oviedo
+es11: Santander
+es12: Mallorca=Palma
+es13: Logroño
+es14: Toledo, Ciudad Real, Cuenca, Albacete, Guadalajara
+es15: Madrid
+pt0: Beja, Évora, Santarém, Portalegre
+pt1: Porto, Braga, Vila Real, Bragança
+pt2: Coimbra, Viseu, Guarda, Castelo Branco
+pt3: Faro
+pt4: Lissabon=Lisbon, Setúbal
+de0: Dresden, Leipzig, Chemnitz
+de1: München, Rosenheim, Ingolstadt, Augsburg, Kempten, Passau, Regensburg, Neurenberg=Nürnberg, Würzburg, Bamberg=Bayreuth
+de2: Koblenz, Trier, Kaiserslautern, Mainz
+de4: Flensburg, Kiel, Lübeck, >de11=Hamburg(5)
+de5: Hannover, Braunschweig, Göttingen, Lüneburg, Oldenburg, Osnabrück, Emden, >de10=Bremen(5.5)
+de6: Essen, Keulen=Köln, Aken=Aachen, Münster, Bielefeld, Siegen
+de7: Stuttgart, Karlsruhe, Freiburg=Freiburg@47.95,8.1, Ulm@48.1,9.6, Heilbronn
+de8: Potsdam=Brandenburg an der Havel, Neuruppin, Eberswalde@52.9,13.7, Frankfurt a/d Oder=Frankfurt (Oder), Cottbus, >de15=Berlin(5)
+de9: Schwerin, Rostock, Stralsund, Neubrandenburg
+de12: Frankfurt=Frankfurt am Main, Kassel, Giessen=Gießen, Fulda
+de13: Erfurt, Gera, Suhl
+de14: Maagdenburg=Magdeburg, Halle=Halle (Saale), Stendal, Dessau
+pl0: Katowice, Częstochowa, Bielsko=Bielsko-Biala
+pl1: Krakau=Krakow, Tarnów, Nowy Sącz
+pl2: Rzeszów, Przemyśl, Krosno
+pl3: Wrocław, Legnica, Wałbrzych
+pl4: Opole
+pl5: Białystok, Suwałki, Łomża
+pl6: Olsztyn, Elbląg, Ełk
+pl7: Zielona Góra, Gorzów=Gorzów Wielkopolski
+pl8: Szczecin, Koszalin, Szczecinek
+pl9: Lublin, Chełm, Zamość, Biała Podlaska
+pl10: Gdańsk, Słupsk, Chojnice
+pl11: Warschau=Warsaw, Płock, Radom, Siedlce, Ostrołęka
+pl12: Łódź, Piotrków=Piotrków Trybunalski, Sieradz
+pl13: Bydgoszcz, Toruń, Włocławek
+pl14: Poznań, Piła, Kalisz, Leszno, Konin
+pl15: Kielce, Sandomierz
+cz0: Ústí nad Labem, Karlsbad=Karlovy Vary
+cz1: Pilsen=Pilsen, Klatovy
+cz2: Budweis=České Budějovice, Tábor
+cz3: Hradec Králové, Liberec
+cz4: Ostrava, Olomouc, Zlín
+cz5: Brno, Znojmo
+cz6: Jihlava, Pardubice
+cz7: Praag@50.0,14.25, Mladá Boleslav@50.2,15.0, Příbram@49.65,14.2
+sk0: Prešov, Poprad, Žilina
+sk1: Košice
+sk2: Banská Bystrica, Lučenec
+sk3: Bratislava, Trnava, Nitra, Trenčín
+at0: Sankt Pölten, Krems@48.7,15.4, Wiener Neustadt, Mistelbach, >at8=Vienna(6)
+at1: Linz, Ried=Ried im Innkreis@48.15,13.4
+at2: Eisenstadt@47.4,16.4
+at3: Bregenz
+at4: Innsbruck, Landeck, Lienz
+at5: Salzburg, Tamsweg@47.2,13.4
+at6: Klagenfurt, Villach
+at7: Graz, Leoben, Liezen
+ch0: Sion@46.2,7.35
+ch1: Chur, Sankt Moritz=Sankt Moritz@46.6,10.1
+ch2: Zürich, Basel, Luzern
+ch3: Sankt Gallen, Bellinzona, Glarus@46.95,8.9
+ch4: Lausanne, Fribourg, Neuchâtel
+ch5: Bern, Interlaken@46.6,7.8
+hu0: Debrecen, Nyíregyháza, Szolnok
+hu1: Kecskemét, Szeged, Békéscsaba
+hu2: Győr, Szombathely, Zalaegerszeg
+hu3: Pécs, Kaposvár, Szekszárd
+hu4: Miskolc, Eger, Salgótarján
+hu5: Székesfehérvár, Veszprém, Tatabánya
+hu6: Boedapest@47.6,19.25, Cegléd@47.2,19.7
+it0: Aosta
+it1: Turijn=Turin, Cuneo, Alessandria, Novara
+it2: Milaan=Milan, Bergamo, Brescia, Mantua, Sondrio
+it3: Bozen=Bolzano, Trento
+it4: Genua=Genoa, Savona
+it5: Bologna, Parma, Modena, Ravenna
+it6: Ancona, Macerata
+it7: Venetië=Venice, Verona, Padua, Belluno
+it8: Udine
+it9: L'Aquila=L'Aquila, Pescara
+it10: Campobasso
+it11: Bari, Foggia, Tarente=Taranto
+it12: Potenza, Matera
+it13: Cosenza, Catanzaro, Reggio Calabria=Reggio di Calabria
+it14: Napels=Naples, Salerno, Benevento
+it15: Rome, Viterbo, Cassino
+it16: Florence, Pisa, Siena, Grosseto
+it17: Palermo, Messina, Catania, Syracuse=Siracusa, Agrigento
+it18: Cagliari, Sassari, Nuoro
+it19: Perugia
+si0: Nova Gorica, Kranj@46.3,14.2
+si1: Maribor
+si2: Novo Mesto@45.75,15.1, Koper@45.65,14.1
+si3: Ljubljana, Celje
+hr0: Sisak, Požega
+hr1: Osijek, Vukovar
+hr2: Split, Dubrovnik@42.95,17.3
+hr3: Zagreb, Varaždin, Bjelovar
+hr4: Rijeka, Pula
+hr5: Zadar, Gospić, Karlovac
+ba0: Sarajevo, Tuzla, Zenica, Mostar, Livno, Bihać
+ba1: Banja Luka, Doboj, Zvornik, Trebinje, Foča
+rs0: Novi Sad, Subotica, Kikinda
+rs1: Leskovac, Pirot
+rs2: Užice, Čačak, Valjevo
+rs3: Belgrado=Belgrade, Šabac, Sremska Mitrovica, Zrenjanin
+rs4: Požarevac, Pančevo, Bor, Zaječar
+rs5: Niš, Kragujevac, Kraljevo, Kruševac
+me0: Pljevlja@43.2,19.2, Berane
+me1: Podgorica, Kotor@42.6,18.75
+xk0: Pristina, Prizren@42.25,20.9
+xk1: Peć=Pejë, Mitrovica@42.95,20.75
+mk0: Tetovo@41.8,20.85, Veles@41.55,21.8
+mk1: Bitola@41.05,21.4, Prilep@41.35,21.6, Ohrid@41.3,20.8
+mk2: Skopje, Štip, Strumica
+al0: Shkodër, Kukës
+al1: Tirana, Elbasan, Korçë
+al2: Vlorë, Gjirokastër
+gr0: Kozani, Florina, Ioannina, Preveza@39.2,20.9
+gr1: Thessaloniki, Serres, Edessa=Edessa@40.75,22.1, Polygyros, Kavala, Alexandroupoli
+gr2: Larissa, Volos, Trikala
+gr3: Athene=Athens, Thebe=Thebes, Lamia, Chalkida
+gr4: Patras, Agrinio, Tripoli, Kalamata, Korinthe=Corinth
+gr5: Iraklion=Heraklion, Chania
+gr6: Rhodos=Rhodes, Cycladen=Naxos@37.05,25.3
+gr7: Lesbos=Mytilene, Chios
+gr8: Ionische Eilanden=Corfu
+ro0: Arad, Oradea, Cluj=Cluj-Napoca, Deva
+ro1: Timișoara, Reșița
+ro2: Galați, Brăila, Buzău, Focșani, Călărași, Slobozia, Covasna=Sfântu Gheorghe
+ro3: Iași, Suceava, Botoșani, Bacău, Vaslui
+ro4: Baia Mare, Satu Mare, Bistrița, Zalău
+ro5: Constanța, Tulcea
+ro6: Craiova, Târgu Jiu, Turnu Severin=Drobeta-Turnu Severin
+ro7: Brașov, Sibiu, Râmnicu Vâlcea, Slatina
+ro8: Boekarest=Bucharest, Ploiești, Pitești, Târgoviște, Alexandria
+ro9: Târgu Mureș, Miercurea Ciuc, Alba Iulia, Piatra Neamț
+bg0: Boergas=Burgas, Sliven, Sjoemen=Shumen
+bg1: Jambol=Yambol, Chaskovo=Haskovo, Kardzjali=Kardzhali, Smoljan=Smolyan
+bg2: Sofia={Grad Sofiya+Pernik}, Kjoestendil=Kyustendil, Blagoëvgrad=Blagoevgrad
+bg3: Botevgrad=Botevgrad@42.6,23.7, Lovetsj=Lovech
+bg4: Varna, Dobritsj=Dobrich, Roese=Ruse, Razgrad
+bg5: Pleven, Vratsa, Montana, Vidin
+bg6: Plovdiv, Stara Zagora, Veliko Tarnovo, Pazardzjik=Pazardzhik
+md0: Chisinau=Chisinau, Cahul, Ungheni
+md1: Bălți, Soroca
+md2: Orhei, Tiraspol
+ee0: Tartu, Pärnu, Viljandi, Paide=Põltsamaa, Võru
+ee1: Saaremaa=Kuressaare
+ee2: =ee1
+ee3: Tallinn, Rakvere, Narva, Haapsalu
+lv0: Valmiera, Gulbene
+lv1: Daugavpils, Rēzekne
+lv2: Riga, Jelgava, Jēkabpils
+lv3: Liepāja, Ventspils@57.2,22.2
+lt0: Vilnius, Alytus, Marijampolė
+lt1: Panevėžys, Utena
+lt2: Klaipėda, Telšiai, Tauragė
+lt3: Kaunas, Šiauliai
+by0: Gomel=Homyel', Mozyr=Mazyr, Zjlobin=Zhlobin
+by1: Brest, Pinsk, Baranavitsji=Baranovichi
+by2: Vitebsk=Vitebsk, Polotsk=Polatsk, Orsja=Orsha, Glubokoje=Hlybokaye
+by3: Grodno=Hrodna, Lida, Slonim
+by4: Mogilev=Mahilyow, Bobroejsk=Babruysk, Kritsjev=Krychaw
+by5: Minsk@53.9,27.9, Sloetsk=Slutsk, Borisov=Barysaw@54.3,28.9, Molodetsjno=Maladzyechna@54.3,26.7
+ua0: Tsjernihiv=Chernihiv, Nizjyn=Nizhyn
+ua1: Rivne, Sarny, Loetsk=Lutsk, Kovel, Ternopil
+ua2: Zjytomyr=Zhytomyr, Korosten, Vinnytsja=Vinnytsia, Mohyliv=Mohyliv-Podilskyi
+ua3: Kiev@50.55,30.9, Bila Tserkva
+ua4: Chmelnytsky=Khmelnytskyi, Kamjanets-Podilsky=Kamianets-Podilskyi, Ivano-Frankivsk, Tsjernivtsi=Chernivtsi
+ua5: Odessa=Odesa, Izmaïl=Izmail, Balta
+ua6: Lviv, Drohobytsj=Drohobych, Oezjhorod=Uzhhorod@48.4,23.0
+ua7: Charkov=Kharkiv, Izjoem=Izium, Lozova
+ua8: Donetsk, Marioepol=Mariupol, Kramatorsk, Loehansk=Luhansk, Starobilsk
+ua9: Cherson=Kherson, Henitsjesk=Henichesk@46.4,34.3, Mykolajiv=Mykolaiv, Voznesensk
+ua10: Zaporizja=Zaporizhzhia, Melitopol, Berdjansk=Berdiansk
+ua11: Poltava, Loebny=Lubny, Soemy=Sumy, Konotop
+ua12: Dnipro, Kryvy Rih=Kryvyi Rih, Pavlohrad
+ua13: Kirovohrad=Kropyvnytskyi, Oeman=Uman, Tsjerkasy=Cherkasy
+ua14: Sebastopol=Sevastopol@44.7,34.0, Dzjankoj=Dzhankoi, Kertsj=Kerch@45.3,35.6
+ru0: Moskou@55.75,37.75, Volokolamsk, Kolomna, Jaroslavl=Yaroslavl, Kaloega=Kaluga, Toela=Tula
+ru1: Sint-Petersburg=Saint Petersburg@59.85,30.2, Vyborg, Loega=Luga, Tichvin=Tikhvin, Novgorod=Velikiy Novgorod, Borovitsji=Borovichi, Tver, Rzjev=Rzhev, Bezjetsk=Bezhetsk
+ru3: Petrozavodsk, Segezja=Segezha, Kem=Kem'
+ru4: Moermansk=Murmansk, Kandalaksja=Kandalaksha, Lovozero@67.6,37.5
+ru5: Smolensk, Vjazma=Vyazma, Pskov, Velikije Loeki=Velikiye Luki, Brjansk=Bryansk, Orjol=Orel, Lipetsk
+ru6: Rostov a/d Don=Rostov-na-Donu, Millerovo, Salsk=Sal'sk, Voronezj=Voronezh, Rossosj=Rossosh, Koersk=Kursk, Belgorod
+ru7: Vologda, Tsjerepovets=Cherepovets, Veliki Oestjoeg=Velikiy Ustyug
+ru8: samen={Krasnodar+Adygey}, Krasnodar, Novorossiejsk=Novorossiysk, Tichoretsk=Tikhoretsk, Sotsji=Sochi@43.8,40.0, Stavropol=Stavropol', Pjatigorsk=Pyatigorsk
+ru9: Kostroma, Ivanovo, Vladimir
+ru10: Rjazan=Ryazan', Tambov, Penza
+ru11: Wolgograd=Volgograd, Oerjoepinsk=Uryupinsk, Kamysjin=Kamyshin
+ru12: Machatsjkala=Makhachkala, Grozny=Groznyy, Vladikavkaz, Naltsjik=Nalchik
+ru13: Astrachan=Astrakhan, Elista
+ru14: Nizjni Novgorod=Nizhniy Novgorod, Arzamas, Tsjeboksary=Cheboksary, Josjkar-Ola=Yoshkar-Ola, Saransk, Oeljanovsk=Ulyanovsk
+ru15: Saratov, Balasjov=Balashov, Jersjov=Yershov, Samara
+ru16: Kirov, Kotelnitsj=Kotel'nich
+ru17: Archangelsk=Arkhangel'sk, Onega, Kotlas, Mezen@65.8,45.5
+ru18: Kazan, Almetjevsk=Al'met'yevsk, Izjevsk=Izhevsk
+ru19: Syktyvkar, Oechta=Ukhta, Petsjora=Pechora
+tr0: Ankara, Eskişehir, Afyon=Afyonkarahisar
+tr1: Istanboel=Istanbul, Edirne, Kırklareli, Tekirdağ, Çanakkale, Bursa, Bilecik, Izmit=İzmit, Zonguldak
+tr2: Izmir=İzmir, Manisa, Balıkesir, Kütahya
+tr3: Antalya, Muğla, Aydın
+tr4: Denizli, Isparta, Burdur
+tr5: Konya, Beyşehir
+tr6: Bolu, Çankırı, Kırşehir, Aksaray
+tr7: Mersin, Karaman, Niğde, Yozgat
+tr8: Samsun, Sinop, Kastamonu, Çorum
+tr9: Adana, Kayseri
+tr10: Sivas, Tokat, Amasya, Giresun
+tr11: Malatya, Maraş=Kahramanmaraş, Erzincan, Antakya
+tr12: Van, Diyarbakır, Antep=Gaziantep, Adıyaman, Siirt, Bitlis
+tr13: Erzurum, Trabzon, Artvin, Gümüşhane
+tr14: Urfa=Şanlıurfa, Mardin, Hakkâri=Hakkari
+tr15: Kars, Ağrı, Elazığ, Tunceli, Muş, Bingöl
+cy0: Nicosia, Limassol
+
+# Regels voor samenstellen.py: extra sterren (belangrijke steden die nu een eigen provincie hebben), moeras en korte oversteekplaatsen over zee.
+!sterren: fi Turku, dk Aarhus, gb Liverpool, gb Sheffield, gb Cardiff, nl Groningen, fr Toulon, fr Brest, fr Metz, fr Dijon, fr Nice, es Valladolid, es Málaga, es La Coruña
+!sterren: de Leipzig, de Keulen, de Neurenberg, de Kiel, de Maagdenburg, pl Bydgoszcz, pl Białystok, cz Pilsen, sk Košice, hu Debrecen, it Catania, it Cagliari, it Tarente
+!sterren: rs Niš, gr Iraklion, hr Split, by Brest, by Vitebsk, ua Vinnytsja, ro Constanța, ro Ploiești, ro Iași, bg Varna, lt Kaunas
+!sterren: ru Moermansk, ru Toela, ru Voronezj, ru Archangelsk, ru Saratov, ru Astrachan, tr Bursa, tr Konya, tr Erzurum
+!moeras: by Pinsk, by Mozyr, ua Sarny, ua Kovel, ru Tichvin, ru Novgorod, ru Onega
+!route: gr Cycladen - gr Athene, gr Cycladen - gr Iraklion, gb Bournemouth - fr Cherbourg, gb Brighton - fr Caen, gb Cornwall - fr Brest, gb Norwich - nl Den Helder, gb Belfast - gb Dumfries, ie Wexford - gb Swansea
+!route: gb Orkney - no Bergen, no Fredrikstad - dk Aalborg, de Kiel - dk Odense, se Umeå - fi Vaasa, se Stockholm - fi Turku, it Grosseto - fr Bastia, it Bari - hr Dubrovnik, it Pescara - hr Split, it Ravenna - hr Pula
+!route: it Salerno - it Palermo, fr Toulon - fr Ajaccio, ua Odessa - ua Sebastopol, tr Sinop - ua Sebastopol, tr Trabzon - ru Sotsji, tr Antalya - cy Limassol
