@@ -96,7 +96,7 @@ async function gelijk(a, b, wat) {
 for (const soort of ['node', 'php']) {
   test(`samen spelen (${soort}): meedoen met de link, bevelen van de gast, herladen en stoppen`, { skip: soort === 'php' && !PHP }, async t => {
     const url = await start(t, soort), a = await open(t, { url });
-    await a.ev(`(()=>{ OL.nm = 'Anna'; ezSetMode(2); newGame('de', 1); onGameLoaded(true); G.paused = true; UI.sheet = 'ol'; renderAll(); })()`);
+    await a.ev(`(()=>{ OL.nm = 'Anna'; newGame('de', 1); onGameLoaded(true); G.paused = true; UI.sheet = 'ol'; renderAll(); })()`);
     await a.page.click('[data-cmd="ol:open"]'); await waitFor(a.page, 'NET.rol === "gastheer" && NET.klaar');
     const b = await open(t, soort === 'php' ? { url: url + '#samen=' + await a.ev('NET.code'), viewport: { width: 390, height: 844 }, mobile: true } : { url: url + '#samen=' + await a.ev('NET.code') });
     await b.page.fill('#olNm', 'Bram'); await b.page.click('[data-m="olmee"]'); await waitFor(b.page, 'G && NET.sh && !UI.loading', 20000);
@@ -124,7 +124,7 @@ for (const soort of ['node', 'php']) {
 
 test('samen spelen: haperende verbindingen, herladen en twee bevelen tegelijk', async t => {
   const url = await start(t, 'node'), vraag = vraagAan(url + 'online/relay.php'), pad = '**/online/relay.php', uit = p => p.page.route(pad, r => r.abort()), aan = p => p.page.unroute(pad), a = await open(t, { url });
-  await a.ev(`(()=>{ OL.nm = 'Anna'; ezSetMode(2); newGame('de', 1); onGameLoaded(true); G.paused = true; netOpen(); })()`); await waitFor(a.page, 'NET.rol === "gastheer" && NET.klaar');
+  await a.ev(`(()=>{ OL.nm = 'Anna'; newGame('de', 1); onGameLoaded(true); G.paused = true; netOpen(); })()`); await waitFor(a.page, 'NET.rol === "gastheer" && NET.klaar');
   const b = await open(t, { url: url + '#samen=' + await a.ev('NET.code') }); await b.page.fill('#olNm', 'Bram'); await b.page.click('[data-m="olmee"]'); await waitFor(b.page, 'G && NET.sh && !UI.loading', 20000); await gelijk(a, b, 'bij binnenkomst');
   // allebei tegelijk een nieuw leger: een vervolgbevel van de gast komt bij zijn eigen leger, niet bij dat van de gastheer
   await uit(b); const ids = await b.ev(`(()=>{ const ids = G.armies[0].ids.slice(0, 2); UI.army = act('neu', ids); act('plan', UI.army, 'def', CN.de.cap); act('rq', 'tank', UI.army, 1); return ids; })()`), van = await a.ev(`act('neu', G.armies[1].ids.slice(0, 3))`);
@@ -152,7 +152,7 @@ test('samen spelen: haperende verbindingen, herladen en twee bevelen tegelijk', 
 });
 
 test('samen spelen: iemand wegsturen geeft een nieuwe code', async t => {
-  const url = await start(t, 'node'), a = await open(t, { url }); await a.ev(`(()=>{ ezSetMode(2); newGame('nl', 1); onGameLoaded(true); G.paused = true; UI.sheet = 'ol'; renderAll(); netOpen(); })()`); await waitFor(a.page, 'NET.rol === "gastheer" && NET.klaar');
+  const url = await start(t, 'node'), a = await open(t, { url }); await a.ev(`(()=>{ newGame('nl', 1); onGameLoaded(true); G.paused = true; UI.sheet = 'ol'; renderAll(); netOpen(); })()`); await waitFor(a.page, 'NET.rol === "gastheer" && NET.klaar');
   const code = await a.ev('NET.code'), mee = async nm => { const p = await open(t, { url: url + '#samen=' + code }); await p.page.fill('#olNm', nm); await p.page.click('[data-m="olmee"]'); await waitFor(p.page, 'G && NET.sh && !UI.loading', 20000); return p; }, b = await mee('Bram'), c = await mee('Cleo');
   await waitFor(a.page, 'NET.pl.length === 3'); await a.page.click('[data-cmd="ol:eruit:2"]'); await waitFor(b.page, 'NET.dicht === "weg"'); await waitFor(a.page, `NET.code !== '${code}'`); await waitFor(c.page, `NET.code === '${await a.ev('NET.code')}'`);
   assert.match((await a.page.textContent('.olc b')).replace(' ', ''), new RegExp(await a.ev('NET.code'))); await b.page.click('[data-cmd="ol:menu"]'); await b.ev(`netMee('${code}')`); assert.match(await b.ev('OL.fout'), /bestaat niet/);
@@ -161,7 +161,7 @@ test('samen spelen: iemand wegsturen geeft een nieuwe code', async t => {
 
 test('samen spelen: de verschillen tussen twee standen komen precies over', async t => {
   const { errors, ev } = await open(t);
-  const r = await ev(`(()=>{ SET.easy = false; SET.strat = true; newGame('it', 2); onGameLoaded(true); G.paused = true; act('oorlog', 'gr');
+  const r = await ev(`(()=>{ newGame('it', 2); onGameLoaded(true); G.paused = true; act('oorlog', 'gr');
     const vorm = o => { if(!o || typeof o !== 'object') return o; if(Array.isArray(o)) return o.map(vorm); const r = {}; for(const k of Object.keys(o).sort()) r[k] = vorm(o[k]); return r; }, tekst = o => JSON.stringify(vorm(JSON.parse(JSON.stringify(o))));
     let last = netCopy(G), ver = netSchoon(JSON.parse(JSON.stringify(last)));
     for(let i = 0; i < 90 && !G.over; i++){ while(G.cards && G.cards.length) resolveCard(G.cards[0].k === 'surr' ? 'conf' : G.cards[0].k === 'conf' ? 'sign' : 'no'); moveUnits(1); G.day++; dailyTick(); if(i % 10 === 0) ACT.neu(G.armies[0].ids.slice(0, 1)); if(i % 3) continue;

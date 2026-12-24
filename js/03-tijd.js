@@ -91,7 +91,7 @@ function dailyTick(){
   economy(false);
   wsTick();
   if(G.just && G.day >= G.just.until){ G.wg[G.just.c] = G.day + 180; toast('Oorlogsdoel tegen ' + cname(G.just.c) + ' klaar: 180 dagen geldig', 'good'); G.just = null; }
-  if(G.day % 5 === 0){ coalitionCheck(); bondTick(); objCheck(); fsTick(); achCheck(); }
+  if(G.day % 5 === 0){ coalitionCheck(); bondTick(); objCheck(); achCheck(); }
   if(G.day % 10 === 0){ const me = G.player, war = enemiesOf(me).length > 0; for(const x in G.ae) G.ae[x] = Math.max(0, G.ae[x] - (war ? 1.5 : 3)); }
   buildIdx();
   airTick();
@@ -127,7 +127,6 @@ function dailyTick(){
   // gestrande troepen (land dat bij een vrede of conferentie van eigenaar wisselde): terug naar eigen gebied
   { const st = new Set(); for(const u of G.units) if(G.ctrl[u.loc] !== u.c && !u.att && !friendly(u.c, G.ctrl[u.loc])) st.add(u.c); for(const c of st) relocate(c); }
   if(G.day % 5 === 2) aiCards();
-  ezTick();   // eenvoudige stand: productie en de bestelde aanval lopen vanzelf
   if(G.day % (MAPNAME === 'world' ? 30 : 10) === 0) autosaveIdle();
 }
 

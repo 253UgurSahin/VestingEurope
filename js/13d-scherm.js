@@ -203,12 +203,16 @@ function infoH(p){
   }
   return h + ch + '</span>' + '<button class="xclose" data-cmd="noinfo" aria-label="Sluiten">×</button></div>' + (kijkLand() === c ? kijkH(c) : '') + '<div class="ia">' + b + '</div>';
 }
+const DVS_MAX = 30;   // meer divisies bij elkaar (ver uitgezoomd): dan alleen per soort
 function selH(){
   const me = G.player, us = [...UI.sel].map(unitById).filter(u => u && u.c === me); if(!us.length){ UI.sel = new Set(); return ''; }
   const by = {}; let hp = 0, busyN = 0, man = 0; for(const u of us){ by[u.t] = (by[u.t] || 0) + 1; hp += u.hp; if(u.att || u.path.length) busyN++; if(u.man || u.hold) man++; } hp = Math.round(hp/us.length);
   const pr = us.filter(u => u.t === 'para' && !u.att && !u.path.length && (u.dropCd || 0) <= G.day), own = new Set(us.map(u => ARMYOF.get(u.id))), ok = disbOk(us);
-  return '<div class="ih"><span class="ihn"><b>' + us.length + ' los</b><small>tik op de kaart: bevel</small></span><span class="chips">' + UTYPES.filter(t => by[t]).map(t => '<button type="button" class="chip2" data-act="only:' + t + '"' + tipA('Alleen ' + BAT[t].name.toLowerCase()) + '>' + figH(t, 'mini') + by[t] + '</button>').join('') + '<span class="cph" data-tip="Sterkte ' + hp + '%"><i style="width:' + hp + '%;background:' + hpCol(hp) + '"></i></span></span><button class="xclose" data-act="clear" aria-label="Sluiten">×</button></div>'
-    + '<div class="ia"><span class="cg"' + tipA('Naar welk leger?') + '>' + ic('leger') + G.armies.map(a => '<button type="button" class="ach' + (own.size === 1 && own.has(a) ? ' on' : '') + '" data-cmd="naar:' + a.id + '" style="--ac:' + a.col + '"' + tipA('Zet ze in ' + a.nm) + '><i>' + legNr(a) + '</i></button>').join('') + cbtn('neusel', 'plus', volL() ? VOLT : 'Nieuw leger van deze divisies', '', null, volL()) + '</span><span class="cg">'
+  const plek1 = new Set(us.map(u => u.loc)), hier = G.units.filter(u => u.c === me && plek1.has(u.loc)).sort((a, b) => UTYPES.indexOf(a.t) - UTYPES.indexOf(b.t) || a.id - b.id), a1 = own.size === 1 && [...own][0], tn = UTYPES.filter(t => by[t]);
+  // één voor één kiezen: elke divisie die hier staat heeft een eigen knop
+  const los = hier.length > 1 && hier.length <= DVS_MAX ? '<div class="dvs" role="group" aria-label="Divisies hier">' + hier.map(u => { const on = UI.sel.has(u.id), h = Math.round(u.hp); return '<button type="button" class="dv' + (on ? ' on' : '') + '" data-act="een:' + u.id + '" aria-pressed="' + on + '"' + tipA(BAT[u.t].name + ' · sterkte ' + h + '%' + (plek1.size > 1 ? ' · ' + plek(u.loc) : '')) + '>' + figH(u.t, 'mini') + '<span class="cph"><i style="width:' + h + '%;background:' + hpCol(h) + '"></i></span></button>'; }).join('') + (us.length < hier.length ? '<button type="button" class="btn sm" data-act="alhier">Alle ' + hier.length + '</button>' : '') + '</div>' : '';
+  return '<div class="ih"><span class="ihn"><b>' + us.length + (us.length === 1 ? ' divisie' : ' divisies') + '</b><small>tik op de kaart om ze te sturen</small></span><span class="chips">' + (tn.length > 1 ? tn.map(t => '<button type="button" class="chip2" data-act="only:' + t + '"' + tipA('Alleen ' + BAT[t].name.toLowerCase()) + '>' + figH(t, 'mini') + by[t] + '</button>').join('') : '') + '<span class="cph" data-tip="Sterkte ' + hp + '%"><i style="width:' + hp + '%;background:' + hpCol(hp) + '"></i></span></span><button class="xclose" data-act="clear" aria-label="Sluiten">×</button></div>' + los
+    + '<div class="ia">' + (a1 && a1.ids.length > us.length ? '<button type="button" class="btn sm" data-cmd="army:' + a1.id + '"' + tipA('Alle ' + a1.ids.length + ' divisies van ' + a1.nm) + '>' + ic('leger') + 'Heel leger</button>' : '') + '<span class="cg"' + tipA('Naar welk leger?') + '>' + ic('leger') + G.armies.map(a => '<button type="button" class="ach' + (own.size === 1 && own.has(a) ? ' on' : '') + '" data-cmd="naar:' + a.id + '" style="--ac:' + a.col + '"' + tipA('Zet ze in ' + a.nm) + '><i>' + legNr(a) + '</i></button>').join('') + cbtn('neusel', 'plus', volL() ? VOLT : 'Nieuw leger van deze divisies', '', null, volL()) + '</span><span class="cg">'
     + '<button type="button" class="cb" data-act="halt"' + (busyN ? '' : ' disabled') + tipA('Halt: stop en houd deze plek') + '>' + ic('stop') + '</button>' + (man ? cbtn('vrijsel', 'gen', 'Terug naar de opdracht van het leger') : '') + (pr.length && enemiesOf(me).length ? '<button type="button" class="cb" data-act="drop"' + tipA('Luchtlanding: kies een provincie') + '>' + ic('para') + '<b>' + pr.length + '</b></button>' : '')
     + '<button type="button" class="cb' + (ok ? ' war' : '') + '" data-act="disband"' + tipA('Ontbinden: maakt ruimte in de legerlimiet') + '>' + ic('prul') + (ok ? '<b>Zeker?</b>' : '') + '</button></span></div>';
 }
@@ -219,7 +223,7 @@ function offH(o){
     + (n.ro > 0 && o.A && o.A[0] ? '<button type="button" class="btn" data-cmd="spec:rocket:' + o.A[0] + '"' + (ready(G.player, 'rocket') && validTarget(G.player, 'rocket', o.A[0]) ? '' : ' disabled') + tipA('Raket op hun verzamelplaats: breekt de voorbereiding') + '>' + ic('rocket') + 'Raket</button>' : '') + cbtn('toonp:' + (t || o.goal), 'oog', 'Toon op de kaart') + '</div>';
 }
 function cmdStripH(){   // null = de gewone strook van het spel
-  if(G.over || UI.winShown || UI.intro) return null; const a = armyBy(UI.army); if(!a && UI.target && UI.target.startsWith('aim')) UI.target = null;   // geen leger meer (weggeklikt of opgeheven): dan ook geen doel kiezen
+  if(G.over || UI.winShown) return null; const a = armyBy(UI.army); if(!a && UI.target && UI.target.startsWith('aim')) UI.target = null;   // geen leger meer (weggeklikt of opgeheven): dan ook geen doel kiezen
   const T = UI.target || '';
   if(T.startsWith('b:')){ const k = T.slice(2), b = bldBest(k); return '<div class="ih">' + (BLD[k].o3 ? figH(BLD[k].o3) : '<i class="fig fi0">' + ic(BLD[k].ic) + '</i>') + '<span class="ihn"><b>' + BLD[k].nm + '</b><small>tik op een gele provincie</small></span><span class="chips">' + chipT('info', '', BLD[k].tip) + '</span><button class="xclose" data-cmd="notarget" aria-label="Klaar">×</button></div><div class="ia">' + (b ? '<button type="button" class="btn sm" data-cmd="bld:' + k + ':' + b + '"' + tipA('De beste plek volgens je staf') + '>' + ic('gen') + esc(plek(b)) + '</button>' : '<span class="mut">geen plek vrij</span>') + '<button type="button" class="btn sm pri" data-cmd="notarget">' + ic('check') + 'Klaar</button></div>'; }
   if(T === 'aim:att' && a) return '<div class="ih" style="--ac:' + a.col + '"><i class="acn">' + legNr(a) + '</i><span class="ihn"><b>Kies het doel</b><small>tik op de kaart</small></span><button class="xclose" data-cmd="notarget" aria-label="Annuleer">×</button></div><div class="ia"><span class="cg war">' + (goalTips(a).map(([p, o]) => '<button type="button" class="ach gt" data-cmd="plan:' + a.id + ':att:' + p + '"' + tipA(plek(p) + ': ' + o.n + ' provincies ver\nKans met voorbereiding: ' + oddPct(o.k) + '%') + '><i class="cdot" style="background:' + colorOf(G.ctrl[p]) + '"></i>' + esc(plek(p)) + oddH(o.k) + '</button>').join('') || '<span class="mut">Tik op een land dat je wilt aanvallen</span>') + '</span></div>';
@@ -233,7 +237,7 @@ function cmdStripH(){   // null = de gewone strook van het spel
 const FSC = [
   ['prod', 'inf', 'Maak een divisie', 'open Troepen en tik op een figuur', 'leger', () => !!G.fs.rq],
   ['war', 'hoofdstad', 'Kies een vijand', 'tik op een zwak buurland, dan Oorlogsdoel', 'vrede', () => !!G.just || enemiesOf(G.player).length > 0 || Object.keys(G.wg || {}).some(x => G.wg[x] >= G.day)],
-  ['plan', 'tank', 'Stuur een leger', 'kies een leger en tik op hun provincie', 'zwaard', () => !!G.fs.att],
+  ['plan', 'tank', 'Stuur een leger', 'kies een legerkaart en tik op hun provincie', 'zwaard', () => !!G.fs.att],
   ['tijd', '', 'Start de tijd', 'spatie of de gele knop bovenin', 'speel', () => G.day > 0 || G.frac > 0]
 ];
 const fscAt = () => { if(!G || NET.rol === 'gast' || !stratOn() || G.over || G.fsHide || G.fsRew || G.day > 400) return null; G.fs ||= {}; return FSC.find(f => !f[5]()) || null; };
@@ -285,10 +289,9 @@ function opbouwH(){
 
 /* ---- tikken op de kaart ---- */
 function selArmy(id){ UI.army = id; UI.fleet = null; UI.airp = false; UI.info = null; UI.off = null; UI.seaz = null; UI.sel = new Set(); UI.selAir = new Set(); if(UI.target && UI.target.startsWith('aim')) UI.target = null; if(innerWidth < 900) UI.sheet = null; }
-function cmdCounter(g, e){   // eigen figuur: het hele leger; nog een keer: alleen deze groep
+function cmdCounter(g, e){   // eigen figuur: alleen die groep; nog een keer: het hele leger
   if(g.c !== G.player || UI.target || UI.selAir.size || e.shiftKey || !g.army) return false;
-  if(UI.sel.size){ const same = g.ids.every(id => UI.sel.has(id)) && UI.sel.size === g.ids.length; if(same){ UI.sel = new Set(); UI.army = g.army.id; } else UI.sel = new Set(g.ids); UI.info = null; }
-  else if(UI.army !== g.army.id) selArmy(g.army.id); else { UI.sel = new Set(g.ids); UI.info = null; }
+  if(UI.sel.size === g.ids.length && g.ids.every(id => UI.sel.has(id))) selArmy(g.army.id); else { selArmy(null); UI.sel = new Set(g.ids); }
   sfx('tap'); renderAll(); return true;
 }
 function planSay(a, k, p){   // wat gaat het leger doen, of waarom kan het niet
@@ -485,7 +488,7 @@ function cmdStatusH(cell, o){   // vijf getallen; agressie en overgave alleen al
     + (aeM.m >= COAL_THR()*0.6 ? cell('info', aeHot ? 'low' : '', SI.ae, Math.round(aeM.m) + '<em>/' + COAL_THR() + '</em>', '', 'Zo bang zijn andere landen voor je\nVanaf ' + COAL_THR() + ' bij 3 landen: coalitie tegen jou') : '')
     + (mM >= 0.2 ? cell('info', 'low', ic('vlag'), pct(mM) + '%', '', 'Zo dicht ben je bij overgave') : '');
 }
-const CMD_HOW = [['leger', '<b>Kies een leger</b>: tik op een legerkaart of een figuur op de kaart.'], ['zwaard', '<b>Tik op een vijandelijke provincie</b>: het leger verzamelt, bereidt zich voor en valt aan. Volle voorbereiding = <b>+40%</b>.'],
+const CMD_HOW = [['leger', '<b>Kies een leger</b>: tik op een legerkaart, of twee keer op een figuur op de kaart.'], ['doel', '<b>Kies een groep of één divisie</b>: tik één keer op een figuur en kies onderin wie er mee moet. Tik dan op de kaart waar ze heen gaan.'], ['zwaard', '<b>Tik op een vijandelijke provincie</b>: het leger verzamelt, bereidt zich voor en valt aan. Volle voorbereiding = <b>+40%</b>.'],
   ['schild', '<b>Verdedig</b>: <b>+25%</b> verdediging, sneller ingraven en op tijd terugtrekken.'], ['gen', '<b>Vrij</b>: de generaal beslist, zonder bonus. Hoe hoger het niveau, hoe voorzichtiger hij is.'],
   ['alarm', '<b>Rode pijl</b>: vijandelijk offensief op komst. Stuur een leger, bouw een bunker of gooi een raket. Houd je stand, dan is de vijand uitgeput: sla terug.'],
   ['inf', '<b>Troepen</b>: tik op een figuur om er een te maken.'], ['fab', '<b>Opbouw</b>: kies de verdeling, bouw en onderzoek.'], ['ster', '<b>Sterren</b>: neem grote steden in tot de vijand opgeeft.']];

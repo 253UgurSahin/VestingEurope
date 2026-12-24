@@ -16,18 +16,15 @@ test('de pagina laadt zonder fouten, met eigen lettertypes en zonder verzoeken n
   assert.deepEqual(errors, []);
 });
 
-for (const [naam, easy, strat] of [['Eenvoudig', true, false], ['Volledig', false, false], ['Strategisch', false, true]]) {
-  test(`speelstijl ${naam}: 200 dagen met een oorlog, zonder fouten`, async t => {
-    const { errors, ev } = await open(t);
-    await ev(`(()=>{ SET.easy = ${easy}; SET.strat = ${strat}; newGame('de', 1); onGameLoaded(); nat('de').auto = true; declare('de', 'pl'); return G.day; })()`);
-    assert.equal(await play(ev, 200), 200);
-    assert.ok(await ev("owned('de').length") > 16, 'Duitsland wint terrein tegen Polen');
-    if (strat) assert.ok(await ev('G.armies.length >= 1 && G.fleets.length >= 1 && !!G.res && !!G.infra'));
-    await ev('renderAll()');
-    assert.deepEqual(errors, []);
-  });
-}
-
+test(`200 dagen met een oorlog, zonder fouten`, async t => {
+  const { errors, ev } = await open(t);
+  await ev(`(()=>{ newGame('de', 1); onGameLoaded(); nat('de').auto = true; declare('de', 'pl'); return G.day; })()`);
+  assert.equal(await play(ev, 200), 200);
+  assert.ok(await ev("owned('de').length") > 16, 'Duitsland wint terrein tegen Polen');
+  assert.ok(await ev('G.armies.length >= 1 && G.fleets.length >= 1 && !!G.res && !!G.infra'));
+  await ev('renderAll()');
+  assert.deepEqual(errors, []);
+});
 test('start in 1939: Oostenrijk en Tsjechië horen bij Duitsland, Albanië bij Italië', async t => {
   const { errors, ev } = await open(t);
   const r = await ev(`(()=>{ newGame('fr', 1, null, 1939); onGameLoaded(); return {y:G.year, at:G.ctrl[CN.at.cap], cz:G.ctrl[CN.cz.cap], al:G.ctrl[CN.al.cap], atAlive:alive('at')}; })()`);
@@ -82,9 +79,9 @@ test('Rusland, Turkije en Cyprus staan op de Europakaart, met buren en een overs
 
 test('snel achter elkaar provincies kwijt: één melding, en die noemt alleen een land als het er maar één is', async t => {
   const { ev, errors } = await open(t);
-  const r = await ev(`(()=>{ SET.easy = true; SET.strat = false; newGame('de', 1); onGameLoaded(true); G.paused = true; const L = [], o = toast; toast = m => L.push(m); const eigen = owned('de').filter(p => p !== CN.de.cap && STAR[p] < 2).slice(0, 8);
-    eigen.slice(0, 3).forEach(p => capture(p, 'fr')); const een = L.at(-1); eigen.slice(3, 5).forEach(p => capture(p, 'pl')); const twee = L.at(-1); lostToast.t = -1e9; eigen.slice(5).forEach(p => capture(p, 'pl')); toast = o; return {een, twee, later:L.at(-1), gewoon:ezSay(twee)}; })()`);
-  assert.deepEqual([r.een, r.twee, r.later], ['3 provincies verloren aan Frankrijk', '5 provincies verloren', '3 provincies verloren aan Polen']); assert.match(JSON.stringify(r.gewoon), /5 provincies verloren\./); assert.deepEqual(errors, []);
+  const r = await ev(`(()=>{ newGame('de', 1); onGameLoaded(true); G.paused = true; const L = [], o = toast; toast = m => L.push(m); const eigen = owned('de').filter(p => p !== CN.de.cap && STAR[p] < 2).slice(0, 8);
+    eigen.slice(0, 3).forEach(p => capture(p, 'fr')); const een = L.at(-1); eigen.slice(3, 5).forEach(p => capture(p, 'pl')); const twee = L.at(-1); lostToast.t = -1e9; eigen.slice(5).forEach(p => capture(p, 'pl')); toast = o; return {een, twee, later:L.at(-1)}; })()`);
+  assert.deepEqual([r.een, r.twee, r.later], ['3 provincies verloren aan Frankrijk', '5 provincies verloren', '3 provincies verloren aan Polen']); assert.deepEqual(errors, []);
 });
 
 test('veroverd land: hoe lang het bezet blijft ligt meteen vast, en een gast bij samen spelen schrijft niet in de spelstand', async t => {
@@ -139,9 +136,9 @@ test('telefoon: elke tik telt, ook snel achter elkaar en terwijl de tijd loopt',
   };
   // een laadscherm dat nog aan het wegtrekken is mag de eerste tik niet opvangen (ging op snelle computers mis)
   assert.equal(await ev(`(() => { const v = $('veil'); v.classList.remove('thru'); v.classList.add('on'); v.offsetWidth; v.classList.remove('on'); const e = document.elementFromPoint(195, 422); return !!e && !v.contains(e); })()`), true, 'wegtrekkend laadscherm laat tikken door');
-  const start = strat => ev(`(()=>{ SET.easy = ${!strat}; SET.strat = ${strat}; newGame('de', 1); onGameLoaded(true); if(SET.easy) ezTutOff(); G.fsHide = 1; clearToasts(); G.speed = 4; G.paused = false; })()`);
+  const start = () => ev(`(()=>{ newGame('de', 1); onGameLoaded(true); clearToasts(); G.speed = 4; G.paused = false; })()`);
   // vijf keer snel op Infanterie is vijf bestellingen
-  await start(true); await ev(`(()=>{ window.n = 0; const oud = ACT.rq; ACT.rq = (...a) => { window.n++; return oud(...a); }; UI.sheet = 'prod'; renderAll(); })()`);
+  await start(); await ev(`(()=>{ window.n = 0; const oud = ACT.rq; ACT.rq = (...a) => { window.n++; return oud(...a); }; UI.sheet = 'prod'; renderAll(); })()`);
   for (let i = 0; i < 5; i++) await tik('#sheet [data-cmd="rq:inf"]');
   await waitFor(page, 'window.n === 5', 3000);
   // ook als het spel net een halve seconde hapert terwijl de vinger op de knop staat, of vlak na het loslaten
@@ -154,8 +151,5 @@ test('telefoon: elke tik telt, ook snel achter elkaar en terwijl de tijd loopt',
   // het legerpaneel wordt elke dag opnieuw getekend: een bevel mag daardoor niet verdwijnen
   await ev(`(()=>{ UI.sheet = null; UI.army = null; declare('de', 'pl'); cmdDo('army:1'); renderAll(); })()`);
   for (let i = 0; i < 8; i++) { const k = i % 2 ? 'vrij' : 'def'; await tik(`#armypanel [data-cmd="plan:1:${k}"]`); await waitFor(page, `armyBy(1).plan.k === '${k}'`, 2000); }
-  // Eenvoudig: de knoppen onderaan openen en sluiten
-  await start(false); await ev('renderAll()');
-  for (let i = 0; i < 6; i++) { await tik('#ezNav [data-eza="sheet:build"]'); await waitFor(page, `UI.ezSheet ${i % 2 ? '!==' : '==='} 'build'`, 2000); }
   assert.deepEqual(errors, []);
 });

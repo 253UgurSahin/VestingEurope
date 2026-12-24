@@ -624,8 +624,6 @@ function prepZones(c, x){
   for(const [p, v] of S) for(const n of ADJ[p]) if(mine.has(n) && !B.has(n) && !S.has(n) && !SEA.has(ek(p, n))) T.set(n, Math.max(T.get(n) || 0, v * 0.6));
   return {B, S, T};
 }
-// hoeveel divisies passen er in de opmarszones (binnen de aanvoer)?
-function prepFit(c, z){ let f = 0; for(const m of [z.B, z.S, z.T]) for(const p of m.keys()) f += Math.floor(supCap(p, c)); return f; }
 function prepPlan(c, x, own, land){
   const {B, S, T} = prepZones(c, x);
   if(!B.size) return null;
@@ -667,77 +665,6 @@ function aiGarrison(c, mine, own){
   const moved = sendTo(c, movers, need);
   decongest(c);
   if(!moved) GARR[c] = sig;
-}
-// hoeveel van je leger staat klaar aan de grens met x (of is daarheen onderweg)?
-function prepInfo(c, x){
-  const z = prepZones(c, x), bp = new Set([...z.B.keys(), ...z.S.keys(), ...z.T.keys()]);
-  let tot = 0, at = 0;
-  for(const u of G.units){ if(u.c !== c || u.t === 'para') continue; tot++; const d = u.path.length ? u.path[u.path.length - 1] : u.loc; if(bp.has(d)) at++; }
-  const fit = z.B.size ? prepFit(c, z) : 0, want = Math.min(tot, fit);
-  return {at, tot, fit, want, none: !z.B.size, r: want ? Math.min(1, at / want) : 0};
-}
-// klaar = het deel van wat er aan de grens past (niet van het hele leger: bij een groot leger past er nooit alles)
-function prepReady(c, x){ return prepInfo(c, x).r; }
-// wat doet de generaal met je troepen? (voor het overzicht)
-function genStatus(c){
-  const fo = frontOf(c), front = new Set(fo.front);
-  const reach = new Set(front), q = [...front];
-  for(let i = 0; i < q.length; i++) for(const n of ADJ[q[i]]) if(!reach.has(n) && (G.ctrl[n] === c || friendly(c, G.ctrl[n]))){ reach.add(n); q.push(n); }
-  const st = {front: front.size, att:0, mv:0, fr:0, rest:0, res:0, stuck:0, man:0};
-  for(const u of G.units){
-    if(u.c !== c) continue;
-    if(u.man){ st.man++; continue; }
-    if(u.att) st.att++;
-    else if(u.path.length) st.mv++;
-    else if(front.has(u.loc)) st.fr++;
-    else if(u.hp < 60) st.rest++;
-    else if(front.size && !reach.has(u.loc)) st.stuck++;
-    else st.res++;
-  }
-  return st;
-}
-function genStatusH(c){
-  if(!enemiesOf(c).length){
-    return '';   // in vrede staat de voorbereiding bij de opdrachten
-  }
-  const st = genStatus(c);
-  if(!st.front) return '<div class="genst"><span class="bad">Geen front: jullie grenzen nergens aan elkaar, ook niet over zee</span></div>';
-  const it = (v, t, cls, tip) => v ? '<span' + (cls ? ' class="' + cls + '"' : '') + (tip ? ' title="' + tip + '"' : '') + '><b>' + v + '</b>' + t + '</span>' : '';
-  return '<div class="genst">' + it(st.att, 'in de aanval') + it(st.mv, 'onderweg') + it(st.fr, 'houden het front')
-    + it(st.rest, 'herstellen', '', 'Gewond in het achterland: ze gaan terug zodra ze weer op sterkte zijn')
-    + it(st.res, 'reserve', '', 'Wachten in de rug (binnen de aanvoer) tot er plek is aan het front; wie het dichtst bij staat gaat eerst')
-    + it(st.stuck, 'kunnen nergens heen', 'bad', 'Op een eiland of afgesneden: geen route over land naar het front')
-    + it(st.man, 'op jouw bevel') + '</div>' + airStatusH(c);
-}
-// wat doet de luchtmacht van de generaal? (voor het overzicht)
-function airStatusH(c){
-  const W = G.air.filter(w => w.c === c && !w.dead); if(!W.length) return '';
-  const nm = {fi:'jagers', cas:'grondaanval', bo:'bommenwerpers'}, parts = [];
-  for(const t of ['fi', 'cas', 'bo']){
-    const ws = W.filter(w => w.t === t); if(!ws.length) continue;
-    const up = ws.filter(w => w.zone), zones = {}; for(const w of up) zones[w.zone] = (zones[w.zone] || 0) + 1;
-    const top = Object.entries(zones).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([z, n]) => esc(plek(z)) + (n < up.length ? ' (' + n + ')' : ''));
-    parts.push('<b>' + ws.length + '</b> ' + nm[t] + (up.length ? ' boven ' + top.join(', ') : ' aan de grond'));
-  }
-  const eng = (G.airEng || {})[c], man = W.filter(w => w.man).length;
-  const why = !eng && W.some(w => w.t === 'fi') ? '<span class="bad" title="Gebundeld winnen jagers het luchtgevecht; apart worden ze stuk voor stuk neergeschoten. Hij wacht op versterking (meer jagers in de wachtrij)">vijand sterker in de lucht: hij wacht</span>' : '';
-  return '<div class="genst">' + parts.map(p => '<span>' + p + '</span>').join('') + why + (man ? '<span><b>' + man + '</b> op jouw bevel</span>' : '') + '</div>';
-}
-// opdrachten aan de generaal: houding, hoofddoel, voorbereiden, wat hij nog meer regelt
-function genOrdersH(me){
-  const g = genCfg(), ens = enemiesOf(me), prep = prepOf(me);
-  const seg = (k, l, tip) => '<button class="gseg' + (g.mode === k ? ' on' : '') + '" data-gen="mode:' + k + '" title="' + tip + '">' + l + '</button>';
-  let h = '<div class="gord"><span class="gl">Houding</span><span class="gsegs">' + seg('att', 'Aanval', 'Meer en eerder aanvallen, ook met kleinere overmacht') + seg('bal', 'Evenwichtig', 'Aanvallen waar het kan, verdedigen waar het moet') + seg('def', 'Verdediging', 'Front houden; alleen eigen grond terugnemen') + '</span></div>';
-  if(ens.length > 1 || g.focus){
-    h += '<div class="gord"><span class="gl">Hoofddoel</span><span class="gsegs">' + '<button class="gseg' + (!g.focus || !atWar(me, g.focus) ? ' on' : '') + '" data-gen="focus:">Alle</button>'
-      + ens.slice(0, 4).map(e => '<button class="gseg' + (g.focus === e ? ' on' : '') + '" data-gen="focus:' + e + '">' + esc(cname(e)) + '</button>').join('') + '</span></div>';
-  }
-  if(prep){ const pi = prepInfo(me, prep);
-    const txt = pi.none ? '<span class="bad">geen grens met ' + esc(cname(prep)) + ', ook niet over zee: opmars onmogelijk</span>' : esc(cname(prep)) + ' · ' + pct(pi.r) + '% klaar' + (pi.fit < pi.tot ? ' <small>(' + pi.at + ' van de ' + pi.fit + ' die aan de grens passen; ' + (pi.tot - pi.fit) + ' in reserve)</small>' : '');
-    h += '<div class="gord"><span class="gl">Voorbereiden</span><span class="gsegs"><span class="gprep">' + txt + '</span>' + (g.prep === prep ? '<button class="gseg" data-gen="prep:" title="Stop met voorbereiden">×</button>' : '') + '</span></div>'; }
-  const tg = (k, l) => '<button class="gseg' + (g[k] ? ' on' : '') + '" data-gen="own:' + k + '">' + l + '</button>';
-  h += '<div class="gord"><span class="gl">Regelt ook</span><span class="gsegs">' + tg('prod', 'Productie') + tg('air', 'Luchtmacht') + tg('act', 'Acties') + '</span></div>';
-  return h;
 }
 // jouw generaal kan niets: de vijand grenst nergens aan je gebied (ook niet over zee)
 function noFront(ens){

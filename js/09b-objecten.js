@@ -67,11 +67,11 @@ function o3top(p, k){
 const o3city = p => CAPS.has(p) && CN[P[p].c].cap === p ? 'hoofdstad' : STAR[p] >= 3 ? 'grootstad' : STAR[p] >= 2 ? ['stad', 'stad2', 'stad3'][Math.floor(fxjHash(p)*7) % 3] : '';
 // de vakken op het scherm waar stadsgebouwen staan (met eronder ruimte voor het leger) en, erboven, de stadsnaam met de sterretjes: landnamen wijken daarvoor uit
 function objVakken(cam, bw, bh){
-  const k = cam.k, u = REM/16, ez = SET.easy && !!G, nm = (G && !ez ? 20 : 13)*u, uit = []; if(!o3on() || kz(k) > O3BK) return uit;
+  const k = cam.k, u = REM/16, nm = (G ? 20 : 13)*u, uit = []; if(!o3on() || kz(k) > O3BK) return uit;
   for(const p of STARP){
     const a = P[p].a, X = (a[0] - cam.cx)/k + bw/2, Y = (a[1] - cam.cy)/k + bh/2; if(X < -400 || X > bw + 400 || Y < -120 || Y > bh + 120) continue;
     const h = o3top(p, k); if(!h) continue; const ct = o3city(p), b = h/O3BH[ct];
-    uit.push([X - b*0.46, Y - h, X + b*0.46, Y + b*0.24 + (G ? 34*u : 0), 1.8]); if(k < 0.52 && (!ez || ct === 'hoofdstad')){ const hw = (cityName(p).length*2.8 + 9)*u; uit.push([X - hw, Y - h - nm, X + hw, Y - h, 0.6]); }   // het laatste getal is het gewicht: een stadsnaam kan zelf nog opschuiven, een gebouw dekt de landnaam echt af
+    uit.push([X - b*0.46, Y - h, X + b*0.46, Y + b*0.24 + (G ? 34*u : 0), 1.8]); if(k < (G ? .42 : .52)){ const hw = (cityName(p).length*2.8 + 9)*u; uit.push([X - hw, Y - h - nm, X + hw, Y - h, 0.6]); }   // het laatste getal is het gewicht: een stadsnaam kan zelf nog opschuiven, een gebouw dekt de landnaam echt af
   }
   return uit;
 }
@@ -82,14 +82,14 @@ function o3haven(p){   // één haven per provincie: het beginpunt van een echte
 }
 function objDrawBase(ctx, cam, bw, bh, x0, y0, x1, y1){
   if(!o3on() || kz(cam.k) > O3BK) return;
-  const k = cam.k, B = o3bld(k), m = B*1.2*k, ez = SET.easy && !!G, out = [];
+  const k = cam.k, B = o3bld(k), m = B*1.2*k, out = [];
   O3A.tijd = -1e9;   // in de kaartbuffer mag alles meteen
   for(const p of PIDS){
     const a = P[p].a; if(a[0] < x0 - m || a[0] > x1 + m || a[1] < y0 - m || a[1] > y1 + m) continue;
     const bb = BBOX[p], pw = Math.min(bb[2] - bb[0], (bb[3] - bb[1])*1.5)/k, X = (a[0] - cam.cx)/k + bw/2, Y = (a[1] - cam.cy)/k + bh/2, col = o3col(ownerNow(p)), ct = o3city(p);
     const s = clamp(pw/90, 0.62, 1);   // kleine provincie: kleiner gebouw
     if(o3top(p, k)) out.push([ct, col, X, Y + 1, B*s*(ct.startsWith('stad') ? 0.88 : 1)]);
-    if(!G || ez) continue;
+    if(!G) continue;
     const f = G.fac[p] || 0, w = G.forts && G.forts[p] || 0;
     if(f >= 2.5 && kz(k) < O3BS && pw > 100) out.push(['fabriek', col, X + (ct ? B*0.8*s : 0), Y - B*0.16*s, B*0.72*s]);
     if(w) out.push(['bunker' + (w > 2 ? 3 : w > 1 ? 2 : ''), col, X - B*(ct ? 0.74 : 0.42)*s, Y + B*0.12*s, B*0.6*Math.max(.8, s)]);
@@ -167,12 +167,13 @@ function o3group(ctx, g, u1, sz){
 }
 // het plaatje: kleur van het land (of het legernummer) · bij kleine groepen de soort · aantal divisies, met de sterkte als streepje eronder.
 // Staat er één divisie als figuur, dan is een streepje in de landkleur genoeg: zo lang als ze sterk is
-const o3kaal = (g, sil) => g.n < 2 && !sil && !g.army, o3plw = (g, sil) => o3kaal(g, sil) ? 15 : (g.army ? 13 : 4.5) + (sil ? 16 : 0) + (g.n < 2 ? sil ? 1.5 : 0 : g.n > 99 ? 24 : g.n > 9 ? 17 : 12.5);
+const deelN = g => g.sn && g.sn < g.n ? g.sn : 0;   // maar een deel van deze groep gekozen: op het plaatje staat dan bijvoorbeeld 1/4
+const o3kaal = (g, sil) => g.n < 2 && !sil && !g.army, o3plw = (g, sil) => o3kaal(g, sil) ? 15 : (g.army ? 13 : 4.5) + (sil ? 16 : 0) + (g.n < 2 ? sil ? 1.5 : 0 : g.n > 99 ? 24 : g.n > 9 ? 17 : 12.5) + (deelN(g) ? 10 : 0);
 const o3los = (ctx, w) => { ctx.translate(w + 7.5, 0); ctx.beginPath(); ctx.moveTo(0, .5); ctx.lineTo(6.5, 13); ctx.lineTo(-6.5, 13); ctx.closePath(); ctx.fillStyle = '#F0962E'; ctx.strokeStyle = '#0E0F0A'; ctx.lineWidth = 1.2; ctx.lineJoin = 'round'; ctx.stroke(); ctx.fill(); ctx.fillStyle = '#14130C'; ctx.fillRect(-.8, 4.6, 1.6, 4.4); ctx.fillRect(-.8, 10, 1.6, 1.6); };   // afgesneden van de aanvoer
 // de plaatjes worden onthouden: elk beeld opnieuw tekenen kost op een telefoon meer dan alle figuren samen
 const O3PL = new Map();
 function o3plaatje(ctx, x, y, s, o){   // (x, y) = midden boven, in schermpixels; o = {w, foe, bond, kies, vak, nr, sil, n, hp, los}
-  const hp = o.hp < 97 ? Math.max(5, Math.round(o.hp/5)*5) : 100, q = s*Q2, id = o.n + '/' + hp + o.vak + (o.nr ?? '') + '/' + (o.sil || '') + (o.foe ? 'v' : o.bond ? 'b' : '') + (o.kies ? 'k' : '') + (o.los ? 'l' : '') + (SET.nato ? 'n' : '') + q.toFixed(2); let c = O3PL.get(id);
+  const hp = o.hp < 97 ? Math.max(5, Math.round(o.hp/5)*5) : 100, q = s*Q2, id = (o.deel || '') + ':' + o.n + '/' + hp + o.vak + (o.nr ?? '') + '/' + (o.sil || '') + (o.foe ? 'v' : o.bond ? 'b' : '') + (o.kies ? 'k' : '') + (o.los ? 'l' : '') + (SET.nato ? 'n' : '') + q.toFixed(2); let c = O3PL.get(id);
   if(!c){ if(O3PL.size > 400) O3PL.clear(); c = document.createElement('canvas'); c.width = Math.ceil((o.w + 8 + (o.los ? 15 : 0))*q); c.height = Math.ceil(20*q); const g = c.getContext('2d'); g.setTransform(q, 0, 0, q, 4*q, 3*q); o3plaatTeken(g, o, hp); O3PL.set(id, c); }
   ctx.drawImage(c, Math.round((x - (o.w/2 + 4)*s)*Q2)/Q2, Math.round((y - 3*s)*Q2)/Q2, c.width/Q2, c.height/Q2);
 }
@@ -184,7 +185,7 @@ function o3plaatTeken(ctx, o, hp){
   rrect(ctx, 0, 0, w, h, 1.6); ctx.fillStyle = foe ? '#3A1712' : '#25271D'; ctx.fill(); ctx.fillStyle = 'rgba(255,250,225,.1)'; ctx.fillRect(va, 0, w - va, 1);
   ctx.fillStyle = o.vak; ctx.fillRect(0, 0, va, h); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '700 11.5px ' + FONT_UI; if(o.nr != null){ ctx.fillStyle = '#14130C'; ctx.fillText(String(o.nr), va/2, h/2 + .7); }
   const zw = hp < 97; if(o.sil) drawSil(ctx, o.sil, va + 9, h/2 - (zw ? .8 : 0), 13, foe ? '#3A1712' : '#25271D', '#D9D6C6');
-  if(o.n > 1){ ctx.fillStyle = '#fff'; ctx.fillText(String(o.n), va + (o.sil ? 16 : 0) + (w - va - (o.sil ? 16 : 0))/2, h/2 + (zw ? -.5 : .7)); }
+  if(o.n > 1){ ctx.fillStyle = '#fff'; ctx.fillText((o.deel ? o.deel + '/' : '') + o.n, va + (o.sil ? 16 : 0) + (w - va - (o.sil ? 16 : 0))/2, h/2 + (zw ? -.5 : .7)); }
   if(zw){ const bx = w > va + 6 ? va + 1.5 : 1.5, bb = w - bx - 1.5; ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(bx, h - 3.2, bb, 2); ctx.fillStyle = hpCol(hp); ctx.fillRect(bx, h - 3.2, bb*hp/100, 2); }
   if(o.los) o3los(ctx, w);
 }
@@ -194,7 +195,7 @@ function o3plaat(ctx, g, u1){
   const q = g.st, op = q && !sil && q.st ? clamp((-Math.sin(q.a) - .5)*2.5, 0, 1)*q.w.c : 0; let ax = 0, ay = 0;   // rijdt een colonne omhoog, dan hangt het plaatje onder de laatste, ook in een bocht
   if(op > .01){ const h = bwAchter(q, q.st*e), A = toScreen(h[0], h[1]), B = toScreen(q.x, q.y); ax = (A[0] - B[0])*op; ay = (A[1] - B[1])*op; }
   const x = hx + (v ? -Math.cos(v.a)*(fgAan() ? 21 : 34)*e : ax), y = sil ? hy - 7*s : hy + (v ? 4*e - Math.sin(v.a)*(fgAan() ? 14 : 26)*e : ay) + (g.T[0] in BWLAAG ? 6.5 : 10)*e;
-  o3plaatje(ctx, x, y, s, {w, foe:g.c !== me && !bond, bond, kies:g.gsel, vak:g.army ? g.army.col : o3col(g.c), nr:g.army ? legNr(g.army) : null, sil:!sil ? '' : g.sea === 'kon' ? 'dd' : g.sea || g.T[0], n:g.n, hp:clamp(g.hp/g.n, 0, 100), los:g.oos});
+  o3plaatje(ctx, x, y, s, {w, foe:g.c !== me && !bond, bond, kies:g.gsel, vak:g.army ? g.army.col : o3col(g.c), nr:g.army ? legNr(g.army) : null, sil:!sil ? '' : g.sea === 'kon' ? 'dd' : g.sea || g.T[0], n:g.n, deel:deelN(g), hp:clamp(g.hp/g.n, 0, 100), los:g.oos});
   const b = Math.max(w*s/2 + 3, isTouch ? 17 : 0); HITS.push({kind:'ctr', key:g.key, loc:g.loc, x0:Math.min(x - b, vis > .5 ? hx - 22*e : x), x1:Math.max(x + b, vis > .5 ? hx + 22*e : x), y0:Math.min(y - 3, vis > .5 ? hy - 22*e : y), y1:Math.max(y + 17*s, v ? hy + 14*e : 0)});
 }
 // de vliegtuigen van een basis: één toestel naast de stad, met het aantal eronder
@@ -205,4 +206,3 @@ function o3wing(ctx, g, u1){
   const py = fig ? y + 9*e : y - 7*s; o3plaatje(ctx, x, py, s, {w, foe, kies:g.sel, vak:o3col(g.c), sil:sil ? g.t : '', n:g.n, hp});
   HITS.push({kind:'air', key:g.key, loc:g.loc, x0:x - Math.max(w*s/2 + 2, fig ? 17*e : 0), x1:x + Math.max(w*s/2 + 2, fig ? 17*e : 0), y0:fig ? y - 15*e : py - 2, y1:py + 16*s}); return ok;
 }
-const o3still = () => typeof fxjRM !== 'undefined' && fxjRM.matches || !G || G.paused;

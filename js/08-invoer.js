@@ -5,7 +5,6 @@ let moved = 0, multi = false, box = null, dragOrd = null, lpTimer = 0, lpDone = 
 const SPELING = e => e.pointerType === 'mouse' ? 6 : 12;   // een vinger beweegt altijd een beetje: tot zoveel beeldpunten is het tikken, daarna slepen
 function ownStackAt(x, y){
   if(!G || G.over || UI.target) return null;
-  if(SET.easy) return null;   // eenvoudige stand: geen troepen selecteren of slepen
   const h = hitAt(x, y);
   if(h && h.ctr){ const g = GROUPS[h.ctr]; if(g && g.c === G.player) return {kind:'land', g}; }
   if(h && h.air){ const g = AGROUPS[h.air]; if(g && g.c === G.player) return {kind:'air', g}; }
@@ -123,7 +122,6 @@ const ptrUp = e => {
   if(!h) return;
   if(h.air) onAirGroup(h.air, e);
   else if(h.ctr) onCounter(h.ctr, e);
-  else if(h.fleet && G && SET.easy){ if(!G.over && !cardBlock()){ sfx('tap'); UI.sheet = null; UI.ezSheet = UI.ezSheet === 'vloot' ? null : 'vloot'; renderAll(); } }
   else if(h.fleet && G && !G.over && !UI.target && !UI.sel.size && !UI.selAir.size){ UI.fleet = UI.fleet === h.fleet ? null : h.fleet; UI.army = null; UI.airp = null; UI.info = null; UI.off = null; UI.seaz = null; UI.sheet = null; renderAll(); }   // vloot op de kaart
   else if(h.p) onProvince(h.p, e);
   else onSea(e);
@@ -145,7 +143,6 @@ overC.addEventListener('contextmenu', e => {
 });
 addEventListener('keydown', e => hudKey(e));   // alle sneltoetsen: zie het blok "spelschil"
 function boxSelect(b){
-  if(SET.easy) return;
   const r = stage.getBoundingClientRect();
   const x0 = Math.min(b.x0, b.x1) - r.left, x1 = Math.max(b.x0, b.x1) - r.left, y0 = Math.min(b.y0, b.y1) - r.top, y1 = Math.max(b.y0, b.y1) - r.top;
   const ids = [];
@@ -157,17 +154,15 @@ function boxSelect(b){
 }
 function onSea(e){
   if(!G){ UI.pick = null; renderAll(); return; }
-  if(e && G.navy && !SET.easy && !UI.target && !UI.sel.size && !UI.selAir.size){ const [mx, my] = toMap(e.clientX, e.clientY), z = seaAt(mx, my); if(z >= 0){ if(UI.fleet && UI.seaz !== z){ act('vloot', UI.fleet, 'z', z); sfx('order'); toast(navZones()[z].nm, 'good', 'fleet'); renderAll(); return; } UI.seaz = UI.seaz === z ? null : z; UI.info = null; UI.off = null; UI.army = null; stripSig = null; renderAll(); return; } }   // strategische stand: kaartje van het zeegebied
+  if(e && G.navy && !UI.target && !UI.sel.size && !UI.selAir.size){ const [mx, my] = toMap(e.clientX, e.clientY), z = seaAt(mx, my); if(z >= 0){ if(UI.fleet && UI.seaz !== z){ act('vloot', UI.fleet, 'z', z); sfx('order'); toast(navZones()[z].nm, 'good', 'fleet'); renderAll(); return; } UI.seaz = UI.seaz === z ? null : z; UI.info = null; UI.off = null; UI.army = null; stripSig = null; renderAll(); return; } }   // strategische stand: kaartje van het zeegebied
   UI.seaz = null; UI.off = null;
   if(UI.target){ UI.target = null; renderAll(); return; }
-  if(SET.easy) UI.ezSheet = null;
   clearSel(); UI.info = null; renderAll();
 }
 function onCounter(key, e){
   if(!G || G.over) return;
   const g = GROUPS[key];
   if(!g) return;
-  if(SET.easy){ onProvince(g.loc, e); return; }   // eenvoudige stand: geen troepen selecteren
   if(NET.rol && e.altKey){ netWijsAan('kijk', g.loc); return; }
   if(stratOn() && cmdCounter(g, e)) return;   // Commandant: het hele leger kiezen
   if(g.c !== G.player || UI.target || UI.selAir.size){ onProvince(g.loc, e); return; }
@@ -182,7 +177,6 @@ function onAirGroup(key, e){
   if(!G || G.over) return;
   const g = AGROUPS[key];
   if(!g) return;
-  if(SET.easy){ onProvince(g.loc, e); return; }
   if(g.c !== G.player || UI.target){ onProvince(g.loc, e); return; }
   if(UI.selAir.size && !e.shiftKey && g.ids.every(id => UI.selAir.has(id))){ UI.selAir = new Set(); }
   else { if(!e.shiftKey) UI.selAir = new Set(); g.ids.forEach(id => UI.selAir.add(id)); }
@@ -193,7 +187,6 @@ function onProvince(p, e){
   if(!G){ UI.pick = ownerNow(p); renderAll(); return; }
   if(G.over) return;
   if(NET.rol && e && e.altKey){ netWijsAan('kijk', p); return; }   // samen spelen: Alt+klik = kijk hier
-  if(SET.easy){ ezProvince(p); return; }   // eenvoudige stand: het kaartje van dit land
   if(stratOn() && cmdProvince(p)) return;   // Commandant: doel van een leger, bouwplek of het provinciekaartje (13d)
   if(UI.target){
     if(UI.target === 'drop'){

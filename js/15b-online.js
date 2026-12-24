@@ -207,7 +207,7 @@ async function netStand(x){   // de hele stand: bij binnenkomst, en als er iets 
   const eerst = !NET.sh; if(eerst || MAPNAME !== x.m){ UI.loading = true; renderAll(); try{ await loadMap(x.m); }finally{ UI.loading = false; } if(NET.rol !== 'gast') return false; }
   const g = JSON.parse(JSON.stringify(x.G)); if(!validSave({map:x.m, G:g})){ netKlaar('stand'); return false; }
   NET.sh = x.G; NET.ep = x.e; NET.vuil = true;
-  if(eerst){ OL.bezig = ''; NET.set = {easy:SET.easy, strat:SET.strat}; SET.easy = false; SET.strat = true; G = g; NET.won = !!g.won; UI.menuPage = 'main'; veilFlash(cname(G.player), 'Samen met ' + netNaam(1)); onGameLoaded(true); netBewaar(); }
+  if(eerst){ OL.bezig = ''; G = g; NET.won = !!g.won; UI.menuPage = 'main'; veilFlash(cname(G.player), 'Samen met ' + netNaam(1)); onGameLoaded(true); netBewaar(); }
   return true;
 }
 const NET_DIP = ['ally', 'access', 'pact', 'prot', 'truce'], NET_BASIS = ['infra', 'bld', 'forts'];
@@ -263,7 +263,7 @@ function netBegin(rol, d){
 const netBewaar = () => { try{ sessionStorage.setItem('ve_online', JSON.stringify({rol:NET.rol, code:NET.code, kamer:NET.kamer, tok:NET.tok, id:NET.id, van:NET.van})); }catch(e){} }, netVergeet = () => { try{ sessionStorage.removeItem('ve_online'); }catch(e){} };
 const netOud = () => { try{ const s = JSON.parse(sessionStorage.getItem('ve_online') || 'null'); return s && netCode(s.code) && /^k[0-9a-f]{32}$/.test(s.kamer) && typeof s.tok === 'string' && nN(s.id) && s.van && Object.values(s.van).every(nN) ? s : null; }catch(e){ return null; } };   // na herladen van de pagina (van: welke bevelen de gastheer al heeft uitgevoerd)
 function netUit(){   // de verbinding is voorbij; het spel in beeld blijft staan
-  NET.lus = null; if(NETW) NETW(); netKlok(false); if(NET.set){ Object.assign(SET, NET.set); NET.set = null; } NET.rol = null; NET.pl = []; NET.pings = []; ACTNET = null; netVergeet(); sheetSig = ''; alSig = null; overDirty = true; renderOl();
+  NET.lus = null; if(NETW) NETW(); netKlok(false); NET.rol = null; NET.pl = []; NET.pings = []; ACTNET = null; netVergeet(); sheetSig = ''; alSig = null; overDirty = true; renderOl();
 }
 function netStop(){ if(!NET.rol) return; const o = {a:'weg', kamer:NET.kamer, tok:NET.tok}; if(!NET.dicht) fetch(NET_URL, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(o), keepalive:true, credentials:'omit'}).catch(() => {}); netUit(); }
 function netKlaar(why){   // de ander is gestopt, of de kamer bestaat niet meer
@@ -273,7 +273,7 @@ function netKlaar(why){   // de ander is gestopt, of de kamer bestaat niet meer
 }
 function netAlleen(){   // zelf verder met de laatste stand; dit wordt mijn eigen opgeslagen spel
   const heb = readSave(); if(heb && heb.G && UI.confirm !== 'olzelf'){ UI.confirm = 'olzelf'; renderOl(); return; }
-  if(!NET.dicht) netStop(); else netUit(); UI.confirm = null; SET.easy = false; SET.strat = true; saveSettings(); G.paused = true; onGameLoaded(false); autosave(true); toast('Je speelt nu zelf verder', 'good', 'ol');
+  if(!NET.dicht) netStop(); else netUit(); UI.confirm = null; G.paused = true; onGameLoaded(false); autosave(true); toast('Je speelt nu zelf verder', 'good', 'ol');
 }
 const OL_NEE = {weg:'Die kamer bestaat niet. Klopt de code?', vol:'De kamer zit vol: er spelen al vier mensen.', dicht:'Deze kamer is gesloten.', druk:'Er zijn nu te veel kamers open. Probeer het straks nog eens.', schijf:'De website kan niets opslaan. Vraag de beheerder om de map “online” schrijfbaar te maken.'};
 const olNaam = () => (OL.nm || '').trim().slice(0, 16) || 'Speler';
@@ -288,7 +288,7 @@ async function netMee(code){
   try{ const r = await netPost({a:'mee', code, nm:olNaam()}); if(!r.ok) OL.fout = OL_NEE[r.why] || 'Dat lukte niet.'; else { netBegin('gast', {code, kamer:r.kamer, tok:r.tok, id:r.id}); } }catch(e){ OL.fout = 'Geen verbinding. Probeer het nog eens.'; }
   if(!NET.rol) OL.bezig = ''; menuSig = null; renderAll();
 }
-function netHervat(){ const s = netOud(); if(!s || s.rol !== 'gastheer' || NET.rol || !G) return; if(!stratOn()) ezSetMode(2); netBegin('gastheer', s); }   // de gastheer heeft de pagina herladen en gaat door: dezelfde kamer
+function netHervat(){ const s = netOud(); if(!s || s.rol !== 'gastheer' || NET.rol || !G) return; netBegin('gastheer', s); }   // de gastheer heeft de pagina herladen en gaat door: dezelfde kamer
 // een uitnodiging geplakt in een tabblad waar het spel al open is: de pagina laadt dan niet opnieuw
 addEventListener('hashchange', () => { if(!/^#samen=/i.test(location.hash) || !window.__VE || UI.loading) return; if(NET.rol && netAnder().length) return; if(G) toMenu(); else netStop(); netStart(); });
 function netStart(){   // bij het openen van de pagina: een uitnodiging in het adres, of verder waar je als gast was
@@ -315,7 +315,7 @@ document.addEventListener('keydown', e => { if(e.key === 'Enter' && e.target.id 
 async function olMenu(k){   // knoppen op die pagina
   if(k === 'online'){ OL.fout = ''; netKan(); return false; }
   if(k === 'olmee'){ netMee(OL.code); return true; }
-  if(k === 'olnew' || k === 'olsave'){ if(!isCmd()) ezSetMode(2); OL.straks = true; if(k === 'olsave'){ menuSave = undefined; await loadSaved(); if(G) netOpenStraks(); } else { UI.menuPage = 'pick'; UI.dailyKey = null; menuSig = null; renderAll(); } return true; }
+  if(k === 'olnew' || k === 'olsave'){ OL.straks = true; if(k === 'olsave'){ menuSave = undefined; await loadSaved(); if(G) netOpenStraks(); } else { UI.menuPage = 'pick'; UI.dailyKey = null; menuSig = null; renderAll(); } return true; }
   return false;
 }
 function netOpenStraks(){ if(!OL.straks) return; OL.straks = false; netOpen(); }

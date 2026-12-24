@@ -2,28 +2,7 @@
 /* ================= tekenen: bovenlaag (canvas) ================= */
 let GROUPS = {}, AGROUPS = {}, HITS = [], FX = [];
 const SEG = 26;
-const circ = (cx, cy, r) => 'M' + (cx+r) + ' ' + cy + 'A' + r + ' ' + r + ' 0 1 1 ' + (cx-r) + ' ' + cy + 'A' + r + ' ' + r + ' 0 1 1 ' + (cx+r) + ' ' + cy + 'Z';
-const rct = (x, y, w, h) => 'M' + x + ' ' + y + 'h' + w + 'v' + h + 'h' + (-w) + 'Z';
 const mk = o => ({f:(o.f||[]).map(d => new Path2D(d)), s:(o.s||[]).map(d => new Path2D(d)), w:(o.w||[]).map(d => new Path2D(d))});
-const ICON = {
-  inf:  mk({f:[circ(0,-3.6,1.9)], s:['M0 -1.4V2.3M0 2.3L-2.4 5.4M0 2.3L2.4 5.4M-2.8 0.1H2.8']}),
-  mot:  mk({f:[rct(-6,-3,7.4,5.4), 'M1.9 -1.2H4.3L6.2 1.1V2.4H1.9Z'], w:[circ(-3.4,3.6,1.5), circ(3.6,3.6,1.5)]}),
-  tank: mk({f:[rct(-5.8,0.2,11.6,3.8), rct(-3.2,-3,5.8,3)], s:['M2.2 -1.7L6.6 -2.8']}),
-  art:  mk({s:[circ(-2.2,2.4,2.5), 'M-1.4 1.6L5.8 -4.6M-5.6 5.2H2.6']}),
-  mar:  mk({s:[circ(0,-4.4,1.2), 'M0 -3.2V4.8M-2.8 -1.2H2.8M-5 1.2Q-4.4 5 0 5Q4.4 5 5 1.2']}),
-  para: mk({s:['M-5.2 -1Q0 -7 5.2 -1M-5.2 -1L0 3.2L5.2 -1'], f:[circ(0,4,1.3)]}),
-  aa:   mk({s:['M-5 5H5M-3.4 5L-0.6 -5M0.6 5L3.4 -5'], f:[rct(-2.4,2,4.8,2.4)]})
-};
-const PLANE = {
-  fi:  mk({f:['M0 -6.5L1.3 -1.5L6.2 1.4V2.6L1.2 1.3L0.8 4.3L2.4 5.6V6.3L0 5.6L-2.4 6.3V5.6L-0.8 4.3L-1.2 1.3L-6.2 2.6V1.4L-1.3 -1.5Z']}),
-  cas: mk({f:['M0 -6L1.1 -2.4H6.6V-0.6L1.1 0.4L0.8 4.2L2.6 5.2V6L0 5.4L-2.6 6V5.2L-0.8 4.2L-1.1 0.4L-6.6 -0.6V-2.4H-1.1Z', circ(-3.8,1.6,.9), circ(3.8,1.6,.9)]}),
-  bo:  mk({f:['M0 -6.5L1.4 -2.4L7 0.2V1.8L1.3 0.8L1 4.2L3 5.4V6.3L0 5.6L-3 6.3V5.4L-1 4.2L-1.3 0.8L-7 1.8V0.2L-1.4 -2.4Z', rct(-4.6,-0.4,1.3,2.6), rct(3.3,-0.4,1.3,2.6)]})
-};
-function drawIcon(ctx, ic){
-  ctx.fillStyle = '#fff'; for(const p of ic.f) ctx.fill(p);
-  ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.3; ctx.lineCap = 'round'; for(const p of ic.s) ctx.stroke(p);
-  for(const p of ic.w){ ctx.fillStyle = '#1C2A4D'; ctx.fill(p); ctx.lineWidth = .8; ctx.stroke(p); }
-}
 function drawStars(ctx, x, y, n, hot, u){   // sterretjes onder de naam: zoveel telt deze stad voor de overgave
   const r = 3*u, gap = 6.2*u; ctx.beginPath();
   for(let i = 0; i < n; i++){ const cx = x - (n - 1)*gap/2 + i*gap; for(let k = 0; k < 10; k++){ const a = -Math.PI/2 + k*Math.PI/5, rr = k % 2 ? r*0.45 : r; k ? ctx.lineTo(cx + rr*Math.cos(a), y + rr*Math.sin(a)) : ctx.moveTo(cx + rr*Math.cos(a), y + rr*Math.sin(a)); } ctx.closePath(); }
@@ -44,7 +23,6 @@ function targetSet(){
   }
   return tgtCache.list;
 }
-function drawHighlights(){ overDirty = true; }
 function fx(p, kind){
   if(STIL || fxjFx(p, kind)) return;
   // wat tussen andere landen gebeurt (bombardement, luchtlanding, bunker) blijft buiten beeld, tenzij 'Extra veel effecten' aan staat
@@ -67,7 +45,7 @@ function samenvoegen(groups, BT, u1){
     if(!h){ g.ax = a[0]; g.ay = a[1]; g.lid = was != null && !bezet.has(was) ? was : g.ids[0]; bezet.add(g.lid); for(const id of g.ids) SMV.set(id, g.lid); na.push(g); continue; }
     for(const id of g.ids) SMV.set(id, h.lid);
     h.mg = 1; h.ps = null; h.n += g.n; h.hp += g.hp; h.x = h.ax*h.n; h.y = h.ay*h.n; h.ids.push(...g.ids); for(const t in g.ty) h.ty[t] = (h.ty[t] || 0) + g.ty[t]; if(g.oos) h.oos = (h.oos || 0) + g.oos;
-    if(g.path && (g.sel || g.man) && !h.path) h.path = g.path; h.sel ||= g.sel; h.man ||= g.man; delete groups[g.key];
+    if(g.path && (g.sel || g.man) && !h.path) h.path = g.path; if(g.sn) h.sn = (h.sn || 0) + g.sn; h.sel ||= g.sel; h.man ||= g.man; delete groups[g.key];
   }
 }
 // grenst deze provincie aan een vijand van haar eigenaar?
@@ -171,10 +149,10 @@ function renderOver(){
   drawProvIcons(ctx);
   const u1 = REM / 16 * (V.k > 1.8 ? 0.92 : 1.05);   // schermpixels per fiche-eenheid, iets kleiner ver uitgezoomd
   // --- landgroepen ---
-  const groups = {}, stil = SET.easy && kz(V.k) > BWRIJ;   // Eenvoudig, uitgezoomd: alleen wie vecht of aan het front staat
+  const groups = {}, stil = kz(V.k) > BWRIJ;   // uitgezoomd: van andere landen alleen wie vecht of aan het front staat
   for(const u of G.units){
     if(!vis(u.c) && !isAlly(u.c)) continue;   // ook de divisies van je bondgenoten zijn zichtbaar
-    if(stil && !u.att && !frontP(u.loc)) continue;
+    if(stil && u.c !== me && !u.att && !frontP(u.loc)) continue;
     const a = P[u.loc].a;
     let key, x = a[0], y = a[1], sea = '';
     if(u.att && u.air){ const b = P[u.att].a; key = u.loc + '^' + u.att; x = b[0]; y = b[1] - 10*u1*V.k; }
@@ -188,7 +166,7 @@ function renderOver(){
     g.ty[u.t] = (g.ty[u.t]||0) + 1;
     if(SUP[u.loc] === 0) g.oos = (g.oos || 0) + 1;
     if(u.man) g.man = true;
-    if(UI.sel.has(u.id)) g.sel = true;
+    if(UI.sel.has(u.id)){ g.sel = true; g.sn = (g.sn || 0) + 1; }
     if(u.c === me && u.path.length && (!g.path || u.path.length > g.path.length)) g.path = u.path;
   }
   // Commandant: bij welk leger hoort een groep?
@@ -234,7 +212,7 @@ function renderOver(){
   };
   if(bw) vrijStad(place, bg, u1, alist);
   if(!o3) for(const g of alist) place({sx:g.sx + 6*u1, sy:g.sy, w:34, hh:25*u1});
-  const stap = {}, naam = !SET.easy && V.k < 0.3, schuif = o3 && V.k > 1.5 ? 2 : 6;   // ver weg niet te ver opzij: dan staat een leger in een ander land
+  const stap = {}, naam = V.k < 0.3, schuif = o3 && V.k > 1.5 ? 2 : 6;   // ver weg niet te ver opzij: dan staat een leger in een ander land
   for(const g of list){
     g.types = UTYPES.filter(t => g.ty[t]);
     g.px = g.x/g.n; g.py = g.y/g.n; if(bw) bwStap(g, BT);
@@ -327,7 +305,7 @@ function renderOver(){
     }
   }
   // --- sterren: steden die tellen voor de overgave (heel Europa in beeld: dan niet, de eigen steden alleen van dichtbij) ---
-  if(G && !SET.easy){
+  if(G){
     const myWar = enemiesOf(me).length > 0, rij = [];
     for(const p of STARP){
       const c = G.ctrl[p], war = c !== me && atWar(me, c);

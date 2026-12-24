@@ -138,6 +138,8 @@ elke push (`.github/workflows/tests.yml`).
 | Esc | Annuleren, sluiten, deselecteren |
 | ? | Alle sneltoetsen |
 
+Klik op troepen: die groep; nog een keer: het hele leger. In de strook onderin kies je losse divisies, Shift+klik voegt een groep toe.
+
 In Commandant: Shift+1…9 kiest een leger (het cijfer op de legerkaart); daarna T (aanval, kies het doel), Enter (nu beginnen), F (verdedigen), G (vrij),
 H (stop) en C (toon op de kaart). In Klassiek: Shift+1…9 / Alt+1…9 voor legergroepen, en H / F / G voor de selectie.
 

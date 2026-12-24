@@ -4,25 +4,24 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { open, waitFor, zaad } = require('./helpers.js');
 
-const STIJL = { Eenvoudig: [true, false], Klassiek: [false, false], Commandant: [false, true] };
 // oorlog van Duitsland tegen Polen, vier dagen verder, met de camera op het eerste gevecht. Altijd hetzelfde spel (vast toeval)
-const front = (stijl, dagen = 4, k = .3) => `(() => { ${zaad(7)}; [SET.easy, SET.strat] = ${JSON.stringify(STIJL[stijl])}; SET.sound = SET.music = false; newGame('de', 1); onGameLoaded(true); if(SET.easy) ezTutOff(); G.fsHide = 1; nat('de').auto = true; declare('de', 'pl');
+const front = (dagen = 4, k = .3) => `(() => { ${zaad(7)}; SET.sound = SET.music = false; newGame('de', 1); onGameLoaded(true); nat('de').auto = true; declare('de', 'pl');
   for(let i = 0; i < ${dagen} || i < 30 && !G.battles.length; i++){ G.cards = []; moveUnits(1); G.day++; dailyTick(); } G.cards = []; clearToasts();
   const b = G.battles[0], q = P[b ? b.t : CN.pl.cap].a; TW = null; V.cx = q[0]; V.cy = q[1]; V.k = ${k}; clampView(); applyView(); baseDirty = overDirty = true; G.speed = 1; G.paused = false; renderAll(); return G.battles.length; })()`;
 // telt wat er op de kaart getekend wordt: figuren (bwDraw), explosies en vuur (vuOp) en gebouwen of versperringen (o3draw)
 const TEL = `(() => { window.tel = {fig:0, schip:0, vuur:0, ob:{}}; const f = bwDraw, v = vuOp, o = o3draw; bwDraw = (...a) => { BWSCH[a[1]] ? tel.schip++ : tel.fig++; return f(...a); }; vuOp = (...a) => { tel.vuur++; return v(...a); }; o3draw = (c, k, ...a) => { tel.ob[k] = (tel.ob[k] || 0) + 1; return o(c, k, ...a); }; })()`;
 const klaar = page => waitFor(page, 'O3A.ok && bwLaad(BWA) && strijdLaad()');
 
-test('kaart: legers rijden echt en gevechten ontploffen, in elke speelstijl', async t => {
+test('kaart: legers rijden echt en gevechten ontploffen', async t => {
   const { page, ev, errors } = await open(t, { viewport: { width: 900, height: 640 } });
   await klaar(page); await ev(TEL);
-  for (const stijl of Object.keys(STIJL)) {
-    assert.ok(await ev(front(stijl)) > 0, stijl + ': er wordt gevochten');
+  {
+    assert.ok(await ev(front()) > 0, 'er wordt gevochten');
     // twee seconden kijken (en op een drukke computer door tot er vijftien beelden getekend zijn): hoeveel verschillende plekken heeft de divisie die het verst rijdt gehad, en hoeveel vuur zie je?
     const r = await ev(`(async () => { tel.fig = tel.vuur = 0; const spoor = new Map(), eind = performance.now() + 2000, n0 = bwN;
       while(performance.now() < eind || bwN - n0 < 15 && performance.now() < eind + 9000){ await new Promise(q => requestAnimationFrame(q)); G.cards = []; for(const [id, s] of BWS){ const p = Math.round(s.x/V.k) + ',' + Math.round(s.y/V.k); if(!spoor.has(id)) spoor.set(id, new Set()); spoor.get(id).add(p); } }
       return {stappen:Math.max(...[...spoor.values()].map(s => s.size)), fig:tel.fig, vuur:tel.vuur}; })()`);
-    assert.ok(r.stappen >= 5, stijl + ': de legers rijden in kleine stappen over de kaart ' + JSON.stringify(r)); assert.ok(r.fig > 0 && r.vuur > 0, stijl + ': figuren en explosies in beeld ' + JSON.stringify(r));
+    assert.ok(r.stappen >= 5, 'de legers rijden in kleine stappen over de kaart ' + JSON.stringify(r)); assert.ok(r.fig > 0 && r.vuur > 0, 'figuren en explosies in beeld ' + JSON.stringify(r));
   }
   // wie de effecten uitzet houdt de figuren, maar zonder rijden en ontploffen
   await ev('SET.fx = false; overDirty = true'); await new Promise(r => setTimeout(r, 300));
@@ -34,12 +33,12 @@ test('kaart: legers rijden echt en gevechten ontploffen, in elke speelstijl', as
 test('kaart: uitgezoomd rustig, en een ingegraven leger krijgt versperringen', async t => {
   const { page, ev, errors } = await open(t);
   await klaar(page); await ev(TEL);
-  await ev(front('Commandant', 6)); await ev('G.paused = true');
+  await ev(front(6)); await ev('G.paused = true');
   const tel = k => ev(`(async () => { V.k = ${k}; clampView(); applyView(); for(let i = 0; i < 40; i++){ overDirty = true; await new Promise(q => requestAnimationFrame(q)); } tel.fig = 0; tel.ob = {}; renderOver(); return {fig:tel.fig, ob:tel.ob}; })()`);
   const dicht = await tel(.12), ver = await tel(1.09);
   assert.ok(dicht.fig >= 10, 'dichtbij zie je de legers staan: ' + JSON.stringify(dicht)); assert.ok(ver.fig < dicht.fig / 2, 'heel Europa in beeld: hooguit de helft van de figuren, terwijl er veel meer legers in beeld zijn: ' + JSON.stringify([dicht, ver]));
   // Polen graaft zich in: eerst stalen kruisen, na een paar weken loopgraven
-  await ev(`(() => { newGame('pl', 1); onGameLoaded(true); G.fsHide = 1; G.paused = true; cmdDo('plan:1:def'); for(let i = 0; i < 16; i++){ G.cards = []; moveUnits(1); G.day++; dailyTick(); } G.cards = []; const q = Object.keys(G.armies[0].sec); V.cx = P[q[0]].a[0]; V.cy = P[q[0]].a[1]; for(const u of G.units) if(u.c === 'pl' && !u.path.length) u.ent = 12; })()`);
+  await ev(`(() => { newGame('pl', 1); onGameLoaded(true); G.paused = true; cmdDo('plan:1:def'); for(let i = 0; i < 16; i++){ G.cards = []; moveUnits(1); G.day++; dailyTick(); } G.cards = []; const q = Object.keys(G.armies[0].sec); V.cx = P[q[0]].a[0]; V.cy = P[q[0]].a[1]; for(const u of G.units) if(u.c === 'pl' && !u.path.length) u.ent = 12; })()`);
   assert.ok((await tel(.3)).ob.egels > 0, 'stalen kruisen'); await ev(`for(const u of G.units) if(u.c === 'pl' && !u.path.length) u.ent = 30`); assert.ok((await tel(.3)).ob.loopgraaf > 0, 'loopgraven');
   const uit = (await tel(.8)).ob; assert.equal((uit.egels || 0) + (uit.loopgraaf || 0), 0, 'uitgezoomd niet');
   assert.deepEqual(errors, []);
@@ -47,7 +46,7 @@ test('kaart: uitgezoomd rustig, en een ingegraven leger krijgt versperringen', a
 
 test('kaart: raket, bommen, luchtlanding, bunker en atoombom lopen af zonder fouten', async t => {
   const { page, ev, errors } = await open(t, { viewport: { width: 390, height: 844 }, mobile: true });
-  await klaar(page); await ev(TEL); await ev(front('Klassiek')); await waitFor(page, 'bwSpel === G');   // het eerste beeld van een nieuw spel begint met een lege lijst effecten
+  await klaar(page); await ev(TEL); await ev(front()); await waitFor(page, 'bwSpel === G');   // het eerste beeld van een nieuw spel begint met een lege lijst effecten
   await ev(`(() => { SJE = []; const q = CPROV.pl; ['raket', 'bomb', 'para', 'bunker', 'nuke'].forEach((k, i) => fx(q[i], k)); fxjFall('pl', 'de'); fxjWar('de', 'fr'); fxjPeace('de', 'fr'); })()`);
   assert.ok(await ev('SJE.length') >= 8, 'de effecten staan klaar'); await new Promise(r => setTimeout(r, 1500));
   assert.ok(await ev('tel.vuur') > 0, 'je ziet ze'); await ev('G.paused = true; bwKlok += 12000; for(const q of SJE) q.t0 -= 12000'); await waitFor(page, '(overDirty = true, SJE.length === 0)', 4000);
@@ -60,7 +59,7 @@ test('kaart: raket, bommen, luchtlanding, bunker en atoombom lopen af zonder fou
 test('kaart: opnieuw tekenen gebeurt alleen als er iets te zien is', async t => {
   const { page, ev, errors } = await open(t);
   await waitFor(page, 'O3A.ok && !!DUNB');
-  await ev(`(() => { ${zaad(3)}; SET.easy = false; SET.strat = true; SET.sound = SET.music = false; newGame('de', 1); onGameLoaded(true); G.fsHide = 1; G.paused = true; TW = null; [V.cx, V.cy] = P[CN.de.cap].a; V.k = .17; clampView(); applyView();
+  await ev(`(() => { ${zaad(3)}; SET.sound = SET.music = false; newGame('de', 1); onGameLoaded(true); G.paused = true; TW = null; [V.cx, V.cy] = P[CN.de.cap].a; V.k = .17; clampView(); applyView();
     window.tel = {vol:0, deel:0}; const s = startJob, d = paintProvinces; startJob = (...a) => { tel.vol++; return s(...a); }; paintProvinces = () => { tel.deel += DIRTYP.size; d(); }; })()`);
   // stil = de kaart is af: geen klus, geen losse stukken, de goede camera, een paar beelden achter elkaar
   const stil = async () => { let n = 0; for (let i = 0; i < 200 && n < 4; i++) { n = await ev('!!CV && !JOB && !baseDirty && !labelsDirty && !DIRTYP.size && CV.k === V.k && CV.cx === V.cx') ? n + 1 : 0; await new Promise(r => setTimeout(r, 100)); } assert.equal(n, 4, 'de kaart komt tot rust'); };
@@ -96,7 +95,7 @@ test('kaart: elke grens tussen twee provincies wordt precies één keer getekend
 
 test('kaart: loopt de grafische kaart vast, dan tekent het spel alles vanzelf opnieuw', async t => {
   const { page, ev, errors } = await open(t, { viewport: { width: 900, height: 600 } });
-  await ev("SET.easy = false; SET.strat = true; newGame('de', 1); onGameLoaded(true); G.fsHide = 1; G.paused = true; declare('de', 'pl'); renderAll()"); await waitFor(page, 'CV && !JOB && !baseDirty && !DIRTYP.size && UND.map === DATA && MM.land', 20000);
+  await ev("newGame('de', 1); onGameLoaded(true); G.paused = true; declare('de', 'pl'); renderAll()"); await waitFor(page, 'CV && !JOB && !baseDirty && !DIRTYP.size && UND.map === DATA && MM.land', 20000);
   const beeld = `(() => { const f = c => { const x = c.getContext('2d'), L = []; for(let i = 1; i < 12; i++) for(let j = 1; j < 8; j++) L.push([...x.getImageData(Math.floor(c.width*i/12), Math.floor(c.height*j/8), 1, 1).data.slice(0, 3)].join()); return L; }; return [f(baseC), f(undC), f($('mmc'))]; })()`;
   const kleuren = L => new Set(L).size; const voor = await ev(beeld); assert.ok(voor.every(L => kleuren(L) > 6), 'er staat een kaart');
   // na zo'n vastloper zijn alle tekenvlakken leeg en meldt de browser dat ze weer bruikbaar zijn
@@ -112,13 +111,13 @@ test('kaart: dorpen, vrachtwagens en soldaten zie je pas als je echt inzoomt', a
   const rust = () => waitFor(page, '!!CV && !JOB && !baseDirty && CV.k === V.k');
   const tel = async k => { await ev(`(() => { TW = null; V.k = ${k}; clampView(); applyView(); baseDirty = overDirty = true; })()`); await rust(); await ev('tel.ob = {}; baseDirty = true'); await rust();
     return ev(`(async () => { for(let i = 0; i < 12; i++){ overDirty = true; await new Promise(q => requestAnimationFrame(q)); } tel.fig = tel.schip = 0; renderOver(); const steden = Object.keys(O3BH).reduce((s, q) => s + (tel.ob[q] || 0), 0); return {fig:tel.fig, schip:tel.schip, steden, groepen:Object.keys(GROUPS).length}; })()`); };
-  for (const stijl of Object.keys(STIJL)) {
-    await ev(`(() => { ${zaad(5)}; [SET.easy, SET.strat] = ${JSON.stringify(STIJL[stijl])}; SET.sound = SET.music = false; newGame('de', 1); onGameLoaded(true); if(SET.easy) ezTutOff(); G.fsHide = 1; for(let i = 0; i < 6; i++){ G.cards = []; moveUnits(1); G.day++; dailyTick(); } G.cards = []; G.paused = true; TW = null; [V.cx, V.cy] = P[CN.de.cap].a; })()`);
-    for (const k of [1.1, .6, .3, .2]) { const r = await tel(k); assert.deepEqual([r.fig, r.steden], [0, 0], stijl + ' bij zoom ' + k); assert.equal(r.groepen > 0, stijl !== 'Eenvoudig', stijl + ': in vrede blijft de kaart in Eenvoudig ook zonder plaatjes'); if(k > .42) assert.equal(r.schip, 0, stijl + ': ver uitgezoomd geen schepen als figuur'); if(k === .3) assert.ok(r.schip > 0, stijl + ': je vloot zie je al eerder varen'); }
-    const r = await tel(.12); assert.ok(r.fig > 0 && r.steden > 0, stijl + ' dichtbij: ' + JSON.stringify(r));
+  {
+    await ev(`(() => { ${zaad(5)}; SET.sound = SET.music = false; newGame('de', 1); onGameLoaded(true); for(let i = 0; i < 6; i++){ G.cards = []; moveUnits(1); G.day++; dailyTick(); } G.cards = []; G.paused = true; TW = null; [V.cx, V.cy] = P[CN.de.cap].a; })()`);
+    for (const k of [1.1, .6, .3, .2]) { const r = await tel(k); assert.deepEqual([r.fig, r.steden], [0, 0], 'bij zoom ' + k); assert.equal(r.groepen > 0, true, 'je eigen legers zie je altijd'); if(k > .42) assert.equal(r.schip, 0, 'ver uitgezoomd geen schepen als figuur'); if(k === .3) assert.ok(r.schip > 0, 'je vloot zie je al eerder varen'); }
+    const r = await tel(.12); assert.ok(r.fig > 0 && r.steden > 0, 'dichtbij: ' + JSON.stringify(r));
   }
-  // oorlog in Eenvoudig: uitgezoomd alleen wie aan het front staat of vecht
-  await ev(front('Eenvoudig', 4, .7)); await ev('G.paused = true; renderOver()');
-  assert.deepEqual(await ev(`(() => { const L = Object.values(GROUPS); return [L.length > 0, L.every(g => g.att || g.ids.some(id => frontP(unitById(id).loc))), Object.keys(GROUPS).length < new Set(G.units.filter(u => u.c === 'de' || u.c === 'pl').map(u => u.loc)).size]; })()`), [true, true, true]);
+  // uitgezoomd in een oorlog: van andere landen alleen wie aan het front staat of vecht
+  await ev(front(4, .7)); await ev('G.paused = true; renderOver()');
+  assert.deepEqual(await ev(`(() => { const L = Object.values(GROUPS); return [L.length > 0, L.every(g => g.c === 'de' || g.att || g.ids.some(id => frontP(unitById(id).loc))), Object.keys(GROUPS).length < new Set(G.units.filter(u => u.c === 'de' || u.c === 'pl').map(u => u.loc)).size]; })()`), [true, true, true]);
   assert.deepEqual(errors, []);
 });

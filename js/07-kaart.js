@@ -276,7 +276,7 @@ const vijandSig = () => { if(VSIG.w !== WARV || VSIG.g !== G) VSIG = {w:WARV, g:
 const gebCode = p => (G.fac[p] >= 2.5 ? 1 : 0) + (G.forts && G.forts[p] || 0)*32 + (G.bld && G.bld[p] ? (G.bld[p].rad ? 2 : 0) + (G.bld[p].veld ? 4 : 0) : 0);   // welke gebouwen staan er? (zie objDrawBase)
 const gebAlles = () => { GEB = G ? PIDS.map(gebCode) : null; };
 function gebKijk(t){   // staat er een bunker, fabriek of vliegveld bij, of is er een weg? Dan alleen dat stukje kaart, met de buren als het gebouw over de grens steekt
-  if(!GEB || !G || SET.easy || CV.k >= 0.5 || t - GEBT < 1000 || !o3on()) return; GEBT = t; const R = o3bld(CV.k)*1.2*CV.k;
+  if(!GEB || !G || CV.k >= 0.5 || t - GEBT < 1000 || !o3on()) return; GEBT = t; const R = o3bld(CV.k)*1.2*CV.k;
   PIDS.forEach((p, i) => {
     const g = gebCode(p); if(g === GEB[i]) return; GEB[i] = g; if(!inBuf(p)) return; DIRTYP.add(p);
     const [x, y] = P[p].a, b = BBOX[p]; if(b[0] > x - R || b[2] < x + R || b[1] > y - R || b[3] < y + R) for(const q of ADJ[p]){ const c = BBOX[q]; if(c[2] > x - R && c[0] < x + R && c[3] > y - R && c[1] < y + R) DIRTYP.add(q); }
@@ -327,7 +327,7 @@ function drawLand(J, t, clip){
   if(clip){ ctx.beginPath(); ctx.rect(t[0], t[1], t[2], t[3]); ctx.clip(); }
   const pad = 8*px, x0 = (t[0] - J.tx)/s - pad, x1 = (t[0] + t[2] - J.tx)/s + pad, y0 = (t[1] - J.ty)/s - pad, y1 = (t[1] + t[3] - J.ty)/s + pad;
   drawSea(ctx, s, J.tx, J.ty, t);
-  drawSeaZones(ctx);   // Klassiek en Commandant: zeegebieden als vlakken
+  drawSeaZones(ctx);   // Commandant: zeegebieden als vlakken
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'low';
   ctx.globalAlpha = 0.62; ctx.drawImage(GLOWC3, 0, 0, GLOWC3.width, GLOWC3.height, 0, 0, GLOWC3.width*GLOWF, GLOWC3.height*GLOWF); ctx.globalAlpha = 1;
   ctx.setTransform(s, 0, 0, s, J.tx, J.ty);
@@ -342,7 +342,7 @@ function drawLand(J, t, clip){
   const vis = clip ? J.vis.filter(p => { const b = BBOX[p]; return !(b[2] < x0 || b[0] > x1 || b[3] < y0 || b[1] > y1); }) : J.vis, vp = vis.map(p => hd ? hdPath(p) : J.LP[p]);
   if(J.lf) lsLand(J, ctx, t, vis, vp); else {
   for(let i = 0; i < vis.length; i++){ ctx.fillStyle = FILL[vis[i]]; ctx.fill(vp[i], 'evenodd'); }
-  if(px < 1.4 && !(SET.easy && G)){ terrainScale(s); for(let i = 0; i < vis.length; i++) fillTerrain(ctx, vis[i], vp[i]); }   // eenvoudige stand: effen kleuren, rustiger beeld
+  if(px < 1.4 && !G){ terrainScale(s); for(let i = 0; i < vis.length; i++) fillTerrain(ctx, vis[i], vp[i]); }   // in het spel effen kleuren: rustiger beeld
   if(G && SET.cb){   // eigen land: stippen, zodat je het zonder kleur herkent
     OWNPAT ||= ownPattern(); if(OWNPAT.setTransform) OWNPAT.setTransform(new DOMMatrix().scale(Q/s));
     ctx.fillStyle = OWNPAT; const me0 = G.player;
@@ -411,7 +411,7 @@ function paintProvinces(){
     const group = [p, ...ADJ[p]].filter(q => { const bb = BBOX[q]; return !(bb[2] < b[0]-pad || bb[0] > b[2]+pad || bb[3] < b[1]-pad || bb[1] > b[3]+pad); });
     for(const q of group){
       ctx.fillStyle = FILL[q]; ctx.fill(pathOf(q), 'evenodd');
-      if(CV.k < 1.4 && !(SET.easy && G)){ terrainScale(s); fillTerrain(ctx, q, pathOf(q)); }
+      if(CV.k < 1.4 && !G){ terrainScale(s); fillTerrain(ctx, q, pathOf(q)); }
       const c = G.ctrl[q];
       if(SET.cb && c === me){ OWNPAT ||= ownPattern(); if(OWNPAT.setTransform) OWNPAT.setTransform(new DOMMatrix().scale(Q/s)); ctx.fillStyle = OWNPAT; ctx.fill(pathOf(q), 'evenodd'); }
       if(mode === 'pol' && c !== me && atWar(me, c)){ if(!HATCH || HATCHCB !== SET.cb) HATCH = hatchPattern(); ctx.fillStyle = HATCH; ctx.fill(pathOf(q), 'evenodd'); }
@@ -750,13 +750,13 @@ function drawObjects(ctx, cam, bw, bh, x0, y0, x1, y1){ if(typeof objDrawBase ==
 function drawCities(ctx, cam, bw, bh, x0, y0, x1, y1, taken, part){
   const k = cam.k, u = REM/16;
   if(k > 2.6) return;
-  const ez = SET.easy && !!G, capNames = k < 0.85, cityDots = !ez && k < 1.0, cityNames = !ez && k < 0.52, provNames = !ez && k < 0.3, m = (part ? 280 : 60)*k;   // bij deeltekenen ruim kijken: namen ernaast bepalen mee wat past
+  const capNames = k < 0.85, cityDots = k < (G ? 0.6 : 1), cityNames = k < (G ? 0.42 : 0.52), provNames = k < (G ? 0.24 : 0.3), m = (part ? 280 : 60)*k;   // bij deeltekenen ruim kijken: namen ernaast bepalen mee wat past
   ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
   // namen mogen elkaar (en de landnamen) niet overlappen: wie eerst komt, staat; hoofdsteden gaan voor
   const hit = (ax, ay, bx, by) => { for(const r of taken) if(ax < r[2] && bx > r[0] && ay < r[3] && by > r[1]) return true; return false; };
   const inV = p => { const a = P[p].a; return !(a[0] < x0 - m || a[0] > x1 + m || a[1] < y0 - m || a[1] > y1 + m); };
   const geb = p => typeof o3top === 'function' ? o3top(p, k) : 0;   // staat er een 3D-gebouw? Dan komt de naam erboven
-  const scr = p => { const a = P[p].a, g = geb(p); return [(a[0] - cam.cx)/k + bw/2, (a[1] - cam.cy)/k + bh/2 - (g ? g + (G && !SET.easy ? 11 : 4)*u : k < 1.2 ? 18*u : 0)]; };   // in het spel is er tussen naam en stad plek voor de sterretjes
+  const scr = p => { const a = P[p].a, g = geb(p); return [(a[0] - cam.cx)/k + bw/2, (a[1] - cam.cy)/k + bh/2 - (g ? g + (G ? 11 : 4)*u : k < 1.2 ? 18*u : 0)]; };   // in het spel is er tussen naam en stad plek voor de sterretjes
   const list = STARP.filter(p => inV(p) && (CAPS.has(p) ? (k <= 1.5 || MAJORS.has(P[p].c)) : cityDots)).sort((a, b) => (CAPS.has(b) - CAPS.has(a)) || (STAR[b] - STAR[a]));
   for(const p of list){
     const cap = CAPS.has(p), b = BBOX[p], pw = (b[2] - b[0])/k, [sx, sy] = scr(p);
@@ -769,7 +769,7 @@ function drawCities(ctx, cam, bw, bh, x0, y0, x1, y1, taken, part){
       for(const d of [0, -14*u, -23*u]) if(!hit(sx - hw, sy + d - fs*0.6, sx + hw, sy + d + fs*0.6)){ oy = d; ok = true; break; }
       if(!ok){ name = ''; tw = 0; }
     }
-    if(G && !ez) taken.push([sx - STAR[p]*3.4*u, sy + 7*u, sx + STAR[p]*3.4*u, sy + 15*u]);   // de sterretjes onder de naam (09-tekenen.js): daar komt geen andere naam overheen
+    if(G) taken.push([sx - STAR[p]*3.4*u, sy + 7*u, sx + STAR[p]*3.4*u, sy + 15*u]);   // de sterretjes onder de naam (09-tekenen.js): daar komt geen andere naam overheen
     const stil = !cap && geb(p) > 0; if(stil && !name) continue;   // het gebouw zelf wijst de stad al aan
     const mx = stil ? sx - tw/2 - r - 3.5*u : name ? sx - (tw + r + 4*u)/2 + r/2 : sx, syy = sy + oy;
     if(name) taken.push([sx - (tw + r)/2 - 4*u, syy - fs*0.6, sx + (tw + r)/2 + 4*u, syy + fs*0.6]); else taken.push([mx - r, syy - r, mx + r, syy + r]);

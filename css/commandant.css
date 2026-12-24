@@ -67,6 +67,8 @@ body:not(.strat) #bar .so,body:not(.strat) .cm,body.strat .kl{display:none!impor
 .bbt{position:relative;width:2.9rem;height:2.5rem;padding:0;border:1px solid var(--a3);border-radius:var(--r-m);background:var(--a1);cursor:pointer;color:var(--ink)} .bbt .fig{width:2.3rem;height:2.3rem;margin:0 auto} .bbt em{position:absolute;right:.15rem;bottom:.05rem;font:600 .72rem var(--f-ui);font-style:normal;text-shadow:0 1px 2px #000} .bbt:hover:not(:disabled){background:var(--a3)} .bbt:disabled{opacity:.4;cursor:default} .bbt.on{border-color:var(--accent);background:rgba(201,164,74,.2)}
 .offc .ihn b{color:#FFB4A4} #strip .btn small{margin-left:.3rem;opacity:.8;font-size:.76em}
 button.chip2{cursor:pointer;color:var(--ink);font:inherit}
+.dvs{display:flex;flex-wrap:wrap;align-items:center;gap:.25rem;flex:1 1 100%;max-height:8.6rem;overflow-y:auto}
+.dv{display:grid;justify-items:center;gap:.15rem;width:2.75rem;height:2.75rem;padding:.2rem .3rem .3rem;border:1px solid var(--a3);border-radius:var(--r-m);background:var(--a1);color:var(--ink);cursor:pointer;opacity:.6} .dv .fig{width:1.8rem;height:1.8rem;margin:0} .dv .cph{width:100%;flex:none} .dv:hover{background:var(--a3);opacity:1} .dv.on{border-color:var(--accent);background:rgba(201,164,74,.26);opacity:1}
 
 /* ---- schermen Troepen en Opbouw ---- */
 .shk{display:flex;align-items:center;gap:.5rem;margin:0 0 .55rem;padding-bottom:.4rem;border-bottom:1px solid rgba(201,164,74,.35)} .shk > .ic{width:1.2rem;height:1.2rem;color:var(--accent)} .shk > b{flex:1;font:400 1.1rem var(--f-stencil);letter-spacing:.08em}

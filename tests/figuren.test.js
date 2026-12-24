@@ -18,7 +18,7 @@ test('figuren: een soldaat houdt in elke houding zijn eigen maten en zakt niet d
 
 // zet de 3D-laag aan, ook al rekent deze browser hem uit zonder grafische kaart
 const metGL = { wrap: page => page.addInitScript(() => localStorage.setItem('ve_settings', JSON.stringify({ gl: 1, sound: false, music: false }))) };
-const oorlog = `(() => { ${zaad(7)}; SET.easy = false; SET.strat = false; newGame('de', 1); onGameLoaded(true); G.fsHide = 1; nat('de').auto = true; declare('de', 'pl'); for(let i = 0; i < 4 || i < 30 && !G.battles.length; i++){ G.cards = []; moveUnits(1); G.day++; dailyTick(); } G.cards = []; clearToasts(); const b = G.battles[0], q = P[b.t].a; TW = null; V.cx = q[0]; V.cy = q[1]; V.k = .22; clampView(); applyView(); baseDirty = overDirty = true; G.speed = 1; G.paused = false; renderAll(); return G.battles.length; })()`;
+const oorlog = `(() => { ${zaad(7)}; newGame('de', 1); onGameLoaded(true); nat('de').auto = true; declare('de', 'pl'); for(let i = 0; i < 4 || i < 30 && !G.battles.length; i++){ G.cards = []; moveUnits(1); G.day++; dailyTick(); } G.cards = []; clearToasts(); const b = G.battles[0], q = P[b.t].a; TW = null; V.cx = q[0]; V.cy = q[1]; V.k = .22; clampView(); applyView(); baseDirty = overDirty = true; G.speed = 1; G.paused = false; renderAll(); return G.battles.length; })()`;
 
 test('figuren: legers en gevechten worden in 3D getekend, torens draaien naar hun doel en soldaten zoeken dekking', { timeout: 180000 }, async t => {
   const { page, ev, errors } = await open(t, { viewport: { width: 640, height: 420 }, voor: metGL.wrap });
@@ -37,7 +37,7 @@ test('figuren: legers en gevechten worden in 3D getekend, torens draaien naar hu
 test('figuren: een leger rijdt nooit door een land waar het niet hoort, en wie rijdt wordt niet opzij geduwd', async t => {
   const { page, ev, errors } = await open(t, { viewport: { width: 1000, height: 640 } });
   // Edirne - Chaskovo en Edirne - Jambol: de rechte lijn loopt door Griekenland
-  const r = await ev(`(() => { ${zaad(3)}; SET.easy = false; SET.strat = false; newGame('tr', 1); onGameLoaded(true); G.fsHide = 1; G.paused = true;
+  const r = await ev(`(() => { ${zaad(3)}; newGame('tr', 1); onGameLoaded(true); G.paused = true;
     const waar = (x, y, a, b) => [a, b].some(q => hitCtx.isPointInPath(PATH[q], x, y, 'evenodd')) ? null : PIDS.find(q => P[q].c !== P[a].c && P[q].c !== P[b].c && hitCtx.isPointInPath(PATH[q], x, y, 'evenodd')) || null;
     let recht = 0, nu = 0, lang = 0; for(const a of PIDS) for(const b of ADJ[a]){ if(a > b || P[a].c === P[b].c || SEA.has(ek(a, b))) continue; const w = landWeg(a, b, true); if(!w) continue; lang = Math.max(lang, w.l/Math.hypot(P[b].a[0] - P[a].a[0], P[b].a[1] - P[a].a[1])); const A = P[a].a, B = P[b].a; let p = 0, q = 0; for(let i = 1; i < 20; i++){ const g = landPos(a, b, i/20); if(waar(A[0] + (B[0] - A[0])*i/20, A[1] + (B[1] - A[1])*i/20, a, b)) p++; if(waar(g[0], g[1], a, b)) q++; } if(p > 1) recht++; if(q > 1) nu++; }
     const e = PIDS.find(q => P[q].n === 'Edirne'), L = []; for(const n of ADJ[e]) if(P[n].c === 'bg') for(let i = 0; i <= 40; i++){ const g = landPos(e, n, i/40); if(g && waar(g[0], g[1], e, n)) L.push(P[n].n + ' ' + i); }

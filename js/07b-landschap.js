@@ -139,7 +139,7 @@ function lsLand(J, ctx, t, vis, vp){
   x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, S.width, S.height); x.beginPath(); x.rect(0, 0, t[2], t[3]); x.clip(); kaart();
   for(let n = 0; n < 2; n++) for(let i = 0; i < vis.length; i++){ x.fillStyle = FILL[vis[i]]; x.fill(vp[i], 'evenodd'); }   // twee keer: dan blijft er geen dun lijntje open tussen twee provincies
   x.globalCompositeOperation = 'source-atop'; const vij = p => me && G.ctrl[p] !== me && atWar(me, G.ctrl[p]);
-  if(f < 1){ if(!(SET.easy && G)){ terrainScale(s); x.globalAlpha = 1 - f; for(let i = 0; i < vis.length; i++) fillTerrain(x, vis[i], vp[i]); } if(me && !SET.cb && enemiesOf(me).length){ if(!HATCH || HATCHCB) HATCH = hatchPattern(); pat(HATCH, vij, 1 - f); } }
+  if(f < 1){ if(!G){ terrainScale(s); x.globalAlpha = 1 - f; for(let i = 0; i < vis.length; i++) fillTerrain(x, vis[i], vp[i]); } if(me && !SET.cb && enemiesOf(me).length){ if(!HATCH || HATCHCB) HATCH = hatchPattern(); pat(HATCH, vij, 1 - f); } }
   x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = f; x.imageSmoothingEnabled = true; const v = J.lv2, ax = i => Math.round(J.tx + i*v.b*s) - t[0], ay = j => Math.round(J.ty + j*v.b*s) - t[1];
   for(const [i, j, k] of J.tg){ const c = LS.T.get(k), a = ax(i), b = ay(j), a1 = ax(i + 1), b1 = ay(j + 1); if(c && a < t[2] && b < t[3] && a1 > 0 && b1 > 0) x.drawImage(c, a, b, a1 - a, b1 - b); }
   kaart(); x.globalAlpha = .21*f; for(let i = 0; i < vis.length; i++){ x.fillStyle = FILL[vis[i]]; x.fill(vp[i], 'evenodd'); }

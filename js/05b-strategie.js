@@ -200,8 +200,6 @@ function dreiging(){
 }
 const bondKort = l => l.length > 3 ? l.slice(0, 2).map(cname).join(', ') + ' en nog ' + (l.length - 2) : bondNm(l);
 const vbTip = D => 'Coalitie tegen jou: ' + bondNm(D.l) + '\n' + (D.go != null ? 'Ze vallen over ' + D.go + ' dagen samen aan' : 'Val je er één aan, dan helpen de anderen') + '\nEen verdrag met een lid haalt dat land eruit';
-// het lid dat je het makkelijkst loshaalt: [land, {k: ally | pact | imp}], of niets
-const vbZwak = l => l.map(x => [x, ezFriendOpt(x)]).filter(([, o]) => o.k && !o.wait).sort((a, b) => (a[1].k === 'imp') - (b[1].k === 'imp') || armyPow(b[0]) - armyPow(a[0]))[0] || null;
 // de regels boven aan het overzicht: de coalitie en landen die een oorlog voorbereiden
 function dreigH(){
   const D = dreiging(), r = (i, t, d, tip) => '<div class="alert"' + (tip ? ' title="' + esc(tip) + '"' : '') + '>' + ic(i) + '<span>' + t + '</span><span class="num">' + (d == null ? '' : d ? d + ' d' : 'nu') + '</span></div>';
@@ -221,12 +219,12 @@ function aanvalKijk(c){
   const me = G.player, vrij = x => x !== me && x !== c && CN[x] && alive(x) && !atWar(me, x) && !dipBound(x) && !truceLeft(me, x), mee = [], g = G.prot && G.prot[c], v = bondVan(c), nb = neighbors(me);
   if(g && vrij(g) && !atWar(g, c)) mee.push([g, 1, 'beschermt ' + cname(c)]);
   if(v && v.t === me) for(const x of v.l) if(x !== g && vrij(x) && nb.includes(x)) mee.push([x, VB_TROUW[G.diff], 'zit in de coalitie tegen jou']);
-  const al = enemiesOf(c).filter(x => x !== me && alive(x)), bond = Object.keys(G.ally || {}).filter(x => isAlly(x) && alive(x) && x !== c && !al.includes(x)), extra = (SET.easy || wgKlaar(c) ? 4 : 15)*(D().ae || 1);
+  const al = enemiesOf(c).filter(x => x !== me && alive(x)), bond = Object.keys(G.ally || {}).filter(x => isAlly(x) && alive(x) && x !== c && !al.includes(x)), extra = (wgKlaar(c) ? 4 : 15)*(D().ae || 1);
   return KIJK.m[c] = {mee, al, bond, boos:neighbors(c).filter(x => vrij(x) && !mee.some(q => q[0] === x) && (G.ae[x] || 0) + extra >= COAL_THR())};
 }
 // het land dat je nu bekijkt en zou kunnen aanvallen (anders null): dan kleurt de kaart wie er meedoet
 function kijkLand(){
-  if(!G || G.over) return null; const c = SET.easy ? (UI.ezSheet || '').startsWith('land:') ? UI.ezSheet.slice(5) : null : UI.info ? G.ctrl[UI.info] : null;
+  if(!G || G.over) return null; const c = UI.info ? G.ctrl[UI.info] : null;
   return c && CN[c] && c !== G.player && alive(c) && !atWar(G.player, c) ? c : null;
 }
 // kracht van een land te land, in de lucht en op zee, en hoe de tegenpartij zich tot jou verhoudt

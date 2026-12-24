@@ -8,7 +8,7 @@ const GEN_NM = ['Van Dijk', 'De Wit', 'Bakker', 'Visser', 'Smit', 'Mulder', 'De 
 const GEN_TR = {off:['Offensief', '+10% aanval', 'zwaard'], def:['Verdediger', '+10% verdediging', 'schild'], pan:['Pantserleider', 'pantser en gemotoriseerd +12% aanval', 'tank'], log:['Logisticus', 'herstel +50%, minder slijtage', 'prov'], ber:['Bergstrijder', '+15% in bergen en heuvels', 'berg']};
 const GEN_RK = ['Kolonel', 'Generaal-majoor', 'Luitenant-generaal', 'Generaal', 'Veldmaarschalk'];
 const ARMY_COL = ['#D6B35C', '#8FB0C8', '#C77B5A', '#9BBF6A', '#B48AC8', '#D0C08A', '#7FB8A8', '#C88A8A', '#6E8FD6', '#E39A4E', '#5FB0D8', '#E2809F'];
-const stratOn = () => !!(G && SET.strat && !SET.easy && G.armies);
+const stratOn = () => !!(G && G.armies);
 // een generaal uit de lijst. Het toeval hangt af van de stand (G.gk telt mee), zodat samen spelen bij iedereen dezelfde oplevert.
 // nieuw: een leger dat je zelf opricht begint op niveau 1 (anders kun je gratis legers oprichten tot er een goede bij zit)
 const LEGERS_MAX = 12;   // zoveel legers passen in beeld; ook voor vloten
@@ -45,7 +45,6 @@ function stratSync(){
 }
 // gevechtswaarde: vaardigheid +3% per niveau, eigenschap erbovenop
 function genMul(u, att, p){
-  if(!SET.strat || SET.easy) return 1;
   const o = att && OPOF.size ? OPOF.get(u.id) : null; let m = o ? 1 + opBonus(o) : 1;   // een voorbereide aanval slaat harder toe (ook die van de vijand)
   const a = u.c === G.player ? ARMYOF.get(u.id) : null; if(!a) return m;
   const g = a.gen; m += 0.03 * g.sk + 0.03 * resLv('doc');
@@ -275,7 +274,7 @@ function zeeVijand(id){
 function drawFleets(ctx, u1){
   if(!G.navy) return;
   if(!ZP) navCalc();
-  navGrid(); if(!SET.easy) drawSeaNames(fgAan() ? octx : ctx, u1);   // onder de schepen
+  navGrid(); drawSeaNames(fgAan() ? octx : ctx, u1);   // onder de schepen
   const Z = navZones(), me = G.player, en = enemiesOf(me), ver = kz(V.k) > BWVER, zm = mapMode() === 'zee', mijn = new Set(G.fleets.map(f => f.zone));
   ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '600 ' + (10*u1).toFixed(1) + 'px ' + FONT_UI;
   if(en.length) for(const z of Z){   // wie is er de baas? Uitgezoomd alleen waar je zelf een vloot hebt, als strookje onder het plaatje
@@ -349,8 +348,9 @@ function paraAir(c, p){
 function stratWarn(){
   const me = G.player, T = (G.warnT ||= {});
   const say = (k, msg) => { if((T[k] || -99) + 30 <= G.day){ T[k] = G.day; toast(msg, 'war', k); } };
-  if(!stratOn()){ const d = SET.easy ? [] : zeeDicht(); if(d.length) say('nz', 'Landen in ' + cname(d[0]) + ' kan nog niet: hun vloot is sterker. Bouw schepen, of stuur je vloot erheen'); return; }   // in Eenvoudig zegt de adviseur het
+  if(!stratOn()) return;
   for(const a of G.armies || []) if(a.plan.k === 'att' && a.plan.why === 'zee') say('nw' + a.id, a.nm + ': eerst de zee winnen. Stuur een vloot of bouw schepen');
+  if(G.armies.some(x => x.plan.k === 'vrij')){ const d = zeeDicht(); if(d.length) say('nz', 'Landen in ' + cname(d[0]) + ' kan nog niet: hun vloot is sterker. Bouw schepen, of stuur je vloot erheen'); }
   const paras = (UBY[me] || []).filter(u => u.t === 'para');
   if(paras.length && enemiesOf(me).length){
     const fr = frontier(me, 3), any = fr.some(p => atWar(me, G.ctrl[p]) && paraAir(me, p));
@@ -419,7 +419,7 @@ function navPaint(){
 }
 // in renderBase, direct na de zee (de kaart staat dan in kaartcoördinaten)
 function drawSeaZones(ctx){
-  if(!G || !G.navy || SET.easy) return;
+  if(!G || !G.navy) return;
   const zm = mapMode() === 'zee', px = Q/ctx.getTransform().a; ctx.save();
   if(zm){ ctx.imageSmoothingEnabled = true; ctx.drawImage(navPaint(), 0, 0, W, H); }
   ctx.strokeStyle = zm ? 'rgba(225,232,220,.5)' : 'rgba(225,232,220,.17)'; ctx.lineWidth = 1.3*px; ctx.setLineDash([7*px, 6*px]); ctx.lineJoin = 'round'; ctx.stroke(navGrid().lijn); ctx.restore();

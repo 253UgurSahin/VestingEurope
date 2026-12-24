@@ -98,7 +98,6 @@ function overzichtH(){
   h += dreigH();
   if(G.just) h += '<div class="alert own">' + ic('zwaard') + '<span>Oorlogsdoel <b>' + esc(cname(G.just.c)) + '</b></span><span class="num">' + (G.just.until - G.day) + ' d</span></div>';
   for(const x in G.wg) if(G.wg[x] >= G.day && alive(x) && !atWar(me, x)) h += '<div class="alert own">' + ic('check') + '<span>Oorlogsdoel klaar: <b>' + esc(cname(x)) + '</b></span><span class="num">' + (G.wg[x] - G.day) + ' d</span></div>';
-  h += peaceAlertsH();
   for(const e of ens) h += '<div class="owb"><span class="owt">' + dotH(e) + '<b>' + esc(cname(e)) + '</b></span>' + oorlogH(e) + '</div>';
   h += '<div class="sec">' + ic('doel') + 'Doelen <small>' + G.obj.filter(o => o.done).length + '/' + G.obj.length + '</small></div>' + G.obj.map(doelH).join('');
   const fear = CIDS.filter(x => x !== me && alive(x) && !atWar(x, me) && (G.ae[x] || 0) >= 5).sort((a, b) => G.ae[b] - G.ae[a]).slice(0, 6);

@@ -23,7 +23,6 @@ const BAT = {
   para:{name:'Parachutisten', a:2.3, d:2.0, s:30, pp:24, tech:'inf'},
   aa:  {name:'Luchtafweer',   a:0.7, d:2.0, s:50, pp:15, tech:'inf'}
 };
-const BDESC = {inf:'houdt het front, goedkoop', mot:'snel; in bergen en steden zwak zoals pantser', tank:'tot +60% aanval in open terrein, zwak in bergen, moeras en steden', art:'tot +120% tegen bunkers, steden, heuvels, bergen en ingraven', mar:'landen zonder straf (anderen −40%)', para:'landt achter de linie: verrast (−25%) of snijdt aanvoer af', aa:'per bataljon −5% vijandelijke luchtsteun'};
 // vaste ontwerpen (gebruikt door de AI; mariniers en para's ook door jou)
 const FIXT = {
   inf: {name:'Infanterie 7-2',    comp:{inf:7, art:2}},
@@ -346,7 +345,6 @@ function computeSupply(force){
 function manCap(pe){ const e = Math.min(pe, 300) + 0.15*Math.max(0, pe - 300); return 4 + 2.2*Math.sqrt(e) + 0.05*e; }
 const capRaw = (pe, pp) => DIVF*(manCap(pe) + 0.3*pp/FAB_ADD);   // mankracht en een beetje industrie (begrensd door de bouwplekken)
 function armyCap(c){ const n = nat(c), me = c === G.player; return Math.round((((n.capB || 8) * (n.ws == null ? 1 : wsMul(c)) * ((n.mobil || 0) > G.day ? 1.3 : 1) + (n.capX || 0)) * (me ? (D().meCap || 1) : (D().aiCap || 1)) + (me ? D().udCap || 0 : 0)) * ((n.demil || 0) > G.day ? 0.5 : 1)); }   // udCap: vaste bonus voor kleine landen
-function unitsQueued(c){ return nat(c).q.filter(q => (ITEMS[q.k] || {}).kind === 'unit').length; }
 const meB = c => c === G.player ? (D().meCbt || 1) : 1;   // hulp voor de speler op lagere niveaus
 const atkPlain = u => tstat(u.c, u.tp).a * u.hp/100 * supMul(u) * meB(u.c) * genMul(u, true, u.loc);
 const defPlain = (u,p) => tstat(u.c, u.tp).d * u.hp/100 * supMul(u) * meB(u.c) * genMul(u, false, p) * (1 + 0.2*(G.forts[p]||0)) * (1 + (u.ent||0)/100) * 1.3 * (STAR[p] >= 2 && (G.nations[u.c].lsT || 0) > G.day ? 1.2 : 1) * (u.c === G.player ? homeDef(p) : 1);

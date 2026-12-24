@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { open, play, waitFor, zaad } = require('./helpers');
 
-const begin = (land, niveau, easy, strat) => `(()=>{ ${zaad(1)}; SET.easy = ${!!easy}; SET.strat = ${!!strat}; SET.sound = SET.music = false; newGame('${land}', ${niveau}); onGameLoaded(true); ezTutOff(); G.fsHide = 1; G.paused = true; renderAll(); })()`;
+const begin = (land, niveau) => `(()=>{ ${zaad(1)}; SET.sound = SET.music = false; newGame('${land}', ${niveau}); onGameLoaded(true); G.paused = true; renderAll(); })()`;
 
 test('per land tellen de provincies samen op tot de oude sterren, de oude provincies en de bevolking; een stad weegt drie keer platteland', async t => {
   const { page, errors, ev } = await open(t);
@@ -28,7 +28,7 @@ test('een nieuw spel: de divisies staan rondom langs de grens, niet allemaal aan
 test('een oorlog duurt op de fijnere kaart ongeveer even lang als op de kaart waarvoor de regels zijn afgesteld', async t => {
   const { errors, ev } = await open(t);   // daar: 31, 34 en 25 dagen. Zonder het snellere marcheren (TM in setSizes) hier 42, 58 en 81
   const r = await ev(`(()=>{ const uit = {}, dag = y => { while(G.cards.length){ const k = G.cards[0]; if(k.k === 'surr' && k.e === y) return true; resolveCard(k.k === 'surr' ? 'conf' : k.k === 'conf' ? 'sign' : 'no'); } moveUnits(1); G.day++; dailyTick(); return false; };
-    for(const [x, y] of [['de', 'pl'], ['de', 'fr'], ['se', 'no']]){ ${zaad(1)}; SET.easy = true; SET.strat = false; SET.sound = SET.music = false; newGame(x, 1); onGameLoaded(true); ezTutOff(); nat(x).auto = true; G.paused = true; genCfg().prep = y;
+    for(const [x, y] of [['de', 'pl'], ['de', 'fr'], ['se', 'no']]){ ${zaad(1)}; SET.sound = SET.music = false; newGame(x, 1); onGameLoaded(true); nat(x).auto = true; G.paused = true; genCfg().prep = y;
       for(let i = 0; i < 40; i++) dag(y); if(!atWar(x, y)) declare(x, y); let d = 0; while(d < 200 && atWar(x, y) && !dag(y)) d++; uit[x + ' tegen ' + y] = d; } return uit; })()`);
   const L = Object.values(r), gem = L.reduce((a, b) => a + b, 0)/L.length; t.diagnostic(JSON.stringify(r)); assert.ok(gem > 10 && gem < 52, 'gemiddeld ' + gem.toFixed(0) + ' dagen: ' + JSON.stringify(r));
   assert.deepEqual(errors, []);
@@ -36,7 +36,7 @@ test('een oorlog duurt op de fijnere kaart ongeveer even lang als op de kaart wa
 
 test('een spel van de oude kaart verhuist mee: land, fabrieken, legers en opdrachten', async t => {
   const { page, errors, ev } = await open(t); const T = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'europe-oud.json'), 'utf8')).p;
-  await ev(begin('de', 1, false, true)); await play(ev, 12);
+  await ev(begin('de', 1)); await play(ev, 12);
   // zo zou dit spel er op de oude kaart uitzien: elk groepje provincies is er één
   const oud = await ev(`(()=>{ const T = ${JSON.stringify(T)}, van = {}; for(const o in T) for(const p of T[o]) van[p] ??= o; const g = JSON.parse(JSON.stringify(G)), per = m => { const n = {}; for(const o in T) if(m[T[o][0]] !== undefined) n[o] = m[T[o][0]]; return n; };
     act('plan', G.armies[0].id, 'def', CN.de.cap); g.armies = JSON.parse(JSON.stringify(G.armies)); delete g.mv; g.ctrl = per(g.ctrl); const f = {}; for(const p in g.fac) f[van[p]] = (f[van[p]] || 0) + g.fac[p]; g.fac = f; for(const u of g.units){ u.loc = van[u.loc]; u.path = []; u.att = null; } for(const w of g.air){ w.base = van[w.base]; w.z = w.base; w.zone = null; }
@@ -54,8 +54,8 @@ test('een spel van de oude kaart verhuist mee: land, fabrieken, legers en opdrac
 
 test('vredesconferentie: elke stad een knop, het platteland in één', async t => {
   const { page, errors, ev } = await open(t);
-  for (const strat of [true, false]) {
-    await ev(begin('de', 1, false, strat)); await ev(`(()=>{ declare('de', 'fr'); for(const q of owned('fr').slice(0, 60)) capture(q, 'de'); G.kill['de>fr'] = 30; surrender('fr'); resolveCard('conf'); renderAll(); })()`);
+  {
+    await ev(begin('de', 1)); await ev(`(()=>{ declare('de', 'fr'); for(const q of owned('fr').slice(0, 60)) capture(q, 'de'); G.kill['de>fr'] = 30; surrender('fr'); resolveCard('conf'); renderAll(); })()`);
     const n = await ev(`document.querySelectorAll('#card [data-cpp]').length`); assert.ok(n >= 3 && n < 25, 'een handvol knoppen in plaats van zestig: ' + n); assert.equal(await ev('UI.conf.sel.size'), 60);
     await page.click('#card [data-cpp="land"]'); const stad = await ev('[...UI.conf.sel].map(p => starOf(p))'); assert.ok(stad.length === n - 1 && stad.every(s => s > 1), 'alleen de steden nog'); await page.click('#card [data-cpp="land"]'); assert.equal(await ev('UI.conf.sel.size'), 60);
     await page.click('#card [data-c="sign"]'); assert.deepEqual(await ev(`[atWar('de', 'fr'), owned('de').length]`), [false, 122]);

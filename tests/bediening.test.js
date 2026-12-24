@@ -4,7 +4,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { open, waitFor, zaad } = require('./helpers');
 
-const begin = (land, niveau) => `(()=>{ ${zaad(1)}; SET.easy = false; SET.strat = true; newGame('${land}', ${niveau}); onGameLoaded(true); G.paused = true; G.fsHide = 1; G.cards = []; renderAll(); })()`;
+const begin = (land, niveau) => `(()=>{ ${zaad(1)}; newGame('${land}', ${niveau}); onGameLoaded(true); G.paused = true; G.cards = []; renderAll(); })()`;
 const splits = n => `(()=>{ while(G.armies.length < ${n} && act('split', G.armies.slice().sort((x, y) => y.ids.length - x.ids.length)[0].id)); renderAll(); return G.armies.length; })()`;
 // een tik of sleep op de kaart met een vinger of de muis: van punt naar punt, in stapjes
 const veeg = (van, naar, soort) => `(()=>{ const o = (x, y) => ({pointerId:7, pointerType:'${soort || 'touch'}', button:0, buttons:1, clientX:x, clientY:y, bubbles:true, cancelable:true}), r = stage.getBoundingClientRect(), [ax, ay] = ${van}, [bx, by] = ${naar};
@@ -19,7 +19,7 @@ test('legerkaarten en bevelpaneel lopen mee met de tijd, ook zonder te klikken',
 
 test('tikken en slepen op de kaart: een vinger mag trillen, en loslaten op dezelfde plek breekt een aanval niet af', async t => {
   const { errors, ev } = await open(t); await ev(begin('de', 1));
-  await ev(`(()=>{ const a = G.armies[0]; declare('de', 'pl'); act('plan', a.id, 'att', CN.pl.cap); G.fsHide = 1; fitCountry('pl'); while(tweenStep(performance.now() + 1e4)); renderAll(); })()`);
+  await ev(`(()=>{ const a = G.armies[0]; declare('de', 'pl'); act('plan', a.id, 'att', CN.pl.cap); fitCountry('pl'); while(tweenStep(performance.now() + 1e4)); renderAll(); })()`);
   // een tik met 10 beeldpunten speling is nog steeds een tik: de kaart van de provincie gaat open
   const doel = `toScreen(...P[CN.pl.cap].a)`, open1 = await ev(`(()=>{ UI.army = null; UI.info = null; const [x, y] = ${doel}, k = V.cx; ${veeg(`[x + 30, y + 30]`, `[x + 36, y + 34]`)}; return [UI.info != null || UI.army != null, V.cx === k]; })()`); assert.deepEqual(open1, [true, true]);
   assert.equal(await ev(`(()=>{ const k = V.cx, [x, y] = ${doel}; ${veeg(`[x + 30, y + 30]`, `[x + 90, y + 30]`)}; return V.cx !== k; })()`), true, 'verder slepen schuift de kaart wel');
@@ -73,5 +73,25 @@ test('klein scherm: bij een overgave en een vredesconferentie staan de knoppen i
   await ev(`(()=>{ declare('de', 'nl'); for(const p of owned('nl').slice(1)) capture(p, 'de'); G.cards = [{k:'surr', e:'nl', day:G.day}]; renderAll(); })()`);
   const raak = `(q => q.length === 2 && q.every(b => { const r = b.getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width/2, r.top + r.height/2); return b.contains(e); }))([...$('card').querySelectorAll('button[data-c]')])`;   // echt te raken: niets erover en niet onder de rand
   await waitFor(page, raak, 4000); await page.click('#card [data-c="conf"]'); assert.equal(await ev('G.cards[0].k'), 'conf'); await waitFor(page, raak, 4000);
+  assert.deepEqual(errors, []);
+});
+
+test('losse groepen en losse divisies kiezen: één klik is die groep, nog een klik het hele leger, en alleen de gekozen divisie gaat op weg', async t => {
+  const { page, errors, ev } = await open(t); await ev(begin('de', 1));
+  // één groep van minstens drie divisies van een leger dat ook op andere plekken staat
+  await ev(`(()=>{ fitCountry('de'); while(tweenStep(performance.now() + 1e4)); const a = G.armies[0], us = a.ids.map(unitById), l = us[0].loc; for(const u of us.slice(0, 3)) u.loc = l; for(const u of G.units) if(u.c === 'de' && !us.slice(0, 3).includes(u) && u.loc === l) u.loc = ADJ[l].find(n => G.ctrl[n] === 'de'); buildIdx(); renderAll(); tweenView(...P[l].a, .5, true); while(tweenStep(performance.now() + 1e4)); renderOver(); window.LL = l; })()`);
+  const klik = shift => ev(`(()=>{ renderOver(); const g = Object.values(GROUPS).find(q => q.c === 'de' && q.loc === LL && !q.mars), h = HITS.find(q => q.kind === 'ctr' && q.key === g.key), r = stage.getBoundingClientRect(), o = {pointerId:7, pointerType:'mouse', button:0, buttons:1, clientX:(h.x0 + h.x1)/2 + r.left, clientY:(h.y0 + h.y1)/2 + r.top, shiftKey:${!!shift}, bubbles:true, cancelable:true}; overC.dispatchEvent(new PointerEvent('pointerdown', o)); overC.dispatchEvent(new PointerEvent('pointerup', {...o, buttons:0})); renderOver(); return [UI.army || null, UI.sel.size, Object.values(GROUPS).filter(q => q.c === 'de' && q.gsel).length]; })()`);
+  const id = await ev('G.armies[0].id'), n = await ev('G.armies[0].ids.length'); assert.ok(n > 3);
+  assert.deepEqual(await klik(), [null, 3, 1], 'één klik: alleen deze groep, ook op de kaart');
+  const heel = await klik(); assert.deepEqual(heel.slice(0, 2), [id, 0], 'nog een klik: het hele leger'); assert.ok(heel[2] > 1);
+  assert.deepEqual(await klik(), [null, 3, 1]);
+  // in de strook: eerst alleen die ene, daarna erbij en eraf; de laatste blijft gekozen
+  const knop = i => page.click(`#strip .dv >> nth=${i}`); assert.equal(await ev(`document.querySelectorAll('#strip .dv').length`), 3);
+  await knop(1); assert.equal(await ev('UI.sel.size'), 1); await knop(2); assert.equal(await ev('UI.sel.size'), 2); await knop(2); await knop(1); assert.equal(await ev('UI.sel.size'), 1);
+  assert.equal(await ev(`(()=>{ renderOver(); const g = Object.values(GROUPS).find(q => q.sel); return deelN(g) + '/' + g.n; })()`), '1/3');
+  await page.click('#strip [data-act="alhier"]'); assert.equal(await ev('UI.sel.size'), 3); await knop(0);
+  // het bevel geldt alleen voor de gekozen divisie
+  const weg = await ev(`(()=>{ const q = ADJ[LL].find(p => G.ctrl[p] === 'de'), id = [...UI.sel][0]; onProvince(q, {}); const hier = G.units.filter(u => u.c === 'de' && u.loc === LL); return [hier.length, hier.filter(u => u.path.length).map(u => u.id).join() === String(id)]; })()`); assert.deepEqual(weg, [3, true]);
+  await ev(`(()=>{ UI.sel = new Set([[...UI.sel][0]]); renderAll(); })()`); await page.click('#strip [data-cmd^="army:"]'); assert.deepEqual(await ev('[UI.army, UI.sel.size]'), [id, 0]);
   assert.deepEqual(errors, []);
 });

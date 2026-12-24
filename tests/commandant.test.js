@@ -1,10 +1,10 @@
-// De speelstijl Commandant: starten, eerste stappen, bevelen, productie, vijandelijke offensieven en beschadigde spelbestanden.
+// Zo speel je: starten, eerste stappen, bevelen, productie, vijandelijke offensieven en beschadigde spelbestanden.
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { open, play, waitFor, zaad } = require('./helpers');
 
-const begin = (land, niveau) => `(()=>{ ${zaad(1)}; SET.easy = false; SET.strat = true; newGame('${land}', ${niveau}); onGameLoaded(true); G.paused = true; renderAll(); })()`;
+const begin = (land, niveau) => `(()=>{ ${zaad(1)}; newGame('${land}', ${niveau}); onGameLoaded(true); G.paused = true; renderAll(); })()`;
 
 test('een nieuw spel beginnen met de knoppen, en de vier eerste stappen', async t => {
   const { page, errors, ev } = await open(t);
@@ -20,14 +20,6 @@ test('een nieuw spel beginnen met de knoppen, en de vier eerste stappen', async 
   assert.deepEqual(errors, []);
 });
 
-test('gewonnen in Eenvoudig: de knop naar de volgende stap opent hetzelfde land in Commandant', async t => {
-  const { page, errors, ev } = await open(t);
-  await ev(`(()=>{ SET.easy = true; SET.strat = false; newGame('nl', 0); onGameLoaded(true); ezTutOff(); G.won = G.day = 200; UI.winShown = true; G.paused = true; renderAll(); })()`);
-  await waitFor(page, `!$('endcard').hidden`); await page.click('#endcard [data-e="cmd"]');
-  assert.deepEqual(await ev('[!!G, UI.pick, SET.easy, SET.strat, UI.diff]'), [false, 'nl', false, true, 1]);
-  await page.click('[data-pk="start"]'); await waitFor(page, 'G && stratOn()'); assert.equal(await ev('G.player'), 'nl'); assert.deepEqual(errors, []);
-});
-
 test('op dag 0 ligt er nog geen oorlogsdoel klaar: meteen oorlog is een verrassingsaanval met een prijs', async t => {
   const { page, errors, ev } = await open(t); await ev(begin('de', 1)); await ev(`(()=>{ UI.info = CN.pl.cap; renderAll(); })()`);
   assert.deepEqual(await ev(`['just:pl', 'war:pl', 'decl:pl'].map(a => !!document.querySelector('[data-act="' + a + '"]'))`), [true, true, false]);
@@ -39,7 +31,7 @@ test('op dag 0 ligt er nog geen oorlogsdoel klaar: meteen oorlog is een verrassi
 test('de getoonde kans van een aanval klopt met hoe vaak zo een aanval slaagt', async t => {
   const { errors, ev } = await open(t);
   const uit = await ev(`(()=>{ ${zaad(3)};
-    const kies = L => L[Math.floor(Math.random()*L.length)], dag = () => { while(G.cards.length) resolveCard(G.cards[0].k === 'surr' ? 'conf' : G.cards[0].k === 'conf' ? 'sign' : 'no'); moveUnits(1); G.day++; dailyTick(); }, uit = [], teken = renderAll; renderAll = renderOver = () => {}; SET.easy = false; SET.strat = true;
+    const kies = L => L[Math.floor(Math.random()*L.length)], dag = () => { while(G.cards.length) resolveCard(G.cards[0].k === 'surr' ? 'conf' : G.cards[0].k === 'conf' ? 'sign' : 'no'); moveUnits(1); G.day++; dailyTick(); }, uit = [], teken = renderAll; renderAll = renderOver = () => {};
     for(let i = 0; i < 50; i++){ const me = kies(['de', 'fr', 'it', 'pl', 'es', 'tr', 'nl', 'se', 'ro', 'hu', 'ua', 'gr', 'cz', 'bg', 'at']); newGame(me, i % 4); onGameLoaded(true); G.paused = true; for(let d = 5 + Math.floor(Math.random()*40); d-- && !G.over;) dag(); if(G.over) continue;
       const L = neighbors(me).filter(x => alive(x) && !friendly(me, x) && !(truceLeft(me, x) > 0)), A = G.armies.find(x => x.ids.length > 2); if(!L.length || !A) continue; const e = kies(L); genCfg().prep = e; if(!atWar(me, e)) declare(me, e);
       const D = owned(e).filter(p => { const o = planOdds(A, p); return o && o.n <= 4; }); if(!D.length) continue; const doel = kies(D); act('plan', A.id, 'att', doel); let k = null, start = 0, raak = 0;
@@ -95,7 +87,7 @@ test('een opdracht die niet kan zegt waarom: geen weg erheen, alleen parachutist
   assert.deepEqual(errors, []);
 });
 
-test('kleine regels: ontbinden, onderzoek hervatten, vloot splitsen, bouwrij, ontwapening en wisselen van speelstijl', async t => {
+test('kleine regels: ontbinden, onderzoek hervatten, vloot splitsen, bouwrij, ontwapening en een oude rij', async t => {
   const { errors, ev } = await open(t); await ev(begin('gb', 2));
   assert.deepEqual(await ev(`(()=>{ const a = G.armies[0]; act('weg', a.ids.slice()); return [a.ids.length, !!act('bij', a.id), G.armies.length]; })()`), [0, true, 1], 'een leger helemaal ontbinden en dan samenvoegen');
   const res = await ev(`(()=>{ G.resAuto = false; G.res.slots = []; G.res.keep = {}; for(const k of ['inf', 'arm', 'air']) G.res.slots.push({k, d:50, t:70, x:1}); G.res.slots[0].d = 3; const n = resSlots(); act('res', 'log'); const weg = Object.keys(G.res.keep).length, sl = G.res.slots.length; G.res.slots = []; resStart('inf'); return [sl === n, weg === 4 - n, G.res.slots[0].d]; })()`); assert.deepEqual(res, [true, true, 3], 'wat moest wijken gaat verder waar het gebleven was');
@@ -103,17 +95,17 @@ test('kleine regels: ontbinden, onderzoek hervatten, vloot splitsen, bouwrij, on
   assert.deepEqual(vl, [1, 1, false, 1, 12, 12], 'geen lege vloten, en hooguit twaalf legers en vloten');
   const bouw = await ev(`(()=>{ G.bldAuto = false; G.bq = []; G.bank = 0; for(const p of owned('gb')) for(const k of ['weg', 'bun', 'rad', 'veld', 'fab']) act('bld', k, p); const n = G.bq.length, p = owned('gb')[0]; G.bq = [{k:'rad', p, pr:60}]; (G.bld[p] ||= {}).rad = 1; G.rq = []; G.prodAuto = false; ecoDay(nat('gb')); return [n, G.bq.length, G.bank >= 60 - 1e-6 || G.bank >= bankMax() - 1e-6]; })()`); assert.deepEqual(bouw, [40, 0, true], 'de rij heeft een grens en geschrapt werk is niet weg');
   assert.deepEqual(await ev(`(()=>{ G.rq = [{k:'tank', a:null, p:5}, {k:'fi', a:null, p:0}, {k:'dd', a:null, p:0}]; disarm('gb', G.day + 100, 0, 0); return G.rq.map(x => x.k); })()`), ['dd']);
-  assert.deepEqual(await ev(`(()=>{ G.rq = []; G.bq = []; ezSetMode(3); const s = stratOn(); nat('gb').q = [{k:'inf', p:7}, {k:'fab', p:185}]; ezSetMode(2); return [s, G.rq.map(x => x.k + x.p), G.bq.map(x => x.k + x.pr), nat('gb').q.length]; })()`), [false, ['inf7'], ['fab185'], 0]);
+  assert.deepEqual(await ev(`(()=>{ G.rq = []; G.bq = []; const n = nat('gb'); n.q = [{k:'inf', p:7}, {k:'fab', p:185}]; ecoUitRij(n); return [G.rq.map(x => x.k + x.p), G.bq.map(x => x.k + x.pr), n.q.length]; })()`), [['inf7'], ['fab185'], 0]);
   // na een vrede is het eerste offensief van een volgende oorlog weer pas na een tijdje
   assert.equal(await ev(`(()=>{ declare('gb', 'fr'); nat('fr').offT = G.day + 1; makePeace('gb', 'fr', true); return nat('fr').offT == null; })()`), true);
   assert.deepEqual(errors, []);
 });
 
-test('een vrede tekenen vanuit het overzicht, in Commandant en in Klassiek', async t => {
+test('een vrede tekenen vanuit het overzicht', async t => {
   const { page, errors, ev } = await open(t);
-  for (const strat of [true, false]) {
-    await ev(`(()=>{ ${zaad(2)}; SET.easy = false; SET.strat = ${strat}; newGame('de', 1); onGameLoaded(true); G.paused = true; declare('de', 'pl'); G.day += 200; clearToasts(); UI.sheet = 'info'; UI.neg = 'pl'; sheetSig = ''; renderAll(); })()`);
-    await page.click('#sheet [data-deal^="white"]'); assert.equal(await ev(`atWar('de', 'pl')`), false, 'witte vrede getekend, strat ' + strat);
+  {
+    await ev(`(()=>{ ${zaad(2)}; newGame('de', 1); onGameLoaded(true); G.paused = true; declare('de', 'pl'); G.day += 200; clearToasts(); UI.sheet = 'info'; UI.neg = 'pl'; sheetSig = ''; renderAll(); })()`);
+    await page.click('#sheet [data-deal^="white"]'); assert.equal(await ev(`atWar('de', 'pl')`), false, 'witte vrede getekend');
   }
   assert.deepEqual(errors, []);
 });

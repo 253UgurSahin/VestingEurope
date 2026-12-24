@@ -28,7 +28,7 @@ function autosave(manual){   // geeft terug of het gelukt is
   }
 }
 // welk soort waarde hoort in welk veld? Iets anders in een bestand (beschadigd of aangepast) valt weg: het spel begint dat onderdeel dan opnieuw
-const G_OBJ = 'fac dmg forts hold wars peaceCd ae wg aiJust aggr stats kill wlast cardCd start rel relB relM pact access ally prot protD dipCd navy raid res infra bld gen fs ez over2 airEng navT ovT warnT intD shock truce tr ends fdm'.split(' ');
+const G_OBJ = 'fac dmg forts hold wars peaceCd ae wg aiJust aggr stats kill wlast cardCd start rel relB relM pact access ally prot protD dipCd navy raid res infra bld gen fs over2 airEng navT ovT warnT intD shock truce tr ends fdm'.split(' ');
 const G_LST = 'air battles tmpl cards obj lend armies off weak fleets rq bq log newAch bond'.split(' ');
 function soortSchoon(g){
   const isO = v => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -172,12 +172,8 @@ function onGameLoaded(focus){
   RZ = ZONE_KM / KM; computeSupply(true); polInit(); buildIdx();   // eenheid-indexen meteen opbouwen: limieten en tellers kloppen ook vóór de eerste dagtik
   allFills(); stripSig = null; sheetSig = '';
   if(focus) fitCountry(G.player);
-  if(!SET.strat && !SET.easy && G.day === 0 && !G.kl0){ G.kl0 = 1; nat(G.player).auto = true; }   // Klassiek: ook hier begint de generaal aan; zet je hem uit (Overzicht), dan blijft hij uit
-  if(!SET.strat || SET.easy){ navSane(); navInit(); }   // de vloot vaart in elke speelstijl
-  if(SET.strat && !SET.easy) stratInit();   // vóór het tekenen: de schermen lezen de legers en de rij
+  stratInit();   // vóór het tekenen: de schermen lezen de legers en de rij
   renderAll();
-  if(ezLoaded()) return;   // eenvoudige stand: generaal aan, uitleg bij het eerste spel
-  if(G.day === 0 && !stratOn()) toast('Welkom in ' + cname(G.player) + '. Begin met de eerste stappen onderaan', '');
 }
 addEventListener('visibilitychange', () => { if(document.hidden) autosave(); });
 addEventListener('pagehide', () => autosave());

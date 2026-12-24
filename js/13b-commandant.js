@@ -1,6 +1,6 @@
 'use strict';
 /* ================= Commandant: per leger één opdracht ================= */
-/* De speelstijl Commandant (intern SET.strat). Elk leger heeft precies één opdracht, a.plan:
+/* Commandant: zo speel je. Elk leger heeft precies één opdracht, a.plan:
    · verdedigen {k:'def', at}  : het leger verdeelt zich over een stuk van de grens, graaft zich dieper in en neemt verloren grond terug.
    · aanvallen  {k:'att', goal}: verzamelen aan de grens, voorbereiden (tot +40% aanval), dan doorstoten langs de route naar het doel.
      st 'prep' of 'go', pr = voorbereiding 0..1, m = vaart 1..0, rt = de vijandelijke provincies tot en met het doel, A = verzamelplaats.

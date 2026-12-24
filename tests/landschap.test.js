@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const { open, waitFor, zaad } = require('./helpers.js');
 
 const metGL = extra => ({ viewport: { width: 640, height: 420 }, voor: page => page.addInitScript(x => localStorage.setItem('ve_settings', JSON.stringify({ gl: 1, sound: false, music: false, ...x })), extra || {}) });
-const kijk = (plek, k, oorlog) => `(() => { ${zaad(5)}; SET.easy = true; SET.strat = false; newGame('de', 1); onGameLoaded(true); ezTutOff(); G.fsHide = 1; ${oorlog ? "declare('de', 'fr');" : ''} G.cards = []; clearToasts(); G.paused = true; const a = P[PIDS.find(p => P[p].n.startsWith('${plek}'))].a; TW = null; V.k = ${k}; V.cx = a[0]; V.cy = a[1]; clampView(); applyView(); baseDirty = true; renderAll(); })()`;
+const kijk = (plek, k, oorlog) => `(() => { ${zaad(5)}; newGame('de', 1); onGameLoaded(true); ${oorlog ? "declare('de', 'fr');" : ''} G.cards = []; clearToasts(); G.paused = true; const a = P[PIDS.find(p => P[p].n.startsWith('${plek}'))].a; TW = null; V.k = ${k}; V.cx = a[0]; V.cy = a[1]; clampView(); applyView(); baseDirty = true; renderAll(); })()`;
 const klaar = "CV && CV.J && !CV.J.grof && !JOB && CV.k === V.k && !baseDirty";
 // gemiddelde kleur, en hoeveel verschil er is tussen beeldpunten naast elkaar, op de kaart rond plek (x, y) van het scherm
 const meet = `window.meet = (x, y, r) => { const q = Q, X = Math.round((x + (BW - CW)/2 - r)*q), Y = Math.round((y + (BH - CH)/2 - r)*q), n = Math.round(2*r*q), d = bctx.getImageData(X, Y, n, n).data, s = [0, 0, 0]; let w = 0; for(let i = 0; i < d.length; i += 4){ for(let j = 0; j < 3; j++) s[j] += d[i + j]; if(i > 4) w += Math.abs(d[i] - d[i - 4]); } return {k:s.map(v => Math.round(v/(d.length/4))), ruw:w/(d.length/4)}; };`;
