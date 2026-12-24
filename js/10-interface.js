@@ -334,8 +334,9 @@ function renderStrip(){
       + '<div class="acts">' + (mix ? ts.map(q => '<button class="btn sm" data-act="aonly:' + q + '" title="Alleen: ' + AIR[q].name + '">' + ic(q) + nt[q] + '</button>').join('') : '') + '<button class="btn sm" data-act="airhome" title="Terug naar de basis">' + ic('stad') + 'Basis</button><button class="btn sm pri" data-act="clear">' + ic('check') + 'Klaar</button></div>';
   } else if(UI.sel.size){
     h = armyPanelH();   // legerpaneel: zie het blok "spelschil"
-  } else if(UI.seaz != null && G.navy && stratOn()){
-    h = seaCardH(UI.seaz);
+  } else if(UI.seaz != null && G.navy){
+    figInit(); h = seaCardH(UI.seaz);
+  } else if(UI.fleet && !UI.info && (G.fleets || []).some(f => f.id === UI.fleet)){ figInit(); h = '<div class="vlp">' + fleetPanelH(G.fleets.find(f => f.id === UI.fleet)) + '</div>';   // Klassiek: jouw vloot
   } else if(UI.info){
     const p = UI.info, c = G.ctrl[p], core = P[p].c, me = G.player;
     const TI = {m:'berg', h:'heuvel', d:'woest', w:'moeras'};
@@ -480,7 +481,7 @@ const SHORT = {rocket:'Zware klap op één provincie', sabot:'Industrie 60 dagen
 const SICON = {rocket:'rocket', sabot:'sabot', blitz:'blitz', mobil:'mobil', bunker:'bunker'};
 function tile(k, n, dis, sub){
   const it = ITEMS[k];
-  const tip = (AIR[k] ? AIR[k].name + ': ' + AIR[k].desc + ', bereik ' + AIR[k].range + ' km' : it.name + ': ' + (ROLE_TXT[k] || '')).replace(/"/g, '');
+  const tip = (AIR[k] ? AIR[k].name + ': ' + AIR[k].desc + ', bereik ' + AIR[k].range + ' km' : NSHIP[k] ? it.name + ': ' + NSHIP[k][3] : it.name + ': ' + (ROLE_TXT[k] || '')).replace(/"/g, '');
   let stats = '';
   if(AIR[k]) stats = '<span class="st2" title="Bereik">' + ic('doel') + AIR[k].range + ' km</span>';
   else if(it.kind === 'tech'){ const l = n.tech[it.tech]; stats = '<span class="st2" title="Niveau">' + pips(l, 3) + '</span>'; }
@@ -595,6 +596,8 @@ function renderSheet(){
     h += '</div><p class="help capx">' + ic('leger') + '<span>Legerlimiet ' + cap + ' komt uit je <b>mankracht</b> (' + NF.format(n.man || 0) + ' mln) plus een beetje uit je fabrieken. Eigen land telt helemaal, bezet land ' + Math.round(100*(D().occ || 0.3)) + '%, geïntegreerd land 70%.</span></p>';
     h += '<div class="sec">' + ic('fi') + 'Luchtmacht<span class="sr">' + wings + '/' + acap + ' eskaders</span></div><div class="grid">';
     for(const k of ['fi','cas','bo']) h += tile(k, n, full, tsub(k));
+    if(G.navy && navCoast(me).length){ const V = vlootNu();
+      h += '</div><div class="sec">' + ic('vloot') + 'Marine<span class="sr">' + Math.round(shipN(V)) + ' schepen</span></div><div class="grid">'; for(const k of ['dd', 'sub', 'cr', 'bb']) h += tile(k, n, full, Math.round(V[k]) + '× · ' + tsub(k)); }
     const fs = fabSpots(me);
     h += '</div><div class="sec">' + ic('fab') + 'Economie en onderzoek<span class="sr">bouwplekken ' + NF.format(su) + '/' + st + '</span></div><div class="grid">';
     h += tile('fab', n, full || fs <= 0, fs <= 0 ? 'plekken vol' : '+' + Math.round(100*FAB_ADD*0.6/Math.max(0.3, n.ppd)) + '% · ' + tsub('fab'));

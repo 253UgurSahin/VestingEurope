@@ -206,7 +206,7 @@ function bwVluchten(){   // rekent uit wat er vliegt; tekenen gebeurt later (de 
 function bwSchaduw(ctx){ for(const v of BWVL){ ctx.globalAlpha = .24; bwDraw(ctx, v.k, bwRi(v.a, 16, -1), 'schaduw', v.x + v.h*.42, v.y + 2, v.u*.95); } ctx.globalAlpha = 1; }
 function bwVliegers(ctx){ for(const v of BWVL) bwDraw(ctx, v.k, bwRi(v.a, 16, -1), v.col, v.x, v.y - v.h, v.u); }
 
-/* ---- vloten (Commandant): varen rondjes in hun zeegebied, en echt naar een ander zeegebied toe ---- */
+/* ---- vloten: varen rondjes in hun zeegebied, en echt naar een ander zeegebied toe ---- */
 const BWZ = new Map();
 // (tx, ty) = ligplaats op de kaart, fase = waar in het rondje. Geeft het schip: z = plek in beeld, a = richting
 function bwRuim(x, y, R, rand){   // hoeveel van een cirkel met straal R rond (x, y) past er op zee? Dan vaart er geen schip het strand op

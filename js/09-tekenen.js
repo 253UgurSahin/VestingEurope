@@ -412,7 +412,8 @@ function renderOver(){
   if(!o3) strijdTeken(PEN2.op(ctx), now, null);
   strijdBalken(ctx, u1);   // hoe staan je eigen gevechten ervoor?
   drawMarks(ctx, u1);   // kerndreiging en besmetting
-  if(stratOn()){ drawPlanTop(ctx, u1); drawFleets(ctx, u1); }   // Commandant: doelen, aftellers en vloten
+  if(stratOn()) drawPlanTop(ctx, u1);   // Commandant: doelen en aftellers
+  drawFleets(ctx, u1);   // vloten, in elke speelstijl
   if(NET.rol) netTeken(ctx, u1);   // samen spelen: waar je vriend kijkt en wat hij aanwijst
   drawFx();
 }
@@ -424,7 +425,7 @@ const MODES = [
   {k:'sup', n:'Aanvoer', key:'7', d:'M12 2.2 21.5 7v10L12 21.8 2.5 17V7zM12 4.6 6 7.6l6 3 6-3zM4.5 9.2v6.6l6.5 3.3v-6.6zM13 12.5v6.6l6.5-3.3V9.2z'},
   {k:'dip', n:'Diplomatie', key:'8', d:'M5 2h10l4.5 4.5V22H5zM7.6 8h8.8v1.4H7.6zM7.6 11h8.8v1.4H7.6zM7.6 14h5.6v1.4H7.6z'},
   {k:'ind', n:'Industrie', key:'9', d:'M2.5 21V10.5l5.5 3.4v-3.4l5.5 3.4V7.6l2.2-2.1h1.8V3h2.8v18z'},
-  {k:'zee', n:'Zee', key:'z', strat:1, d:'M1 14.6h22l-3 4.8H4zM6.6 10.2h9.6v4.4H6.6zM9.4 6.8h4.2v3.4H9.4zM10.9 3.6h1.2v3.2h-1.2z'},
+  {k:'zee', n:'Zee', key:'z', d:'M1 14.6h22l-3 4.8H4zM6.6 10.2h9.6v4.4H6.6zM9.4 6.8h4.2v3.4H9.4zM10.9 3.6h1.2v3.2h-1.2z'},
   {k:'air', n:'Lucht', key:'u', strat:1, d:'M12 1.8l1.4 5.8 8.4 4.3v2l-8.4-1.9-.6 6.2 3.1 2.3v1.7L12 21.1l-3.9 1.1v-1.7l3.1-2.3-.6-6.2-8.4 1.9v-2l8.4-4.3z'},
   {k:'inf', n:'Infrastructuur', key:'0', strat:1, d:'M9.6 2h1.8l-1 20H6.8zM12.6 2h1.8l3.2 20h-3.6zM11.2 4h1.6v2.4h-1.6zM11 9h2v3h-2zM10.7 14.6h2.6v3.6h-2.6z'}
 ];

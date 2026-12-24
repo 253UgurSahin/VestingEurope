@@ -412,6 +412,7 @@ const HOW = [
   ['vlag', '<b>Win</b> door het afgesproken deel van de kaart te beheersen; er is geen tijdslimiet.'],
   ['fab', '<b>Productie</b> (P): fabrieken bouwen divisies, vliegtuigen, onderzoek en nieuwe fabrieken. Een lege wachtrij is verspilling.'],
   ['leger', '<b>Leger</b>: klik een stapel en klik, rechtsklik of sleep naar een doel. De <b>auto-generaal</b> regelt front, aanval en productie; jouw bevelen gaan voor. Bijsturen of uitzetten doe je in Overzicht.'],
+  ['vloot', '<b>Vloot</b>: landen over zee kan alleen waar jij minstens de helft van de zee beheerst. Klik je vloot en dan een zee om hem te sturen; anders kiest de admiraal zelf.'],
   ['vrede', '<b>Oorlog</b>: klik een buitenlandse provincie. Rechtvaardig eerst (30 dagen) voor halve agressie, of val bij verrassing aan.'],
   ['ster', '<b>Sterren</b>: neem steden in tot de overgavemeter van de vijand vol is. Dan kies je: vredesconferentie of doorvechten.'],
   ['verbond', '<b>Coalitie</b>: groei je hard of val je vaak aan, dan sluiten bange buren zich tegen jou aaneen. Val je er één aan, dan helpen de anderen. Een verdrag met een lid haalt dat land eruit.'],

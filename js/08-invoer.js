@@ -123,6 +123,7 @@ const ptrUp = e => {
   if(!h) return;
   if(h.air) onAirGroup(h.air, e);
   else if(h.ctr) onCounter(h.ctr, e);
+  else if(h.fleet && G && SET.easy){ if(!G.over && !cardBlock()){ sfx('tap'); UI.sheet = null; UI.ezSheet = UI.ezSheet === 'vloot' ? null : 'vloot'; renderAll(); } }
   else if(h.fleet && G && !G.over && !UI.target && !UI.sel.size && !UI.selAir.size){ UI.fleet = UI.fleet === h.fleet ? null : h.fleet; UI.army = null; UI.airp = null; UI.info = null; UI.off = null; UI.seaz = null; UI.sheet = null; renderAll(); }   // vloot op de kaart
   else if(h.p) onProvince(h.p, e);
   else onSea(e);
@@ -156,7 +157,7 @@ function boxSelect(b){
 }
 function onSea(e){
   if(!G){ UI.pick = null; renderAll(); return; }
-  if(e && G.navy && stratOn() && !UI.target && !UI.sel.size && !UI.selAir.size){ const [mx, my] = toMap(e.clientX, e.clientY), z = seaAt(mx, my); if(z >= 0){ if(UI.fleet && UI.seaz !== z){ act('vloot', UI.fleet, 'z', z); sfx('order'); toast(navZones()[z].nm, 'good', 'fleet'); renderAll(); return; } UI.seaz = UI.seaz === z ? null : z; UI.info = null; UI.off = null; UI.army = null; stripSig = null; renderAll(); return; } }   // strategische stand: kaartje van het zeegebied
+  if(e && G.navy && !SET.easy && !UI.target && !UI.sel.size && !UI.selAir.size){ const [mx, my] = toMap(e.clientX, e.clientY), z = seaAt(mx, my); if(z >= 0){ if(UI.fleet && UI.seaz !== z){ act('vloot', UI.fleet, 'z', z); sfx('order'); toast(navZones()[z].nm, 'good', 'fleet'); renderAll(); return; } UI.seaz = UI.seaz === z ? null : z; UI.info = null; UI.off = null; UI.army = null; stripSig = null; renderAll(); return; } }   // strategische stand: kaartje van het zeegebied
   UI.seaz = null; UI.off = null;
   if(UI.target){ UI.target = null; renderAll(); return; }
   if(SET.easy) UI.ezSheet = null;
@@ -198,7 +199,7 @@ function onProvince(p, e){
     if(UI.target === 'drop'){
       const ps = [...UI.sel].filter(id => { const u = unitById(id); return u && u.t === 'para' && canDrop(u, p); }), n = act('spring', ps, p) && ps.length;
       if(n){ toast(n + (n === 1 ? ' divisie parachutisten' : ' divisies parachutisten') + ' landen in ' + plek(p), 'good'); UI.target = null; renderAll(); }
-      else toast(G.navy && atWar(G.player, G.ctrl[p]) && !paraAir(G.player, p) ? 'Geen luchtoverwicht boven ' + plek(p) + ': je jagers moeten daar sterker zijn dan die van de vijand' : 'Kies een gemarkeerde vijandelijke provincie binnen ' + PARA_KM + ' km', 'war', 'bad');
+      else toast(stratOn() && atWar(G.player, G.ctrl[p]) && !paraAir(G.player, p) ? 'Geen luchtoverwicht boven ' + plek(p) + ': je jagers moeten daar sterker zijn dan die van de vijand' : 'Kies een gemarkeerde vijandelijke provincie binnen ' + PARA_KM + ' km', 'war', 'bad');
       return;
     }
     if(validTarget(G.player, UI.target, p)){ act('spec', UI.target, p); UI.target = null; renderAll(); }

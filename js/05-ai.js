@@ -50,9 +50,13 @@ function aiProduce(c){
   // computerland in vrede met genoeg leger: altijd één fabriek in de maak (zo doet jouw automatische productie het ook)
   if(c !== G.player && !war.length && divs >= aiLegerEis(c)*cap && !n.q.some(q => q.k === 'fab') && fabOk()){ n.q.push({k:'fab', p:0}); fabOk0 = null; }
   const ik = c === G.player, S = ik ? n.deel ||= {} : null, krap = ik && deelKrap(c);
+  // jouw vloot: schepen tot je zo sterk bent als nodig (navDoel); wordt het te land krap, dan even niet
+  const zee = ik && G.navy && !krap ? navDoel() : null, V0 = zee ? vlootNu(n.q) : null, zeeQ = () => zee && shipPow(V0) < zee.d ? schipKies(V0) : null;
   while(n.q.length < 2){
     let k;
-    if(ik && divs < cap && divs >= deelMin(cap) && deelKies(S, airQ() && airN() < acap() ? ['land', 'lucht'] : ['land']) === 'lucht') k = airQ();
+    const deel = ik && divs < cap && divs >= deelMin(cap) ? deelKies(S, ['land', airQ() && airN() < acap() && 'lucht', zeeQ() && 'zee'].filter(Boolean)) : 'land';
+    if(deel === 'lucht') k = airQ(); else if(deel === 'zee') k = zeeQ();
+    else if(ik && divs >= cap && zeeQ() && !n.q.some(q => SHIPC[q.k])) k = zeeQ();   // leger vol: om en om een schip en iets anders
     else if(divs < Math.max(3, front*1.5*DIVF/FFAC) && divs < cap) k = 'inf';
     else if(war.length && eAir > wcnt.fi*1.3 && wcnt.fi < at0.fi && Math.random() < 0.45) k = 'fi';
     else if(war.length && eAir > 2 && share('aa') < 0.08 && divs < cap) k = 'aa';
@@ -75,6 +79,7 @@ function aiProduce(c){
     if(!k) break;
     n.q.push({k: cnt[k] != null ? tplFor(k) : k, p:0});
     if(k === 'fab') fabOk0 = null;
+    if(ik && SHIPC[k]){ deelGeef(S, 'zee', itemCost(c, k), zee.slag ? DEEL.slag : 0); V0[k]++; }
     if(ik && (cnt[k] != null || wcnt[k] != null)) deelGeef(S, cnt[k] != null ? 'land' : 'lucht', itemCost(c, k), wcnt[k] == null ? 0 : krap ? DEEL.krap : wcnt.fi*2 < at0.fi ? DEEL.nood : 0);
     if(cnt[k] != null){ cnt[k]++; divs++; } else if(wcnt[k] != null) wcnt[k]++;
   }
@@ -106,7 +111,7 @@ function aiArmy(c){
   const {front, hosts} = frontOf(c);
   const mineL = n => { const o = G.ctrl[n]; return o === c || hosts.has(o); };
   const passL = hosts.size || (auto ? allyN() || Object.keys(G.access).length : friendly(c, G.player)) ? n => { const o = G.ctrl[n]; return o === c || friendly(c, o); } : n => G.ctrl[n] === c;
-  const tgt = (f, n) => { const o = G.ctrl[n]; return atWar(c, o) && (G.ctrl[f] === c || atWar(G.ctrl[f], o) || dipBase(c, f, o)); };   // mag je vanuit frontstuk f provincie n aanvallen? (ook vanuit doorgang of bondgenoot)
+  const tgt = (f, n) => { const o = G.ctrl[n]; return atWar(c, o) && (G.ctrl[f] === c || atWar(G.ctrl[f], o) || dipBase(c, f, o)) && !navDicht(c, f, n); };   // mag je vanuit frontstuk f provincie n aanvallen? (ook vanuit doorgang of bondgenoot)
   if(!front.length){ aiParas(c); if(auto) noFront(ens); aiGarrison(c, mine, own); return; }   // geen front: dan toch de gevaarlijke grenzen bewaken
   const frontSet = new Set(front);
   const BREAK = {}; for(const e of ens) BREAK[e] = meterOf(e);   // breekt de vijand? dan doordrukken
@@ -754,7 +759,7 @@ function aiParas(c){
       const s = ds.length ? (attacking.has(p) ? 1.5 : 0) : 2 + G.fac[p]*2 + (CN[G.ctrl[p]] && CN[G.ctrl[p]].cap === p ? 6 : 0);
       if(s > bs){ bs = s; best = p; }
     }
-    if(best && (Math.random() < 0.6 || (c === G.player && G.navy))) doDrop(u, best);   // strategische stand: de generaal zet ze altijd in
+    if(best && (Math.random() < 0.6 || (c === G.player && stratOn()))) doDrop(u, best);   // strategische stand: de generaal zet ze altijd in
   }
 }
 // luchtmacht als één vuist: jagers samen boven het brandpunt (gebundeld winnen ze het luchtgevecht), grondaanval alleen waar

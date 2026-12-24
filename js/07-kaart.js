@@ -325,7 +325,7 @@ function drawLand(J, t, clip){
   if(clip){ ctx.beginPath(); ctx.rect(t[0], t[1], t[2], t[3]); ctx.clip(); }
   const pad = 8*px, x0 = (t[0] - J.tx)/s - pad, x1 = (t[0] + t[2] - J.tx)/s + pad, y0 = (t[1] - J.ty)/s - pad, y1 = (t[1] + t[3] - J.ty)/s + pad;
   drawSea(ctx, s, J.tx, J.ty, t);
-  drawSeaZones(ctx);   // strategische stand: zeegebieden als vlakken
+  drawSeaZones(ctx);   // Klassiek en Commandant: zeegebieden als vlakken
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'low';
   ctx.globalAlpha = 0.62; ctx.drawImage(GLOWC3, 0, 0, GLOWC3.width, GLOWC3.height, 0, 0, GLOWC3.width*GLOWF, GLOWC3.height*GLOWF); ctx.globalAlpha = 1;
   ctx.setTransform(s, 0, 0, s, J.tx, J.ty);

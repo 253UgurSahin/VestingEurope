@@ -10,7 +10,7 @@ const front = (stijl, dagen = 4, k = .3) => `(() => { ${zaad(7)}; [SET.easy, SET
   for(let i = 0; i < ${dagen} || i < 30 && !G.battles.length; i++){ G.cards = []; moveUnits(1); G.day++; dailyTick(); } G.cards = []; clearToasts();
   const b = G.battles[0], q = P[b ? b.t : CN.pl.cap].a; TW = null; V.cx = q[0]; V.cy = q[1]; V.k = ${k}; clampView(); applyView(); baseDirty = overDirty = true; G.speed = 1; G.paused = false; renderAll(); return G.battles.length; })()`;
 // telt wat er op de kaart getekend wordt: figuren (bwDraw), explosies en vuur (vuOp) en gebouwen of versperringen (o3draw)
-const TEL = `(() => { window.tel = {fig:0, vuur:0, ob:{}}; const f = bwDraw, v = vuOp, o = o3draw; bwDraw = (...a) => { tel.fig++; return f(...a); }; vuOp = (...a) => { tel.vuur++; return v(...a); }; o3draw = (c, k, ...a) => { tel.ob[k] = (tel.ob[k] || 0) + 1; return o(c, k, ...a); }; })()`;
+const TEL = `(() => { window.tel = {fig:0, schip:0, vuur:0, ob:{}}; const f = bwDraw, v = vuOp, o = o3draw; bwDraw = (...a) => { BWSCH[a[1]] ? tel.schip++ : tel.fig++; return f(...a); }; vuOp = (...a) => { tel.vuur++; return v(...a); }; o3draw = (c, k, ...a) => { tel.ob[k] = (tel.ob[k] || 0) + 1; return o(c, k, ...a); }; })()`;
 const klaar = page => waitFor(page, 'O3A.ok && bwLaad(BWA) && strijdLaad()');
 
 test('kaart: legers rijden echt en gevechten ontploffen, in elke speelstijl', async t => {
@@ -111,10 +111,10 @@ test('kaart: dorpen, vrachtwagens en soldaten zie je pas als je echt inzoomt', a
   // k = zoom: 1.1 is heel Europa, .3 is Duitsland met zijn buren, .2 is Nederland, .12 is een paar provincies. Opnieuw geteld nadat de kaart tot rust is
   const rust = () => waitFor(page, '!!CV && !JOB && !baseDirty && CV.k === V.k');
   const tel = async k => { await ev(`(() => { TW = null; V.k = ${k}; clampView(); applyView(); baseDirty = overDirty = true; })()`); await rust(); await ev('tel.ob = {}; baseDirty = true'); await rust();
-    return ev(`(async () => { for(let i = 0; i < 12; i++){ overDirty = true; await new Promise(q => requestAnimationFrame(q)); } tel.fig = 0; renderOver(); const steden = Object.keys(O3BH).reduce((s, q) => s + (tel.ob[q] || 0), 0); return {fig:tel.fig, steden, groepen:Object.keys(GROUPS).length}; })()`); };
+    return ev(`(async () => { for(let i = 0; i < 12; i++){ overDirty = true; await new Promise(q => requestAnimationFrame(q)); } tel.fig = tel.schip = 0; renderOver(); const steden = Object.keys(O3BH).reduce((s, q) => s + (tel.ob[q] || 0), 0); return {fig:tel.fig, schip:tel.schip, steden, groepen:Object.keys(GROUPS).length}; })()`); };
   for (const stijl of Object.keys(STIJL)) {
     await ev(`(() => { ${zaad(5)}; [SET.easy, SET.strat] = ${JSON.stringify(STIJL[stijl])}; SET.sound = SET.music = false; newGame('de', 1); onGameLoaded(true); if(SET.easy) ezTutOff(); G.fsHide = 1; for(let i = 0; i < 6; i++){ G.cards = []; moveUnits(1); G.day++; dailyTick(); } G.cards = []; G.paused = true; TW = null; [V.cx, V.cy] = P[CN.de.cap].a; })()`);
-    for (const k of [1.1, .6, .3, .2]) { const r = await tel(k); assert.deepEqual([r.fig, r.steden], [0, 0], stijl + ' bij zoom ' + k); assert.equal(r.groepen > 0, stijl !== 'Eenvoudig', stijl + ': in vrede blijft de kaart in Eenvoudig ook zonder plaatjes'); }
+    for (const k of [1.1, .6, .3, .2]) { const r = await tel(k); assert.deepEqual([r.fig, r.steden], [0, 0], stijl + ' bij zoom ' + k); assert.equal(r.groepen > 0, stijl !== 'Eenvoudig', stijl + ': in vrede blijft de kaart in Eenvoudig ook zonder plaatjes'); if(k > .42) assert.equal(r.schip, 0, stijl + ': ver uitgezoomd geen schepen als figuur'); if(k === .3) assert.ok(r.schip > 0, stijl + ': je vloot zie je al eerder varen'); }
     const r = await tel(.12); assert.ok(r.fig > 0 && r.steden > 0, stijl + ' dichtbij: ' + JSON.stringify(r));
   }
   // oorlog in Eenvoudig: uitgezoomd alleen wie aan het front staat of vecht

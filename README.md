@@ -59,7 +59,7 @@ hoeveel er mag blijven liggen) staan bovenin `online/relay.php`.
 | `js/15a-strijd.js` · `img/vuur.webp` · `img/atoom.webp` | gevechten in beeld: schoten, inslagen, explosies, rook en brand. De explosies komen uit een echte stromingssimulatie (`tools/objecten/rookkamer.c`, een C-compiler nodig): `node tools/objecten/maakvuur.js` maakt ze opnieuw, `maakatoom.js` de paddenstoelwolk |
 | `js/10-interface.js` · `js/11-spelschil.js` | geluid, meldingen, balk, panelen · topbalk, hoofdmenu, logboek |
 | `js/12-eenvoudig.js` | de speelstijl Eenvoudig |
-| `js/13-strategisch.js` | Commandant, basis: legers, vloten, vliegvelden en luchtoorlog |
+| `js/13-strategisch.js` | de marine (in elke speelstijl) · Commandant, basis: legers, vliegvelden en luchtoorlog |
 | `js/13b-commandant.js` | Commandant, opdrachten: vrij, verdedigen of aanvallen per leger, voorbereiden en doorstoten, aangekondigde offensieven van de vijand |
 | `js/13c-opbouw.js` | Commandant, opbouw: troepen bestellen, bouwen, onderzoek, aanvoer |
 | `js/13d-scherm.js` · `js/13e-wereld.js` · `css/commandant.css` | Commandant, schermen: legerkaarten, opdrachtenbalk, Troepen, Opbouw en de kaart · Acties, Wereld en Overzicht |
@@ -86,7 +86,7 @@ npm test
 ```
 
 De tests (`tests/`) openen de echte pagina met CSP in Chromium: laden zonder fouten en zonder verzoeken naar andere sites,
-200 dagen spelen in alle speelstijlen, start in 1939, eigen spel, opslaan en laden als bestand, opschonen van geladen tekst en
+200 dagen spelen in alle speelstijlen, de vloot in elke speelstijl, start in 1939, eigen spel, opslaan en laden als bestand, opschonen van geladen tekst en
 beschadigde spellen, foutmelding bij een ontbrekende kaart, telefoonformaat, de opdrachten en de aanvalskans in Commandant,
 legers die op de kaart rijden en vechten (en rustig blijven als dat hoort), de kaartbestanden zelf (sluit alles aan, klopt elke
 naam en buur), oude spellen die naar de fijnere kaart verhuizen, de coalities en oorlogsplannen van de computerlanden, en
@@ -97,7 +97,7 @@ elke push (`.github/workflows/tests.yml`).
 ## Wat zit erin
 
 - **Speelstijlen**, te kiezen bij de start en in Menu → Instellingen:
-  - *Eenvoudig* (standaard): leger en productie lopen automatisch, jij kiest via Aanvallen, Diplomatie en Productie. Een adviesregel noemt steeds een goede zet.
+  - *Eenvoudig* (standaard): leger en productie lopen automatisch, jij kiest via Aanvallen, Diplomatie en Productie. Een adviesregel noemt steeds een goede zet, en je admiraal vaart zelf.
   - *Commandant*: jij maakt de plannen voor je legers. Zie hieronder.
   - *Klassiek* (onder Meer): de oude schermen, met alles in lijsten. De auto-generaal staat ook hier vanaf het begin aan; uitzetten kan in Overzicht.
 - **Commandant**, alles met tekens en figuren in plaats van tekst:
@@ -113,7 +113,8 @@ elke push (`.github/workflows/tests.yml`).
 - **Twee kaarten**: Europa (1010 provincies, 41 landen, met West-Rusland tot de Wolga, Turkije en Cyprus; de Krim hoort bij Oekraïne) en de wereld (2436 provincies, 175 landen). Een stad telt drie keer zo zwaar als platteland en een hoofdstad vijf keer: voor de overgave van een land, de bevolking, de fabrieken en de vredesconferentie. Elk land heeft een kleur die duidelijk verschilt van zijn buren; rivieren, steden, terrein en **oversteekplaatsen** (een stippellijn over zee, een streepje bij een smalle zeestraat) staan op de kaart.
 - **Kaartmodi** (toetsen 5–9): politiek, terrein, aanvoer, diplomatie, industrie. Minimap rechtsonder.
 - **Leger**: divisies uit bataljons (eigen ontwerpen), frontbreedte, aanvoer, ingraven, bunkers, luchtmacht met missiezones, parachutisten en mariniers.
-- **Generaal** (auto-generaal): voert het leger voor je. Hij trekt troepen samen voor een aanval, bewaakt de hoofdstad, breekt uit een omsingeling, belegert vestingen, stuurt niet meer troepen dan de vijand waard is en vecht ook vanuit het land van bondgenoten. Met *Positie* houd je divisies buiten zijn bereik. Zijn productie verdeelt hij over het leger, de luchtmacht en (in Commandant) de vloot: ook in vrede en voordat het leger vol is, met extra aandacht voor schepen zodra je een vijand of doelwit met een vloot hebt.
+- **Vloot**, in elke speelstijl: je schepen varen zichtbaar op zee en vechten om de zeeën (Noordzee, Het Kanaal, Oostzee…). Landen over zee kan alleen waar jouw kant minstens de helft van de zee beheerst, en dat geldt ook voor de vijand. Onderzeeboten vallen de handel aan, torpedobootjagers beschermen die. De admiraal kiest zelf waar hij vaart. In *Eenvoudig* tik je op *schepen* bovenaan om te zien wie de baas is op zee en om een schip bij te bouwen; in *Klassiek* en *Commandant* kun je een vloot ook zelf sturen.
+- **Generaal** (auto-generaal): voert het leger voor je. Hij trekt troepen samen voor een aanval, bewaakt de hoofdstad, breekt uit een omsingeling, belegert vestingen, stuurt niet meer troepen dan de vijand waard is en vecht ook vanuit het land van bondgenoten. Met *Positie* houd je divisies buiten zijn bereik. Zijn productie verdeelt hij over het leger, de luchtmacht en de vloot: ook in vrede en voordat het leger vol is, met extra aandacht voor schepen zodra je een vijand of doelwit met een vloot hebt.
 - **Tegenstanders met een plan**: elk land heeft per spel een karakter (aanvaller, verdediger of sluw). Het kiest een buur, trekt een maand lang zijn leger samen en valt aan als de kansen dan goed zijn. Wie te hard groeit, jij of een ander, krijgt een **coalitie** tegen zich: val je één lid aan, dan helpen de anderen, en worden ze sterk genoeg, dan slaan ze op dezelfde dag toe. Dat staat dertig dagen van tevoren in beeld. Een verdrag met een lid haalt het eruit.
 - **Vóór een aanval zie je wie er meedoet**: tik op een land en je ziet wie het helpt, welke buren boos worden, wie er al tegen vecht, wie jouw bondgenoten zijn en hoe sterk zij samen zijn te land, in de lucht en op zee. Op de kaart zijn helpers rood, boze buren oranje en jouw kant groen; de rest wordt donker.
 - **Diplomatie**: relaties, niet-aanvalsverdrag, doorgangsrecht, bondgenootschap (meevechten, te wapen roepen), lend-lease, fabrieken schenken, divisies uitlenen of schenken.

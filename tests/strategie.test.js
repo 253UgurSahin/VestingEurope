@@ -179,9 +179,9 @@ test('de generaal vergeet de luchtmacht en de vloot niet', async t => {
   const oorlog = await bouw('nl', 240, `G.just = {c:'gb', until:9999};`); assert.ok(oorlog.doel > nl.doel && oorlog.vloot[1] > nl.vloot[1], JSON.stringify([nl, oorlog]));
   // zonder kust geen schepen, en met te weinig divisies eerst het leger
   assert.deepEqual(await ev(`(()=>{ newGame('cz', 1); onGameLoaded(true); return [navDoel().d, deelMin(30), deelMin(10)]; })()`), [0, 9, 3]);
-  // Klassiek en Eenvoudig (geen marine): ook daar komen er jagers bij, terwijl het leger nog lang niet vol is
-  const kl = await ev(`(()=>{ ${zaad(2)}; SET.strat = false; newGame('nl', 1); onGameLoaded(true); const n = nat('nl'); let unit = 0, lucht = 0; for(let i = 0; i < 40; i++){ n.q = []; aiProduce('nl'); for(const q of n.q) ITEMS[q.k].kind === 'air' ? lucht++ : unit++; } return [unit, lucht]; })()`);
-  assert.ok(kl[1] >= 8 && kl[0] > kl[1], 'ongeveer een op de vier of vijf: ' + kl); assert.deepEqual(errors, []);
+  // Klassiek en Eenvoudig, met één rij voor alles: ook daar komen er jagers en schepen bij, terwijl het leger nog lang niet vol is
+  const kl = await ev(`(()=>{ ${zaad(2)}; SET.strat = false; newGame('nl', 1); onGameLoaded(true); const n = nat('nl'); let unit = 0, lucht = 0, schip = 0; for(let i = 0; i < 40; i++){ n.q = []; aiProduce('nl'); for(const q of n.q) ITEMS[q.k].kind === 'air' ? lucht++ : SHIPC[q.k] ? schip++ : unit++; } return [unit, lucht, schip]; })()`);
+  assert.ok(kl[1] >= 8 && kl[0] > kl[1], 'ongeveer een op de vier of vijf: ' + kl); assert.ok(kl[2] >= 3 && kl[2] < kl[0], 'ook schepen, maar minder dan divisies: ' + kl); assert.deepEqual(errors, []);
 });
 
 test('in elke speelstijl staat de generaal vanaf het begin aan, en in Klassiek blijft hij uit als jij hem uitzet', async t => {

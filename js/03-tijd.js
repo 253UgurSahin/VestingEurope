@@ -38,6 +38,7 @@ function moveUnits(d, kijk){   // kijk: alleen laten zien (gast online), niets b
     if(own !== u.c && !friendly(u.c, own)){
       if(kijk){ if(occ[nx]) continue; } else
       if(!atWar(u.c, own) || !dipBase(u.c, u.loc, own)){ u.path = []; u.prog = 0; continue; }   // geen oorlog, of geen uitvalsbasis (neutraal doorgangsland)
+      if(!kijk && navDicht(u.c, u.loc, nx)){ u.path = []; u.prog = 0; u.g = null; continue; }   // de vijand beheerst deze zee: niemand komt aan land, ook niet als de kust leeg is
       if(!kijk && (occ[nx] || (occF[nx] && occF[nx].some(f => atWar(u.c, f))))){
         // de route liep door eigen gebied dat onderweg verloren ging: niet blind aanvallen, de generaal plant opnieuw
         if(!u.man){ u.path = []; u.prog = 0; u.g = null; continue; }
@@ -96,8 +97,8 @@ function dailyTick(){
   airTick();
   battles();
   encircleTick();
-  if(G.navy && G.day % 2 === 0) navTick();   // strategische stand: marine
-  if(G.navy && stratOn() && G.day % 5 === 0) stratWarn();   // strategische stand: de generaal waarschuwt als iets niet kan
+  if(G.navy && G.day % 2 === 0) navTick();   // marine, in elke speelstijl
+  if(G.navy && G.day % 5 === 0) stratWarn();   // de generaal waarschuwt als iets niet kan
   if(G.res && stratOn() && alive(G.player)) resTick();   // strategische stand: onderzoek
   warEnds();
   if(G.over) return;
@@ -238,6 +239,7 @@ function complete(c, k, at){
     if(tgt){ const add = Math.min(1, slotFree(tgt)); G.fac[tgt] += FAB_ADD*add; where = ' · ' + plek(tgt) + ' (' + NF.format(facN(tgt)) + '/' + SLOTS[tgt] + ' plekken, +' + NF.format(FAB_ADD*add*0.6*yieldOf(tgt)) + ' productie per dag)'; }
     if(tgt) fxjBuilt(c, 'fab', tgt);
   }
+  else if(it.kind === 'ship'){ if(c === G.player) navAddShip(k); }
   else if(it.kind === 'tech'){ n.tech[it.tech] = Math.min(3, n.tech[it.tech] + 1); TPC[c] = null; }
   if(c === G.player){
     sfx('build');
@@ -416,7 +418,7 @@ function wijk(d, fall){
 // verloren divisies tellen voor de oorlogspunten van de winnaar en drukken de steun van de verliezer
 function kill(k, v){ const key = k + '>' + v; (G.kill ||= {})[key] = (G.kill[key] || 0) + 1; const n = G.nations[v]; if(n) n.ws = clamp(n.ws - 10 / Math.max(10*DIVF, armyCap(v)), 0, 100); }
 function canDrop(u, p){
-  return u.t === 'para' && !u.att && !u.path.length && (u.dropCd||0) <= G.day && atWar(u.c, G.ctrl[p]) && distKm(u.loc, p) <= PARA_KM && dipBase(u.c, u.loc, G.ctrl[p]) && (!G.navy || paraAir(u.c, p));   // ook door de lucht: een neutraal doorgangsland is geen uitvalsbasis
+  return u.t === 'para' && !u.att && !u.path.length && (u.dropCd||0) <= G.day && atWar(u.c, G.ctrl[p]) && distKm(u.loc, p) <= PARA_KM && dipBase(u.c, u.loc, G.ctrl[p]) && (!stratOn() || paraAir(u.c, p));   // ook door de lucht: een neutraal doorgangsland is geen uitvalsbasis
 }
 function doDrop(u, p){
   u.dropCd = G.day + 30;

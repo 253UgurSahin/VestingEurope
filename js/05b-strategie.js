@@ -238,7 +238,7 @@ function kijkH(c){
   if(K.boos.length) h += rij('y', 'agr', 'Wordt boos', namen(K.boos), 'Deze buren zijn daarna zo bang voor je dat ze een coalitie willen. Bij drie boze landen vallen ze samen aan. Oranje op de kaart.');
   if(K.al.length) h += rij('g', 'zwaard', 'Vecht er al tegen', namen(K.al), 'Deze landen zijn al in oorlog met ' + cname(c) + '. Groen op de kaart.');
   h += K.bond.length ? rij('g', 'verbond', 'Jouw bondgenoten', namen(K.bond), 'Bij een aanval van jou doen ze niet vanzelf mee. Je kunt ze te wapen roepen. Groen op de kaart.') : rij('n', 'verbond', 'Jij hebt geen bondgenoten', '');
-  let m = ''; for(const k in kijkKr){ if(k === 'zee' && !(G.navy && stratOn())) continue; const [f, i, nm] = kijkKr[k], a = tegen.reduce((s, x) => s + f(x), 0), b = f(me); if(!a && !b) continue; const r = a/Math.max(b, k === 'land' ? 1 : .5);
+  let m = ''; for(const k in kijkKr){ if(k === 'zee' && !G.navy) continue; const [f, i, nm] = kijkKr[k], a = tegen.reduce((s, x) => s + f(x), 0), b = f(me); if(!a && !b) continue; const r = a/Math.max(b, k === 'land' ? 1 : .5);
     m += '<span class="' + (r < .7 ? 'g' : r < 1.15 ? 'y' : 'r') + '" title="' + esc(nm + ': ' + (tegen.length > 1 ? 'zij samen zijn ' : cname(c) + ' is ') + NF.format(Math.round(10*r)/10) + '× zo sterk als jij') + '">' + ic(i) + (r > 9.9 ? '10+' : NF.format(Math.round(10*r)/10)) + '×</span>'; }
   return '<div class="kijk">' + h + '<div class="kjr m"><b>' + (tegen.length > 1 ? 'Zij samen' : 'Hun kracht') + '</b>' + m + '</div></div>';
 }

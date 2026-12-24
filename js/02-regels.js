@@ -64,6 +64,8 @@ for(const i2 of [0, 1, 2]) ITEMS['p' + i2] = {kind:'unit', get name(){ return G 
 for(const t in AIR) ITEMS[t] = {name:AIR[t].name, pp:AIR[t].pp, kind:'air'};
 ITEMS.rocket = {name:'Raket', pp:150, kind:'rocket'};
 ITEMS.fab = {name:'Fabriek', pp:200, kind:'fab'};
+const SHIPC = {dd:24, sub:20, cr:55, bb:140}, SCHIP = {dd:'Torpedobootjager', sub:'Onderzeeboot', cr:'Kruiser', bb:'Slagschip'};   // schepen: wat ze kosten (de marine zelf staat in 13)
+for(const t in SHIPC) ITEMS[t] = {name:SCHIP[t], pp:SHIPC[t], kind:'ship'};
 ITEMS.nuke = {name:'Kernbom', pp:1200, kind:'nuke'};   // kan pas na het atoomproject (zie het blok kernwapen)
 const FAB_ADD = 1.5;   // één fabriek = 1,5 capaciteit = +0,9 productie per dag
 /* ---- bouwplekken (zoals HOI4): elke provincie heeft een vast aantal plekken voor fabrieken.

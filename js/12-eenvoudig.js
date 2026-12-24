@@ -79,7 +79,9 @@ function ezFoe(c){
   if(EZ.foeD !== G.day || EZ.foeG !== G || EZ.foeW !== WARV + ':' + CTRLV + ':' + DIPV){ EZ.foeD = G.day; EZ.foeG = G; EZ.foeW = WARV + ':' + CTRLV + ':' + DIPV; EZ.foe = {}; }
   if(EZ.foe[c]) return EZ.foe[c];
   const me = G.player, m = aanvalKijk(c).mee, gp = m.length && m[0][0] === (G.prot && G.prot[c]) ? m[0][0] : null, vl = m.map(q => q[0]).filter(x => x !== gp);
-  return EZ.foe[c] = [(armyPow(c) + (gp ? armyPow(gp) : 0) + vl.reduce((s, x) => s + VB_TROUW[G.diff]*armyPow(x), 0)) / ezPow(me) * (ezLandNb(c) ? 1 : 1.4), gp, vl];
+  const zk = ezLandNb(c) ? null : zeeKans(c), zd = zk != null && zk < 0.5;   // alleen over zee, en hun vloot is sterker: zonder schepen kom je er niet
+  const r = (armyPow(c) + (gp ? armyPow(gp) : 0) + vl.reduce((s, x) => s + VB_TROUW[G.diff]*armyPow(x), 0)) / ezPow(me) * (ezLandNb(c) ? 1 : 1.4);
+  return EZ.foe[c] = [zd ? Math.max(1.2, r*1.3) : r, gp, vl, zd];
 }
 const ezLight = r => r < 0.7 ? ['g', 'zwakker dan jij'] : r < 1.15 ? ['y', 'even sterk als jij'] : ['r', 'sterker dan jij'];
 // mag je land c aanvallen? '' = ja, anders de reden in gewone taal
@@ -234,7 +236,13 @@ const EZB = [
   ['fi', 'Jagers', 'Luchtdekking boven het front.'],
   ['fab', 'Fabriek', 'Verhoogt je productie.']
 ];
-const EZQN = {inf:'Infanterie', mot:'Gemotoriseerde infanterie', tank:'Pantser', art:'Artillerie', mar:'Mariniers', para:'Parachutisten', aa:'Luchtafweer', fi:'Jagers', cas:'Grondaanvalsvliegtuigen', bo:'Bommenwerpers', fab:'Fabriek', rocket:'Raket', nuke:'Kernbom', tech:'Betere uitrusting'};
+const EZV = [
+  ['dd', 'Torpedobootjager', 'Snel klaar. Beschermt je handel tegen onderzeeboten.'],
+  ['sub', 'Onderzeeboot', 'Valt de handel van de vijand aan: die produceert dan minder.'],
+  ['cr', 'Kruiser', 'De kern van je vloot.'],
+  ['bb', 'Slagschip', 'Duur, maar beslist zeeslagen.']
+];
+const EZQN = {inf:'Infanterie', mot:'Gemotoriseerde infanterie', tank:'Pantser', art:'Artillerie', mar:'Mariniers', para:'Parachutisten', aa:'Luchtafweer', fi:'Jagers', cas:'Grondaanvalsvliegtuigen', bo:'Bommenwerpers', fab:'Fabriek', dd:SCHIP.dd, sub:SCHIP.sub, cr:SCHIP.cr, bb:SCHIP.bb, rocket:'Raket', nuke:'Kernbom', tech:'Betere uitrusting'};
 const ezQKind = k => { const it = ITEMS[k]; return !it ? 'inf' : it.kind === 'tech' ? 'tech' : it.kind === 'unit' ? domOfKey(k) : k; };
 function ezBuildKey(k){ if(ITEMS[k].kind !== 'unit' || !G.tmpl) return k; for(let i = 0; i < G.tmpl.length; i++) if(domOf(G.tmpl[i].comp) === k) return 'p' + i; return k; }
 function ezCanBuild(k){   // '' = mag, anders waarom niet
@@ -242,12 +250,13 @@ function ezCanBuild(k){   // '' = mag, anders waarom niet
   if(n.q.length >= 10) return 'De productie zit vol. Wacht tot er iets klaar is.';
   if(kind === 'unit' && ezDivs() + unitsQueued(me) >= armyCap(me)) return 'Je legerlimiet is bereikt. Meer grondgebied verhoogt de limiet.';
   if(kind === 'air'){ let a = ACNT[me] || 0; for(const q of n.q) if((ITEMS[q.k] || {}).kind === 'air') a++; if(a >= airCap(me)) return 'Je luchtmachtlimiet is bereikt. Meer fabrieken verhogen de limiet.'; }
+  if(kind === 'ship' && !navCoast(me).length) return 'Je hebt geen kust, dus ook geen haven.';
   if(k === 'fab' && fabSpots(me) <= 0) return 'Er zijn geen bouwplekken meer vrij. Meer grondgebied geeft nieuwe plekken.';
   return '';
 }
 const ezBuildDays = k => Math.max(1, Math.ceil(itemCost(G.player, ezBuildKey(k)) / Math.max(0.1, nat(G.player).ppd)));
 function ezBuild(k){
-  const n = nat(G.player), why = ezCanBuild(k), row = EZB.find(b => b[0] === k);
+  const n = nat(G.player), why = ezCanBuild(k), row = EZB.concat(EZV).find(b => b[0] === k);
   if(!row) return;
   if(why){ ezMsg(why, ''); return; }
   n.q.unshift({k:ezBuildKey(k), p:0, ez:1}); qSig = null;
@@ -287,6 +296,8 @@ function ezAdvice(){
       if(d.keep.length) return {t:'De oorlog met ' + ezNm(e) + ' zit vast. Sluit vrede: jij krijgt ' + ezGb(d.keep.length) + '.', b:'Sluit vrede', a:'deal:keep:' + e};
       if(d.white) return {t:'De oorlog met ' + ezNm(e) + ' zit al lang vast. Overweeg vrede.', b:'Sluit vrede', a:'deal:white:' + e};
     }
+    { const zd = zeeDicht()[0]; if(zd){ const k = schipKies(vlootNu(n.q)), bezig = n.q.some(q => SHIPC[q.k]), t = 'Je troepen kunnen nog niet landen in ' + ezNm(zd) + ': hun vloot is sterker.';
+      return bezig || ezCanBuild(k) ? wait(t + (bezig ? ' Er is een schip in aanbouw.' : '')) : {t:t + ' Bouw schepen.', b:'Bouw een schip', a:'build:' + k}; } }
     const us = UBY[me] || []; let hp = 0; for(const u of us) hp += u.hp;
     if(us.length && hp / us.length < 55 && !busy && !ezCanBuild('inf')) return {t:'Je divisies zijn verzwakt. Bouw versterkingen.', b:'Bouw infanterie', a:'build:inf'};
     const ws = ezWarState(top);
@@ -418,8 +429,9 @@ function ezTopR(){
   ezPut(ch[0], 'me', ezFlag(me) + '<b>' + ezNm(me) + '</b>');
   ezPut(ch[1], 'goal', '<div class="ez-goalbar" role="progressbar" aria-label="Hoe dicht je bij de overwinning bent" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pc + '"><i style="width:' + pc + '%"></i></div>'
     + '<span class="ez-goaltxt">' + (G.total ? 'Totale overwinning: heel ' + ezMapNm() + ' is van jou' : G.won ? 'Gewonnen. Je kunt doorspelen.' : '<b>' + ezShare() + '%</b> van ' + ezMapNm() + ' · doel <b>' + ezGoal() + '%</b>') + '</span>');
-  const divs = ezDivs(), fabs = Math.round(slotTot(me)[0]);
-  ezPut(ch[2], 'stats', '<span class="ez-stat">' + ezIc('leger') + '<b>' + divs + '</b><small>' + (divs === 1 ? 'divisie' : 'divisies') + '</small></span><span class="ez-stat">' + ezIc('fab') + '<b>' + fabs + '</b><small>' + (fabs === 1 ? 'fabriek' : 'fabrieken') + '</small></span>');
+  const divs = ezDivs(), fabs = Math.round(slotTot(me)[0]), ships = Math.round(shipN(vlootNu()));
+  ezPut(ch[2], 'stats', '<span class="ez-stat">' + ezIc('leger') + '<b>' + divs + '</b><small>' + (divs === 1 ? 'divisie' : 'divisies') + '</small></span><span class="ez-stat">' + ezIc('fab') + '<b>' + fabs + '</b><small>' + (fabs === 1 ? 'fabriek' : 'fabrieken') + '</small></span>'
+    + (ships || navCoast(me).length ? '<button type="button" class="ez-stat ez-vst' + (UI.ezSheet === 'vloot' ? ' on' : '') + '" data-eza="sheet:vloot" title="Je vloot: waar ligt hij, en hoe sterk is hij?" aria-label="Vloot: ' + ships + (ships === 1 ? ' schip' : ' schepen') + '">' + ezIc('vloot') + '<b>' + ships + '</b><small>' + (ships === 1 ? 'schip' : 'schepen') + '</small></button>' : ''));
   ezPut(ch[3], 'date', '<b>Dag ' + Math.floor(G.day) + '</b><small>jaar ' + (Math.floor(G.day / 365) + 1) + '</small>');
   ezPut(ch[4], 'clock', '<button type="button" class="kbtn big ez-play ' + (run ? 'gold' : 'go ez-blink') + '" data-eza="play" aria-label="' + (run ? 'Pauze: zet de tijd stil' : 'Start: laat de tijd lopen') + '">' + ezIc(run ? 'pauze' : 'speel') + '<span>' + (run ? 'Pauze' : 'Start') + '</span></button>'
     + '<span class="ez-spds" role="group" aria-label="Snelheid">' + [1, 2, 3, 4].map(v => '<button type="button" class="kbtn ez-spd ' + (G.speed === v ? 'gold' : 'ghost') + '" data-eza="spd:' + v + '" aria-pressed="' + (G.speed === v) + '" title="Snelheid ' + v + ' (toets ' + v + ')" aria-label="Snelheid ' + v + '">' + v + '×</button>').join('') + '</span>'
@@ -472,6 +484,7 @@ function ezxTags(c){   // kleine tekens: oorlog, bondgenoot, verdrag, doorgang, 
   const g = G.prot && G.prot[c]; if(g && CN[g] && alive(g) && g !== me) tag('schild', 'warn', 'Gegarandeerd door ' + cname(g) + ': een aanval betekent ook oorlog met ' + cname(g));
   const vb = bondVan(c); if(vb && vb.t === me && !atWar(me, c)) tag('verbond', 'war', bondTeken(c)[2]);
   else if(G.aiJust && G.aiJust[c] != null && !atWar(me, c)) tag('agr', 'war', cname(c) + ' bereidt een aanval op jou voor' + (G.aiJust[c] > G.day ? ' (nog ' + ezDays(Math.ceil(G.aiJust[c] - G.day)) + ')' : ''));
+  if(!atWar(me, c) && ezReach(c) && ezFoe(c)[3]) tag('vloot', 'warn', 'Alleen over zee te bereiken, en hun vloot is sterker: bouw eerst schepen'); else if(atWar(me, c) && zeeDicht().includes(c)) tag('vloot', 'war', 'Landen kan nog niet: hun vloot is sterker. Bouw schepen');
   if(ezG().atk === c) tag('tijd', 'warn', 'Aanval in voorbereiding: begint over ' + ezAtkLeft(c) + ' d');
   else if(genCfg().prep === c && !atWar(me, c)) tag('gen', 'warn', 'Je leger staat klaar aan deze grens');
   return T.join('');
@@ -583,9 +596,11 @@ function ezSheetH(){
       return '<button type="button" class="ez-tile' + (why ? ' off' : '') + '" data-eza="build:' + key + '" aria-disabled="' + !!why + '" title="' + esc(why || txt) + '">' + ezIc(key) + '<b>' + nm + '</b><small>' + (why ? '<span>' + esc(why) + '</span>' : ezIc('tijd') + ezBuildDays(key) + ' d') + '</small></button>'; }).join('');
     let acc = 0;
     const q = n.q.slice(0, 4).map(it => { acc += itemCost(me, it.k) - it.p; const kd = ezQKind(it.k); return '<span class="ez-qi">' + ezIc(kd === 'tech' ? 'tech' : kd) + '<span>' + (EZQN[kd] || 'Bestelling') + '<small>' + (it.wait ? 'wacht' : 'nog ' + ezDays(Math.max(1, Math.ceil(acc / Math.max(0.1, n.ppd))))) + '</small></span></span>'; }).join('');
-    return head(ezIc('hamer'), 'Productie') + tip('Extra bestelling; de rest loopt automatisch.') + '<div class="ez-tiles">' + tiles + '</div>'
+    const sn = Math.round(shipN(vlootNu())), schip = navCoast(me).length ? '<button type="button" class="ez-tile" data-eza="sheet:vloot" title="Kies zelf een schip">' + ezIc('vloot') + '<b>Schepen</b><small>je hebt er ' + sn + '</small></button>' : '';
+    return head(ezIc('hamer'), 'Productie') + tip('Extra bestelling; de rest loopt automatisch.') + '<div class="ez-tiles">' + tiles + schip + '</div>'
       + '<div class="ez-q"><b>Nu in de maak</b>' + (q || '<span class="ez-qi"><span>Nog niets</span></span>') + '</div>';
   }
+  if(k === 'vloot') return head(ezIc('vloot'), 'Vloot') + ezVlootH(tip);
   if(k === 'help'){
     const row = (icon, t, x) => '<div class="ez-land">' + icon + '<div class="ez-lt"><b>' + t + '</b><span>' + x + '</span></div></div>';
     return head(ezIc('vraag'), 'Uitleg') + '<div class="ez-list">'
@@ -594,12 +609,31 @@ function ezSheetH(){
       + row(ezIc('zwaard'), 'Aanvallen', 'Kies een buurland. Na de voorbereiding voert de generaal de aanval uit. Groen is zwakker dan jij, rood is sterker.')
       + row(ezIc('vrede'), 'Diplomatie', 'Een niet-aanvalsverdrag voorkomt een aanval. Een bondgenoot vecht mee als je in oorlog bent.')
       + row(ezIc('hamer'), 'Productie', 'Divisies en fabrieken worden automatisch gebouwd. Via Productie bestel je iets extra.')
+      + row(ezIc('vloot'), 'Vloot', 'Je admiraal kiest zelf waar je schepen varen. Landen over zee kan alleen waar jouw vloot sterker is.')
       + row(ezIc('prov'), 'De kaart', 'Tik op een land voor de mogelijkheden. Sleep om de kaart te verschuiven.')
       + row('<span class="ez-minigen">' + EZ_GEN + '</span>', 'Je generaal', 'Toont steeds een aanbevolen zet. De knop voert die direct uit.')
       + '</div><div class="ez-acts"><button type="button" class="kbtn" data-eza="tut:again">Uitleg opnieuw</button><button type="button" class="kbtn ghost" data-eza="log">Logboek</button><button type="button" class="kbtn ghost" data-eza="home">Naar mijn land</button><button type="button" class="kbtn ghost" data-eza="menu">Menu</button></div>';
   }
   if(k.startsWith('land:')){ const c = k.slice(5); if(!CN[c]) return ''; return head(ezFlag(c, 1), ezNm(c)) + ezLandH(c); }
   return '';
+}
+
+// jouw vloot: waar ligt hij, wie is er de baas op zee, en een schip bijbestellen. De admiraal vaart zelf
+function ezVlootH(tip){
+  const me = G.player, Z = navZones(), en = enemiesOf(me), naam = id => esc(Z[id].nm.replace('Zee bij ', '')), T = ['bb', 'cr', 'dd', 'sub'], sl = G.navS || [0, 0]; if(!ZP) navCalc(); figInit();
+  if(!navCoast(me).length) return tip('Je hebt geen kust. Verover land aan zee, dan kun je schepen bouwen.');
+  const fl = G.fleets.map(f => '<button type="button" class="ez-land ez-vl" data-eza="zee:' + f.id + '" title="Toon op de kaart">' + figH(T.find(t => f.ships[t] >= 0.5) || 'dd') + '<span class="ez-lt"><b>' + esc(f.nm) + '</b><span>' + (f.zone != null && Z[f.zone] ? esc(Z[f.zone].nm) : 'In de haven') + '</span></span><span class="ez-vn">' + T.filter(t => f.ships[t] >= 0.5).map(t => '<i title="' + NSHIP[t][0] + '">' + ezIc(t) + Math.round(f.ships[t]) + '</i>').join('') + '</span></button>').join('');
+  // in oorlog: per zee voor je kust wie er sterker is. In vrede: de vloten om je heen
+  let h = ''; if(en.length){
+    for(const z of Z){ const {A, X} = seaSides(z.id); if(X < 0.5 || !(ZP.zw[me] && ZP.zw[me].has(z.id)) && !G.fleets.some(f => f.zone === z.id)) continue; const s = A/(A + X);
+      h += '<div class="ez-zee"><span>' + naam(z.id) + '</span><div class="ez-zb"><i style="width:' + pct(s) + '%"></i></div><b class="' + (s >= 0.5 ? 'g' : 'r') + '">' + (s >= 0.5 ? 'jij bent sterker' : 'vijand is sterker') + '</b></div>'; }
+    if(Math.round(sl[0]) + Math.round(sl[1])) h += '<p class="ez-p">Gezonken: <b>' + Math.round(sl[1]) + '</b> van de vijand, <b>' + Math.round(sl[0]) + '</b> van jou.</p>';
+  } else {
+    const jij = shipPow(vlootNu()), L = [...new Set([...ezNbrs(), ...(ZP.zw[me] ? [...ZP.zw[me]] : []).flatMap(id => [...Z[id].ps].map(p => G.ctrl[p]))])].filter(c => c !== me && G.navy[c] && alive(c) && shipN(G.navy[c]) >= 1).sort((a, b) => shipPow(G.navy[b]) - shipPow(G.navy[a])).slice(0, 5), m = Math.max(jij, ...L.map(c => shipPow(G.navy[c])), 1);
+    h = [me, ...L].sort((a, b) => (b === me ? jij : shipPow(G.navy[b])) - (a === me ? jij : shipPow(G.navy[a]))).map(c => { const s = c === me ? jij : shipPow(G.navy[c]), n = Math.round(c === me ? shipN(vlootNu()) : shipN(G.navy[c])); return '<div class="ez-zee' + (c === me ? ' ik' : '') + '"><span>' + ezFlag(c) + ezNm(c) + '</span><div class="ez-zb n"><i style="width:' + pct(s/m) + '%;background:' + colorOf(c) + '"></i></div><b>' + n + (n === 1 ? ' schip' : ' schepen') + '</b></div>'; }).join('');
+  }
+  const tl = EZV.map(([k, nm, txt]) => { const why = ezCanBuild(k); return '<button type="button" class="ez-tile' + (why ? ' off' : '') + '" data-eza="build:' + k + '" aria-disabled="' + !!why + '" title="' + esc(why || txt) + '">' + figH(k) + '<b>' + nm + '</b><small>' + (why ? '<span>' + esc(why) + '</span>' : ezIc('tijd') + ezBuildDays(k) + ' d') + '</small></button>'; }).join('');
+  return tip(en.length ? 'Landen over zee kan alleen waar jij sterker bent.' : 'Je admiraal vaart zelf en bouwt de vloot langzaam op.') + (fl ? '<div class="ez-list">' + fl + '</div>' : '<p class="ez-p">Je hebt nog geen schepen.</p>') + (h ? '<b class="ez-vk">' + (en.length ? 'Wie is de baas op zee?' : 'Vloten om je heen') + '</b>' + h : '') + '<b class="ez-vk">Schip bijbouwen</b><div class="ez-tiles ez-vt">' + tl + '</div>';
 }
 
 /* ---- knoppen, kaart en toetsen ---- */
@@ -620,6 +654,7 @@ function ezAct(a){
   else if(k === 'atk'){ ezAttack(v); if(ezG().atk === v || atWar(me, v)) UI.ezSheet = null; }
   else if(k === 'stop') ezStop(v, true);
   else if(k === 'prep'){ const g = genCfg(); if(CN[v] && !atWar(me, v)){ g.prep = g.prep === v ? null : v; if(g.prep){ nat(me).auto = true; ezMsg('Opmars naar de grens met ' + cname(v) + '.', 'good'); } else ezMsg('Opmars gestopt.', ''); } }
+  else if(k === 'zee'){ const f = G.fleets.find(x => x.id === +v), z = f && navZones()[f.zone]; if(z){ navGrid(); tweenView(z.lx ?? z.x, z.ly ?? z.y, Math.min(V.k, .3/kz(1))); } }
   else if(k === 'fr') ezFriend(v);
   else if(k === 'help') ezHelp(v || null);
   else if(k === 'build') ezBuild(v);
@@ -807,6 +842,9 @@ const EZ_SAY = [
   [/^Bijna: nog (\d+) provincies.*$/, 'Bijna gewonnen: nog $1 provincies nodig.'],
   [/^Nieuwe fabriek/, 'Nieuwe fabriek gereed.'],
   [/^(Jagers|Grondaanval|Bommenwerpers) gereed/, 'Nieuw eskader gereed.'],
+  [/^(Torpedobootjager|Onderzeeboot|Kruiser|Slagschip) gereed/, 'Nieuw schip voor je vloot: $1.'],
+  [/^(\d+e Vloot|Onderzeedienst) is vernietigd$/, 'Je bent een vloot kwijt: $1.'],
+  [/^(\d+e Vloot|Onderzeedienst)(:| opgericht)/, null],
   [/ontwikkeld$/, 'Onderzoek afgerond: betere uitrusting.'],
   [/ gereed( ·|$)/, 'Nieuwe divisie gereed.'],
   [/geïntegreerd/, 'Veroverd gebied is geïntegreerd: je legerlimiet stijgt.'],

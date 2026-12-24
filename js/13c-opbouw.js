@@ -10,7 +10,7 @@ const ECO = {leger:[0.8, 0.12, 0.08, 'leger', 'Leger'], mix:[0.6, 0.25, 0.15, 'b
 const RQ_D = {inf:10, art:14, mot:14, tank:18, mar:16, para:16, aa:12, fi:14, cas:16, bo:20, dd:12, sub:12, cr:22, bb:45, rocket:14, nuke:60};
 const rqDur = k => (RQ_D[k] || 12)/(BAT[k] ? DIVF : 1);   // minstens zoveel dagen per stuk
 const RQ_G = [['leger', ['inf', 'art', 'tank', 'mot', 'mar', 'para', 'aa']], ['fi', ['fi', 'cas', 'bo']], ['vloot', ['dd', 'sub', 'cr', 'bb']], ['rocket', ['rocket', 'nuke']]];
-const SHIPC = {dd:24, sub:20, cr:55, bb:140}, RQ_MAX = 40, BQ_MAX = 40;
+const RQ_MAX = 40, BQ_MAX = 40;
 const BLD = {fab:{nm:'Fabriek', d:22, ic:'fab', o3:'fabriek', tip:'+0,9 productie per dag'}, weg:{nm:'Wegen', d:8, ic:'prov', o3:'weg', tip:'Sneller rijden en meer aanvoer'},
   bun:{nm:'Bunker', d:10, ic:'bunker', o3:'bunker2', tip:'+20% verdediging per niveau'}, rad:{nm:'Radar', d:14, ic:'aa', o3:'radar', tip:'Ziet offensieven eerder, jagers in de buurt +15%'},
   veld:{nm:'Vliegveld', d:16, ic:'fi', o3:'vliegveld', tip:'Plaats voor 3 eskaders extra'}};
@@ -84,7 +84,7 @@ function rqAuto(){
   for(const x of G.rq){ const kd = rqKind(x.k); if(kd === 'unit'){ cnt[x.k] = (cnt[x.k] || 0) + 1; nu++; } else if(kd === 'air'){ w[x.k]++; na++; } }
   let eAir = 0; for(const e of war) eAir += ACNT[e] || 0;
   const sea = war.length > 0 && owned(me).some(p => ADJ[p].some(n => SEA.has(ek(p, n)) && atWar(me, G.ctrl[n])));
-  const S = nat(me).deel ||= {}, V0 = {dd:0, sub:0, cr:0, bb:0}, krap = deelKrap(me), zee = G.navy && !krap ? navDoel() : null; if(zee){ for(const F of G.fleets) for(const t in V0) V0[t] += F.ships[t] || 0; for(const x of G.rq) if(V0[x.k] != null) V0[x.k]++; }
+  const S = nat(me).deel ||= {}, V0 = vlootNu(G.rq), krap = deelKrap(me), zee = G.navy && !krap ? navDoel() : null;
   for(let i = 0; i < 2 && G.rq.filter(x => !x.w).length < 2; i++){
     let k = null; const T = airTarget(me, nu, war, eAir, f), wantAir = na < airCap(me) ? w.fi < T.fi ? 'fi' : w.cas < T.cas ? 'cas' : w.bo < T.bo ? 'bo' : null : null;
     const L = nu < armyCap(me) ? ['land'] : []; if(!L.length || nu >= deelMin(armyCap(me))){ if(wantAir) L.push('lucht'); if(zee && shipPow(V0) < zee.d) L.push('zee'); } if(!L.length) break;
@@ -93,7 +93,7 @@ function rqAuto(){
       const want = {inf:0.42, art:0.2, tank:f >= 3 ? 0.16 : 0.04, mot:f >= 4 ? 0.09 : 0.03, aa:eAir > 2 ? 0.06 : 0.02, mar:sea ? 0.12 : 0, para:f >= 5 ? 0.05 : 0}; let bd = -1; for(const t in want){ const d = want[t] - (cnt[t] || 0)/Math.max(1, nu); if(d > bd){ bd = d; k = t; } }
       cnt[k] = (cnt[k] || 0) + 1; nu++;
     } else if(wat === 'lucht'){ k = wantAir; w[k]++; na++; }
-    else { k = V0.dd < 2*V0.cr + 2 ? 'dd' : V0.sub < V0.dd*0.6 ? 'sub' : nat(me).ppd >= 7 && V0.bb < V0.cr*0.3 - 0.5 ? 'bb' : 'cr'; V0[k]++; }
+    else { k = schipKies(V0); V0[k]++; }
     deelGeef(S, wat, rqCost(k), wat === 'zee' && zee.slag ? DEEL.slag : wat === 'lucht' && krap ? DEEL.krap : wat === 'lucht' && w.fi*2 < T.fi ? DEEL.nood : 0); G.rq.push({k, a:null, p:0, x:1});
   }
 }

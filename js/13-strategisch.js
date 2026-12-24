@@ -56,7 +56,7 @@ function genMul(u, att, p){
   if(g.tr === 'ber' && p && (TER[p] === 'm' || TER[p] === 'h')) m += 0.15;
   return m;
 }
-/* ---- strategische stand: marine ----
+/* ---- marine, in elke speelstijl ----
    De zee is verdeeld in zeegebieden (zeeroutes die dicht bij elkaar liggen). Elk land heeft een vloot (torpedobootjagers, kruisers,
    slagschepen, onderzeeboten); jouw schepen zitten in vloten met een admiraal. Wie in een zeegebied sterker is (schepen plus vliegtuigen
    in de buurt), heeft overwicht: landingen en oversteken daar gaan beter (of slechter). Onderzeeboten vallen konvooien aan en kosten
@@ -66,6 +66,10 @@ const ADM_TR = {agr:['Agressief', '+15% in zeeslagen', 'zwaard'], kon:['Konvooij
 const NMODE = {auto:['Auto', 'De admiraal kiest zelf zeegebied en taak', 'gen'], sup:['Overwicht', 'Vecht om het zeegebied: dekt landingen en oversteken', 'zwaard'], raid:['Konvooien', 'Onderzeeboten vallen vijandelijke konvooien aan', 'sub'], esc:['Escorte', 'Beschermt je eigen konvooien in al je zeegebieden', 'schild']};
 const ADM_NM = ['Doorman', 'Van Ghent', 'Tromp', 'Evertsen', 'De Ruyter', 'Kortenaer', 'Helfrich', 'Karel', 'Van Galen', 'Piet Hein', 'Banckert', 'Van Speijk'];
 const NAV_MUL = {ru:0.7, tr:0.8, gb:3, gbr:3, usa:2.4, jpn:2.6, fr:1.5, fra:1.5, it:1.4, ita:1.4, de:0.7, deu:0.7, su:0.6, rus:0.6, nl:1.3, nld:1.3, es:0.9, esp:0.9};
+// de namen van de zeeën, in de volgorde waarin navZones ze maakt. Verandert de kaart en klopt het aantal niet meer, dan heet een zee naar de landen eromheen
+const ZEENM = {
+  europe:'Noorse Zee|Het Kanaal|Noordzee|Oostzee|Finse Golf|Tyrreense Zee|Ierse Zee|Ionische Zee|Ligurische Zee|Egeïsche Zee|Dardanellen|Balearische Zee|Straat van Otranto|Adriatische Zee|Zwarte Zee|Levantijnse Zee|Botnische Golf|Oostelijke Zwarte Zee|Hebridenzee',
+  world:'Kust van Cabinda|Ionische Zee|Straat van Hormuz|Perzische Golf|Río de la Plata|Straat Magellaan|Bahamazee|Suluzee|Saint Lawrencebaai|Lincolnzee|Baffinbaai|Golf van Tonkin|Straat van Taiwan|Bodensee|Kust van Chili|Ivoorkust|Golf van Guinee|Venezolaanse kust|Mosquitokust|Windward Passage|Straat van Yucatán|Levantijnse Zee|Oostzee|Straat van Aden|Zee van Alborán|Rode Zee|Finse Golf|Botnische Golf|Fijizee|Het Kanaal|Ligurische Zee|Ierse Zee|Oostelijke Zwarte Zee|Kust van Senegal|Egeïsche Zee|Kust van Guyana|Floreszee|Straat van Bali|Straat Soenda|Molukse Zee|Straat Malakka|Javazee|Palkstraat|Sjatt al-Arab|Straat Tsushima|Straat Tsugaru|Golf van Martaban|Kust van Mauritanië|Golf van Fonseca|Straat Cook|Baai van Plenty|Golf van Oman|Mindanaozee|Visayaszee|Bismarckzee|Bougainvillezee|Zee van Azov|Witte Zee|Tataarse Sont|Beringzee|Zuidelijke Rode Zee|Salomonszee|Golf van Thailand|Kust van Trinidad|Straat van Zanzibar|Baai van Apalachee|Vanuatuzee|Samoazee|Kust van Angola|Noordelijke Tasmanzee|Westelijke Koraalzee|Tasmanzee|Zuidelijke Tasmanzee|Midden-Tasmanzee|Golf van Papoea|Straat Torres|Koraalzee|Timorzee|Zuidelijke Oceaan|Oostelijke Timorzee|Arafurazee|Golf van Bengalen|Zwarte Zee|Sargassozee|Golf van Honduras|Kust van Brazilië|Zuidelijke Zuid-Chinese Zee|Kust van Oregon|Labradorzee|Straat Luzon|Oost-Chinese Zee|Gele Zee|Paraceleilanden|Zuid-Chinese Zee|Spratly-eilanden|Kust van Peru|Caribische Zee|Golf van Panama|Noordelijke Straat Mozambique|Kust van Tanzania|Kaapverdische Zee|Straat Denemarken|Groenlandzee|Irmingerzee|Balearische Zee|Straat van Gibraltar|Noord-Fijizee|Oostelijke Salomonszee|Nieuw-Caledonische Zee|Oostelijke Koraalzee|Noordzee|Libische Zee|Jamaicazee|Indische Oceaan bij Broome|Andamanse Zee|Oost-Indische Oceaan|Straat Makassar|Westelijke Javazee|Arabische Zee|Japanse Zee|Filipijnenzee|Noordelijke Japanse Zee|Zee bij Cambodja|Golf van Sidra|Mascarenenzee|Straat Mozambique|Zuidelijke Straat Mozambique|Golf van Mexico|Zuidelijke Golf van Bengalen|Kust van Natal|Norfolkzee|Zuidelijke Norfolkzee|Louisiadezee|Noordelijke Rode Zee|Golf van Aden|Baai van Campeche|Noordwest-Atlantische Oceaan|Straat Karimata|Ceramzee|Kaapverdische Eilanden|Bass Straat|Noord-Atlantische Oceaan|Zuid-Atlantische Oceaan|Stille Oceaan|Argentijnse Zee|Straat Hudson|Golf van Maine|Bohaizee|Kust van Guinee|Golf van Californië|Barentszzee|Oostelijke Stille Oceaan|Geelvinkbaai'};
 let NZ = null, NZ_MAP = null, NZOF = new Map(), NZNEAR = {}, ZP = null;
 const shipPow = s => (s.dd || 0) * 1 + (s.cr || 0) * 2.5 + (s.bb || 0) * 6 + (s.sub || 0) * 1.5;
 const shipN = s => (s.dd || 0) + (s.cr || 0) + (s.bb || 0) + (s.sub || 0);
@@ -82,7 +86,8 @@ function navZones(){
     for(const p of [r[0], r[1]]){ z.ps.add(p); z.cs[P[p].c] = (z.cs[P[p].c] || 0) + 1; }
     NZOF.set(ek(r[0], r[1]), z.id);
   });
-  for(const z of NZ) z.nm = 'Zee bij ' + Object.entries(z.cs).sort((a, b) => b[1] - a[1]).slice(0, 2).map(e => CN[e[0]] ? cname(e[0]) : e[0]).join(' en ');
+  const eigen = (ZEENM[MAPNAME] || '').split('|');
+  for(const z of NZ) z.nm = eigen.length === NZ.length ? eigen[z.id] : 'Zee bij ' + Object.entries(z.cs).sort((a, b) => b[1] - a[1]).slice(0, 2).map(e => CN[e[0]] ? cname(e[0]) : e[0]).join(' en ');
   return NZ;
 }
 // zeegebied het dichtst bij een provincie (voor vliegtuigen), binnen 650 km
@@ -96,10 +101,14 @@ const navCoast = c => navZones().filter(z => { for(const p of z.ps) if(G.ctrl[p]
 // Vijanden, en landen waar je een oorlogsdoel of een aanvalsplan tegen hebt, tellen samen: daar wil je overwicht. {d:kracht, slag:is er zo'n land?}
 function navDoel(){
   const me = G.player, mz = navCoast(me); if(!G.navy || !mz.length) return {d:0, slag:false};
-  const tegen = new Set(enemiesOf(me)); if(G.just) tegen.add(G.just.c); for(const a of G.armies || []) if(a.plan && a.plan.k === 'att' && a.plan.goal) tegen.add(G.ctrl[a.plan.goal]);
+  const tegen = new Set(enemiesOf(me)); if(G.just) tegen.add(G.just.c); if(prepOf(me)) tegen.add(prepOf(me)); if(stratOn()) for(const a of G.armies) if(a.plan && a.plan.k === 'att' && a.plan.goal) tegen.add(G.ctrl[a.plan.goal]);
   let samen = 0, buur = 0; for(const c in G.navy){ if(!alive(c)) continue; const s = shipPow(G.navy[c]); if(tegen.has(c)) samen += s; else if(!friendly(me, c)) buur = Math.max(buur, s*(mz.some(z => { for(const p of z.ps) if(G.ctrl[p] === c) return true; return false; }) ? 0.8 : 0.5)); }
   return {d:Math.max(Math.min(buur, 4*nat(me).ppd), 1.2*samen), slag:samen > 0.5};
 }
+// welk schip nu? een vloot is vooral torpedobootjagers met wat kruisers en onderzeeboten; slagschepen alleen voor een land met veel industrie
+const schipKies = V => V.dd < 2*V.cr + 2 ? 'dd' : V.sub < V.dd*0.6 ? 'sub' : nat(G.player).ppd >= 7 && V.bb < V.cr*0.3 - 0.5 ? 'bb' : 'cr';
+// jouw schepen, met wat er in deze rij in de maak is
+function vlootNu(rij){ const V = {dd:0, sub:0, cr:0, bb:0}; for(const f of G.fleets || []) for(const t in V) V[t] += f.ships[t] || 0; for(const x of rij || []) if(V[x.k] != null) V[x.k]++; return V; }
 function navAdm(){
   const used = new Set((G.fleets || []).map(f => f.adm.nm)), pool = ADM_NM.filter(n => !used.has(n)), k = (G.fid || 0) * 5 + G.day + G.nid;
   const nm = pool.length ? pool[k % pool.length] : 'Reserve', tk = Object.keys(ADM_TR);
@@ -118,6 +127,7 @@ function navInit(){
       if(s.sub >= 1){ const u = navNewFleet({sub:s.sub}, 'auto'); u.nm = 'Onderzeedienst'; G.fleets.push(u); }
     } else G.navy[c] = s;
   }
+  navStuur(navCalc()); ZP = null;   // meteen de zee op, ook als het spel nog op pauze staat
 }
 // kracht per zeegebied per land (schepen + vliegtuigen in de buurt), en de konvooi-cijfers
 function navCalc(){
@@ -167,31 +177,32 @@ function navAddShip(t){
   if(!f){ f = navNewFleet({}, 'auto'); if(t === 'sub') f.nm = 'Onderzeedienst'; G.fleets.push(f); toast(f.nm + ' opgericht onder admiraal ' + f.adm.nm, 'good', 'fleet'); }
   f.ships[t] = (f.ships[t] || 0) + 1;
 }
-// elke twee dagen: admiraals kiezen, zeeslagen, konvooien, scheepsbouw van de computerlanden
-function navTick(){
-  const Z = navZones(), me = G.player;
-  for(const c in G.navy) if(!alive(c)) delete G.navy[c];
-  // admiraals (taak Auto): onderzeeboten op konvooien, de rest waar de vijand is of waar een leger overzee moet
-  let calc = navCalc();
-  const myZ = calc.zw[me] ? [...calc.zw[me]] : [], taken = {};
-  const goals = new Set((G.armies || []).map(a => a.plan && a.plan.k === 'att' ? a.plan.goal : null).filter(Boolean)), gOwn = new Set([...goals].map(p => G.ctrl[p]).filter(o => o && atWar(me, o)));
+// admiraals (taak Auto): onderzeeboten op konvooien, de rest waar de vijand is of waar een leger overzee moet. Bereid je een aanval voor, dan ligt de vloot er al
+function navStuur(calc){
+  const Z = navZones(), me = G.player, myZ = calc.zw[me] ? [...calc.zw[me]] : [], taken = {}, straks = prepOf(me);
+  const goals = new Set((stratOn() ? G.armies : []).map(a => a.plan && a.plan.k === 'att' ? a.plan.goal : null).filter(Boolean)), gOwn = new Set([...goals].map(p => G.ctrl[p]).filter(o => o && atWar(me, o)));
   for(const f of G.fleets){
     if(f.mode !== 'auto'){ f.task = f.mode; continue; }
     const subs = (f.ships.sub || 0) >= shipN(f.ships) * 0.6;
     let best = null, bs = 0;
     for(const z of Z){
       let ownC = 0, enC = 0, enP = 0, goal = 0;
-      for(const p of z.ps){ const o = G.ctrl[p]; if(o === me) ownC++; else if(atWar(me, o)){ enC++; if(goals.has(p) || gOwn.has(o)) goal = 1; } }
+      for(const p of z.ps){ const o = G.ctrl[p]; if(o === me) ownC++; else if(atWar(me, o)){ enC++; if(goals.has(p) || gOwn.has(o)) goal = 1; } else if(o === straks) goal = 1; }
       for(const n in calc.zp[z.id]) if(atWar(me, n)) enP += calc.zp[z.id][n];
       if(!ownC && !(subs && enC)) continue;
       let s = subs ? enC * 2 / (1 + (Object.entries(calc.zd[z.id]).filter(([n]) => atWar(me, n)).reduce((t, x) => t + x[1], 0))) : (enC ? 2 + enC + enP * 0.3 : 0) + goal * 10 + ownC * 0.05;
       s /= 1 + (taken[z.id] || 0);
       if(s > bs){ bs = s; best = z.id; }
     }
-    if(best == null && !subs) best = myZ[0] ?? null;
+    if(best == null) best = myZ[0] ?? null;
     f.zone = best; f.task = subs ? 'raid' : 'sup'; if(best != null) taken[best] = (taken[best] || 0) + 1;
   }
-  calc = navCalc();
+}
+// elke twee dagen: admiraals kiezen, zeeslagen, konvooien, scheepsbouw van de computerlanden
+function navTick(){
+  const Z = navZones(), me = G.player;
+  for(const c in G.navy) if(!alive(c)) delete G.navy[c];
+  navStuur(navCalc()); const calc = navCalc(), hier = new Set(G.fleets.map(f => f.zone)), R = (G.navR ||= {}), S = (G.navS ||= [0, 0]);   // gezonken schepen [van jou, van de vijand]: R per zeegebied sinds de vorige melding, S in totaal
   // zeeslagen
   const loss = {}, myLoss = {};
   Z.forEach((z, id) => {
@@ -200,8 +211,8 @@ function navTick(){
       let E = 0; for(const x of ns) if(atWar(c, x)) E += zp[x];
       if(!E) continue;
       const fr = 0.03 * E / (E + zp[c]);
-      if(c === me){ myLoss[id] = fr; } else if(G.navy[c]){ const tot = shipPow(G.navy[c]) || 1, own = Math.min(1, zp[c] / tot); loss[c] = (loss[c] || 0) + fr * own; }
-      if(c === me){ const T = (G.navT ||= {}); if(T[id] == null || G.day - T[id] > 25){ T[id] = G.day; toast('Zeeslag: ' + Z[id].nm, 'war', 'zee' + id); } }
+      if(c === me){ myLoss[id] = fr; } else if(G.navy[c]){ const tot = shipPow(G.navy[c]) || 1, own = Math.min(1, zp[c] / tot); loss[c] = (loss[c] || 0) + fr * own; if(hier.has(id) && atWar(c, me)){ const v = fr*own*shipN(G.navy[c]); (R[id] ||= [0, 0])[1] += v; S[1] += v; } }
+      if(c === me){ const T = (G.navT ||= {}); if(T[id] == null || G.day - T[id] > 25){ T[id] = G.day; zeeBericht(id, R); } }
     }
   });
   const K = {dd:1.2, cr:1, bb:0.6, sub:0.8};
@@ -209,10 +220,11 @@ function navTick(){
   for(const f of G.fleets){
     const fr = myLoss[f.zone]; if(!fr || f.mode === 'esc' || f.task === 'esc') continue;
     const hide = f.task === 'raid' ? 0.4 : 1;   // onderzeeboten op konvooijacht ontlopen de grote slag
-    for(const t in K) f.ships[t] = Math.max(0, (f.ships[t] || 0) * (1 - fr * hide * K[t]));
+    const n0 = shipN(f.ships); for(const t in K) f.ships[t] = Math.max(0, (f.ships[t] || 0) * (1 - fr * hide * K[t]));
+    { const v = n0 - shipN(f.ships); (R[f.zone] ||= [0, 0])[0] += v; S[0] += v; }
     f.adm.xp += 2; if(f.adm.sk < 5 && f.adm.xp >= 40 * f.adm.sk){ f.adm.xp = 0; f.adm.sk++; toast(f.nm + ': admiraal ' + f.adm.nm + ' bevorderd', 'good', 'promo' + f.id); }
   }
-  G.fleets = G.fleets.filter(f => { if(shipN(f.ships) >= 0.3) return true; toast(f.nm + ' is vernietigd', 'war', 'sunk' + f.id); if(UI.fleet === f.id) UI.fleet = null; return false; });
+  G.fleets = G.fleets.filter(f => { const rest = shipN(f.ships); if(rest >= 0.3) return true; S[0] += rest; toast(f.nm + ' is vernietigd', 'war', 'sunk' + f.id); if(UI.fleet === f.id) UI.fleet = null; return false; });
   // konvooien: onderzeeboten van de vijand in je zeegebieden tegen je escorte
   for(const c in G.nations){
     if(!alive(c)) continue;
@@ -223,7 +235,7 @@ function navTick(){
     G.raid[c] = (G.raid[c] || 0) * 0.7 + tgt * 0.3;
     if(R > 0 && E > 0 && G.navy){   // escorte jaagt op onderzeeboten
       const fr = 0.02 * E / (E + R);
-      for(const n of enemiesOf(c)){ if(G.navy[n]) G.navy[n].sub = Math.max(0, (G.navy[n].sub || 0) * (1 - fr)); else if(n === me) for(const f of G.fleets) if(f.task === 'raid') f.ships.sub *= 1 - fr; }
+      for(const n of enemiesOf(c)){ if(G.navy[n]){ if(c === me) S[1] += (G.navy[n].sub || 0)*fr; G.navy[n].sub = Math.max(0, (G.navy[n].sub || 0) * (1 - fr)); } else if(n === me) for(const f of G.fleets) if(f.task === 'raid'){ S[0] += (f.ships.sub || 0)*fr; f.ships.sub *= 1 - fr; } }
     }
   }
   // scheepsbouw van de computerlanden: een klein deel van de productie gaat naar de werven
@@ -235,6 +247,24 @@ function navTick(){
   ZP = null;
   const mm = mapMode(); if(mm === 'zee' || mm === 'air'){ modeFills(); baseDirty = true; MM.full = true; }
 }
+// bericht van een zeeslag: de eerste keer dat hij begint, daarna (hooguit eens per 25 dagen) wat er gezonken is
+function zeeBericht(id, R){
+  const nm = navZones()[id].nm.replace('Zee bij ', ''), r = R[id], a = r ? Math.round(r[0]) : 0, b = r ? Math.round(r[1]) : 0; if(!G.fleets.some(f => f.zone === id)) return; const sch = n => n === 1 ? '1 schip' : n + ' schepen';
+  if(!a && !b){ toast('Zeeslag, ' + nm + ': jouw vloot vecht om de zee', 'war', 'zee' + id); return; }
+  delete R[id]; toast('Zeeslag, ' + nm + ': ' + (b ? sch(b) + ' van de vijand gezonken' : 'geen vijandelijk schip gezonken') + ', ' + (a ? 'jij verliest ' + sch(a) : 'jij verliest niets'), b >= a ? 'good' : 'war', 'zee' + id);
+}
+// heb je straks genoeg schepen om bij land c te landen? Schatting van je deel van de zee (0..1) als heel je vloot daarheen gaat; null = er is geen zeeroute
+function zeeKans(c){
+  if(!G.navy) return null; const me = G.player, zs = new Set(); for(const p of owned(me)) for(const q of seaNb(p)) if(G.ctrl[q] === c){ const z = NZOF.get(ek(p, q)); if(z != null) zs.add(z); }
+  if(!zs.size) return null; if(!ZP) navCalc(); const V = shipPow(vlootNu()), X = G.navy[c] ? shipPow(G.navy[c]) : 0, n = ZP.zw[c] ? ZP.zw[c].size : 1, x = X*4/(4*zs.size + Math.max(0, n - zs.size));   // de vijand verdeelt zijn vloot, met de nadruk op waar jij zit
+  return V + x < 0.5 ? 1 : V/(V + x);
+}
+// vijanden die je alleen over zee kunt bereiken, terwijl je daar nergens kunt landen: eerst de zee winnen
+function zeeDicht(){
+  const me = G.player, uit = []; if(!G.navy || dipHosts(me).length) return uit;
+  for(const e of enemiesOf(me)){ let dicht = false, open = false; for(const p of owned(e)){ for(const q of ADJ[p]) if(G.ctrl[q] === me){ if(SEA.has(ek(p, q)) && navBlock(me, q, p)) dicht = true; else open = true; } if(open) break; } if(dicht && !open) uit.push(e); }
+  return uit;
+}
 // de sterkste vijandelijke vloot in een zeegebied: {c, t = grootste schip, n = hoeveel schepen daar ongeveer zijn, r = hoe sterk jij er bent}
 function zeeVijand(id){
   const zp = ZP.zp[id], me = G.player; let c = null, X = 0; for(const n in zp) if(zp[n] > 0.05 && atWar(me, n)){ X += zp[n]; if(G.navy[n] && shipN(G.navy[n]) >= 0.5 && (!c || zp[n] > zp[c])) c = n; }
@@ -245,7 +275,7 @@ function zeeVijand(id){
 function drawFleets(ctx, u1){
   if(!G.navy) return;
   if(!ZP) navCalc();
-  navGrid(); drawSeaNames(fgAan() ? octx : ctx, u1);   // onder de schepen
+  navGrid(); if(!SET.easy) drawSeaNames(fgAan() ? octx : ctx, u1);   // onder de schepen
   const Z = navZones(), me = G.player, en = enemiesOf(me), ver = kz(V.k) > BWVER, zm = mapMode() === 'zee', mijn = new Set(G.fleets.map(f => f.zone));
   ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '600 ' + (10*u1).toFixed(1) + 'px ' + FONT_UI;
   if(en.length) for(const z of Z){   // wie is er de baas? Uitgezoomd alleen waar je zelf een vloot hebt, als strookje onder het plaatje
@@ -266,7 +296,7 @@ function drawFleets(ctx, u1){
     }
     ctx.setLineDash([]);
   }
-  const at = {}, o3 = o3on(), gl = fgAan(), fig = o3 && kz(V.k) < (en.length ? BWVER : BWRIJ) && (gl || FG.stand !== 1 && bwLaad(BWV)), e = bwE(), s1 = u1*(V.k > 1.6 ? .9 : 1), groot = s => ['bb', 'cr', 'dd', 'sub'].find(q => s[q] >= 0.5) || 'dd';
+  const at = {}, o3 = o3on(), gl = fgAan(), fig = o3 && kz(V.k) < BWVER && (gl || FG.stand !== 1 && bwLaad(BWV)), e = bwE(), s1 = u1*(V.k > 1.6 ? .9 : 1), groot = s => ['bb', 'cr', 'dd', 'sub'].find(q => s[q] >= 0.5) || 'dd';
   for(const f of G.fleets){
     if(f.zone == null || !Z[f.zone]) continue;
     const z = Z[f.zone], k = at[z.id] = (at[z.id] || 0) + 1, zx = z.lx ?? z.x, zy = z.ly ?? z.y, [x0, y0] = toScreen(zx, zy), n = Math.max(1, Math.round(shipN(f.ships))), sel = UI.fleet === f.id;
@@ -289,15 +319,26 @@ function drawFleets(ctx, u1){
     ctx.fillRect(x - w/2, y - h/2, w, h); ctx.strokeRect(x - w/2, y - h/2, w, h);
     ctx.fillStyle = sel ? '#1E1806' : '#D8E2EA'; ctx.fillText((f.task === 'raid' ? '▾' : '⚓') + ' ' + n, x, y + 0.5);
   }
+  // ligt er een vijandelijke vloot voor je kust waar jij niets hebt? Die zie je ook
+  if(o3 && en.length) for(const z of Z){
+    if(mijn.has(z.id) || !(ZP.zw[me] && ZP.zw[me].has(z.id))) continue; const v = zeeVijand(z.id); if(!v) continue; const zx = z.lx ?? z.x, zy = z.ly ?? z.y, col = o3col(v.c); let [x, y] = toScreen(zx, zy);
+    if(fig){ const fs = z.id*1.7, s = bwVaar('x' + z.id, zx, zy, fs); if(gl) FG.vloot.push({z:z.id, r:null, S:[{id:'x' + z.id, tx:zx, ty:zy, fase:fs, t:v.t, col, na:0, op:0, i:0}], vij:null}); else if(!bwSchip(ctx, s, v.t, col, 0, 0, 0)) overDirty = true; [x, y] = s.z; y += 11*e; } else y -= 3*s1;
+    o3plaatje(ctx, x, y, s1, {w:o3plw(v, !fig), foe:true, vak:col, sil:fig ? '' : v.t, n:v.n, hp:100});
+  }
   ctx.restore();
 }
 /* ---- strategische stand: zelf besturen, overwicht als voorwaarde, waarschuwingen van de generaal ---- */
 // zee: aanvallen over zee (landing) kan alleen met minstens 50% overwicht in dat zeegebied (zoals in Hearts of Iron)
+// kan land c niet van from naar t oversteken, omdat de vijand daar de zee beheerst? (zonder tekst: dit wordt vaak gevraagd)
+function navDicht(c, from, t){
+  if(!G.navy || !SEA.has(ek(from, t))) return false; const z = NZOF.get(ek(from, t)); if(z == null) return false;
+  const s = navSup(c, G.ctrl[t], z); return s != null && s < 0.5;
+}
 function navBlock(c, from, t){
   if(!G.navy) return '';
   const z = NZOF.get(ek(from, t)); if(z == null) return '';
   const s = navSup(c, G.ctrl[t], z);
-  return s != null && s < 0.5 ? 'Landing op ' + plek(t) + ' kan niet: zeeoverwicht ' + Math.round(s * 100) + '% in ' + navZones()[z].nm + ' (nodig 50%). Zet een vloot op Overwicht daar, of bouw schepen.' : '';
+  return s != null && s < 0.5 ? 'Landing op ' + plek(t) + ' kan niet: zeeoverwicht ' + Math.round(s * 100) + '% in ' + navZones()[z].nm + ' (nodig 50%). Stuur er een vloot heen of bouw schepen.' : '';
 }
 // lucht: parachutisten springen alleen waar jouw jagers sterker zijn dan die van de vijand
 function paraAir(c, p){
@@ -308,6 +349,7 @@ function paraAir(c, p){
 function stratWarn(){
   const me = G.player, T = (G.warnT ||= {});
   const say = (k, msg) => { if((T[k] || -99) + 30 <= G.day){ T[k] = G.day; toast(msg, 'war', k); } };
+  if(!stratOn()){ const d = SET.easy ? [] : zeeDicht(); if(d.length) say('nz', 'Landen in ' + cname(d[0]) + ' kan nog niet: hun vloot is sterker. Bouw schepen, of stuur je vloot erheen'); return; }   // in Eenvoudig zegt de adviseur het
   for(const a of G.armies || []) if(a.plan.k === 'att' && a.plan.why === 'zee') say('nw' + a.id, a.nm + ': eerst de zee winnen. Stuur een vloot of bouw schepen');
   const paras = (UBY[me] || []).filter(u => u.t === 'para');
   if(paras.length && enemiesOf(me).length){

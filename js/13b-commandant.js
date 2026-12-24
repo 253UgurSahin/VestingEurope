@@ -224,11 +224,26 @@ const opLeeg = o => { if(o.st === 'go'){ o.st = 'prep'; o.bz = 0; } o.m = 0; }; 
 /* Een bewaard, geladen of (online) ontvangen spel kan oude of kapotte gegevens bevatten. Alles wat Commandant leest wordt hier één keer
    nagekeken: onbekende soorten, provincies en landen verdwijnen, getallen die geen getal zijn krijgen hun beginwaarde. */
 const hasK = (o, k) => (typeof k === 'string' || typeof k === 'number') && Object.prototype.hasOwnProperty.call(o, k);
-function cmdSane(){
+const saneH = (() => {
   const num = (v, d, lo, hi) => Number.isFinite(v) ? clamp(v, lo, hi) : d, arr = v => Array.isArray(v) ? v : [], isO = v => !!v && typeof v === 'object' && !Array.isArray(v), obj = v => isO(v) ? v : {};
-  const prov = p => hasK(P, p), provs = v => arr(v).filter(prov), hex = (v, d) => /^#[0-9a-f]{6}$/i.test(v) ? v : d;
+  const hex = (v, d) => /^#[0-9a-f]{6}$/i.test(v) ? v : d;
   const boss = (g, T) => { g = obj(g); g.nm = String(g.nm || 'Reserve').slice(0, 40); g.sk = Math.round(num(g.sk, 1, 1, 5)); if(!hasK(T, g.tr)) g.tr = Object.keys(T)[0]; g.xp = num(g.xp, 0, 0, 1e6); return g; };
-  const ids = v => arr(v).filter(Number.isFinite), uniq = L => { const s = new Set(); return L.filter(x => isO(x) && Number.isFinite(x.id) && !s.has(x.id) && s.add(x.id)); };
+  const uniq = L => { const s = new Set(); return L.filter(x => isO(x) && Number.isFinite(x.id) && !s.has(x.id) && s.add(x.id)); };
+  return {num, arr, isO, obj, hex, boss, uniq};
+})();
+function navSane(){   // alleen de marine: in elke speelstijl
+  const {num, arr, isO, obj, hex, boss, uniq} = saneH;
+  if(G.fleets != null){
+    const nz = navZones().length; G.fleets = uniq(arr(G.fleets)); G.fid = G.fleets.reduce((m, f) => Math.max(m, f.id), num(G.fid, 0, 0, 1e9));
+    for(const f of G.fleets){ f.nm = String(f.nm || f.id + 'e Vloot').slice(0, 40); f.adm = boss(f.adm, ADM_TR); f.col = hex(f.col, '#8FB0C8'); const s = obj(f.ships); f.ships = {}; for(const t in NSHIP) f.ships[t] = num(s[t], 0, 0, 999); if(!hasK(NMODE, f.mode)) f.mode = 'auto'; if(!hasK(NMODE, f.task)) delete f.task; if(!Number.isInteger(f.zone) || f.zone < 0 || f.zone >= nz) f.zone = null; }
+  }
+  if(G.navy != null){ const o = obj(G.navy); G.navy = {}; for(const c in o) if(hasK(CN, c)){ const s = obj(o[c]); G.navy[c] = {}; for(const t in NSHIP) G.navy[c][t] = num(s[t], 0, 0, 999); } G.fleets ||= []; const r = obj(G.raid); G.raid = {}; for(const c in r) if(hasK(CN, c)) G.raid[c] = num(r[c], 0, 0, 1); }
+  if(G.navS != null) G.navS = [0, 1].map(i => num(arr(G.navS)[i], 0, 0, 1e6)); if(G.navR != null){ const o = obj(G.navR); G.navR = {}; for(const k in o) if(Array.isArray(o[k])) G.navR[k] = [0, 1].map(i => num(o[k][i], 0, 0, 1e6)); }
+}
+function cmdSane(){
+  const {num, arr, isO, obj, hex, boss, uniq} = saneH;
+  const prov = p => hasK(P, p), provs = v => arr(v).filter(prov);
+  const ids = v => arr(v).filter(Number.isFinite);
   G.armies = uniq(arr(G.armies)); G.aid = G.armies.reduce((m, a) => Math.max(m, a.id), num(G.aid, 0, 0, 1e9)); if(G.gk != null) G.gk = num(G.gk, 0, 0, 1e9);
   G.armies.forEach((a, i) => {
     a.nm = String(a.nm || a.id + 'e Leger').slice(0, 40); a.gen = boss(a.gen, GEN_TR); a.ids = ids(a.ids); a.col = hex(a.col, ARMY_COL[i % ARMY_COL.length]); if(a.mom != null) a.mom = num(a.mom, 0, 0, 1e6);
@@ -238,11 +253,7 @@ function cmdSane(){
     else if(o.k === 'def'){ if(!prov(o.at)) o.at = null; }
     else if(o.k === 'att'){ o.st = o.st === 'go' ? 'go' : 'prep'; o.pr = num(o.pr, 0, 0, 1); if(o.st === 'go'){ o.m = num(o.m, 0.5, 0, 1); o.pr0 = num(o.pr0, o.pr, 0, 1); } o.A = provs(o.A); o.rt = provs(o.rt); if(!o.rt.length){ o.rt = null; o.st = 'prep'; } }
   });
-  if(G.fleets != null){
-    const nz = navZones().length; G.fleets = uniq(arr(G.fleets)); G.fid = G.fleets.reduce((m, f) => Math.max(m, f.id), num(G.fid, 0, 0, 1e9));
-    for(const f of G.fleets){ f.nm = String(f.nm || f.id + 'e Vloot').slice(0, 40); f.adm = boss(f.adm, ADM_TR); f.col = hex(f.col, '#8FB0C8'); const s = obj(f.ships); f.ships = {}; for(const t in NSHIP) f.ships[t] = num(s[t], 0, 0, 999); if(!hasK(NMODE, f.mode)) f.mode = 'auto'; if(!hasK(NMODE, f.task)) delete f.task; if(!Number.isInteger(f.zone) || f.zone < 0 || f.zone >= nz) f.zone = null; }
-  }
-  if(G.navy != null){ const o = obj(G.navy); G.navy = {}; for(const c in o) if(hasK(CN, c)){ const s = obj(o[c]); G.navy[c] = {}; for(const t in NSHIP) G.navy[c][t] = num(s[t], 0, 0, 999); } G.fleets ||= []; const r = obj(G.raid); G.raid = {}; for(const c in r) if(hasK(CN, c)) G.raid[c] = num(r[c], 0, 0, 1); }
+  navSane();
   if(G.rq != null){
     G.rq = arr(G.rq).filter(x => isO(x) && hasK(RQ_D, x.k)).slice(0, RQ_MAX); for(const x of G.rq){ x.p = num(x.p, 0, 0, 1e5); if(!Number.isFinite(x.a)) x.a = null; }
     G.bq = arr(G.bq).filter(b => isO(b) && hasK(BLD, b.k) && prov(b.p)).slice(0, BQ_MAX); for(const b of G.bq) b.pr = num(b.pr, 0, 0, 1e5);
