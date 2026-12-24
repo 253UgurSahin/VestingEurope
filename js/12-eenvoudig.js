@@ -78,8 +78,7 @@ const ezReach = c => ezNbrs().includes(c);
 function ezFoe(c){
   if(EZ.foeD !== G.day || EZ.foeG !== G || EZ.foeW !== WARV + ':' + CTRLV + ':' + DIPV){ EZ.foeD = G.day; EZ.foeG = G; EZ.foeW = WARV + ':' + CTRLV + ':' + DIPV; EZ.foe = {}; }
   if(EZ.foe[c]) return EZ.foe[c];
-  const me = G.player, g = G.prot && G.prot[c], gp = g && g !== me && CN[g] && alive(g) && !atWar(me, g) && !isAlly(g) ? g : null;
-  const v = bondVan(c), nb = v && v.t === me ? neighbors(me) : null, vl = nb ? v.l.filter(x => x !== c && x !== gp && alive(x) && nb.includes(x) && !atWar(me, x)) : [];
+  const me = G.player, m = aanvalKijk(c).mee, gp = m.length && m[0][0] === (G.prot && G.prot[c]) ? m[0][0] : null, vl = m.map(q => q[0]).filter(x => x !== gp);
   return EZ.foe[c] = [(armyPow(c) + (gp ? armyPow(gp) : 0) + vl.reduce((s, x) => s + VB_TROUW[G.diff]*armyPow(x), 0)) / ezPow(me) * (ezLandNb(c) ? 1 : 1.4), gp, vl];
 }
 const ezLight = r => r < 0.7 ? ['g', 'zwakker dan jij'] : r < 1.15 ? ['y', 'even sterk als jij'] : ['r', 'sterker dan jij'];
@@ -559,6 +558,7 @@ function ezLandH(c){
     const mE = meterOf(c), mM = meterOf(me);
     h += '<div class="ezx-war" title="Hoe ver ' + ezNm(c) + ' verslagen is (links) en hoe ver jij verslagen bent (rechts)"><span>' + ezIc('vlag') + pct(mE) + '%</span><div class="ez-goalbar"><i style="width:' + pct(mE) + '%"></i></div><span class="warc">' + pct(mM) + '%</span></div>';
   }
+  else h += kijkH(c);
   return h + '<div class="ezx-acts">' + ezxActs(c) + '</div>';
 }
 function ezSheetH(){

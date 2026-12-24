@@ -55,18 +55,19 @@ function o3col(c){
 
 /* ---- gebouwen: steden, fabrieken, bunkers en havens, in de kaartbuffer ---- */
 const o3bld = k => clamp(34*Math.pow(k, -0.6), 30, 92) * REM/16;   // grootte bij zoom k
-const O3BK = 0.56, O3BS = 0.38;   // verder uitgezoomd: alleen sterren en stippen, zoals op een stafkaart; gewone steden pas dichterbij
+const kz = k => MAPNAME === 'world' ? 2*k : k;   // zoom voor de drempels hieronder: op de wereldkaart is alles kleiner getekend, dan moet je dichterbij zijn
+const O3BK = 0.27, O3BS = 0.2;   // gebouwen zie je pas als je echt inzoomt; daarboven alleen sterren en stippen, zoals op een stafkaart. Gewone steden nog iets dichterbij
 const O3BH = {hoofdstad:.31, grootstad:.55, stad:.45, stad2:.4, stad3:.45};   // hoe hoog een stad boven haar voet uitkomt
 // is er bij deze zoom een gebouw getekend voor stad p? Zo ja: hoe hoog het is (dan hoort de naam erboven en vervalt het stipje)
 function o3top(p, k){
-  if(!o3on() || k > O3BK) return 0;
-  const ct = o3city(p), bb = BBOX[p], pw = Math.min(bb[2] - bb[0], (bb[3] - bb[1])*1.5)/k; if(!ct || !(k <= O3BS || !ct.startsWith('stad') && pw > 40)) return 0;
+  if(!o3on() || kz(k) > O3BK) return 0;
+  const ct = o3city(p), bb = BBOX[p], pw = Math.min(bb[2] - bb[0], (bb[3] - bb[1])*1.5)/k; if(!ct || !(kz(k) <= O3BS || !ct.startsWith('stad') && pw > 40)) return 0;
   const b = o3bld(k)*clamp(pw/90, 0.62, 1)*(ct.startsWith('stad') ? 0.88 : 1); return b < 33*REM/16 ? 0 : b*O3BH[ct];   // te klein is alleen een vlek: dan liever de ster of de stip
 }
 const o3city = p => CAPS.has(p) && CN[P[p].c].cap === p ? 'hoofdstad' : STAR[p] >= 3 ? 'grootstad' : STAR[p] >= 2 ? ['stad', 'stad2', 'stad3'][Math.floor(fxjHash(p)*7) % 3] : '';
 // de vakken op het scherm waar stadsgebouwen staan (met eronder ruimte voor het leger) en, erboven, de stadsnaam met de sterretjes: landnamen wijken daarvoor uit
 function objVakken(cam, bw, bh){
-  const k = cam.k, u = REM/16, ez = SET.easy && !!G, nm = (G && !ez ? 20 : 13)*u, uit = []; if(!o3on() || k > O3BK) return uit;
+  const k = cam.k, u = REM/16, ez = SET.easy && !!G, nm = (G && !ez ? 20 : 13)*u, uit = []; if(!o3on() || kz(k) > O3BK) return uit;
   for(const p of STARP){
     const a = P[p].a, X = (a[0] - cam.cx)/k + bw/2, Y = (a[1] - cam.cy)/k + bh/2; if(X < -400 || X > bw + 400 || Y < -120 || Y > bh + 120) continue;
     const h = o3top(p, k); if(!h) continue; const ct = o3city(p), b = h/O3BH[ct];
@@ -80,7 +81,7 @@ function o3haven(p){   // één haven per provincie: het beginpunt van een echte
   return O3HV[p];
 }
 function objDrawBase(ctx, cam, bw, bh, x0, y0, x1, y1){
-  if(!o3on() || cam.k > O3BK) return;
+  if(!o3on() || kz(cam.k) > O3BK) return;
   const k = cam.k, B = o3bld(k), m = B*1.2*k, ez = SET.easy && !!G, out = [];
   O3A.tijd = -1e9;   // in de kaartbuffer mag alles meteen
   for(const p of PIDS){
@@ -90,10 +91,10 @@ function objDrawBase(ctx, cam, bw, bh, x0, y0, x1, y1){
     if(o3top(p, k)) out.push([ct, col, X, Y + 1, B*s*(ct.startsWith('stad') ? 0.88 : 1)]);
     if(!G || ez) continue;
     const f = G.fac[p] || 0, w = G.forts && G.forts[p] || 0;
-    if(f >= 2.5 && k < 0.36 && pw > 100) out.push(['fabriek', col, X + (ct ? B*0.8*s : 0), Y - B*0.16*s, B*0.72*s]);
-    if(w && k < 0.5) out.push(['bunker' + (w > 2 ? 3 : w > 1 ? 2 : ''), col, X - B*(ct ? 0.74 : 0.42)*s, Y + B*0.12*s, B*0.6*Math.max(.8, s)]);
-    const bl = G.bld && G.bld[p]; if(bl && k < 0.5){ if(bl.rad) out.push(['radar', col, X - B*0.6*s, Y - B*0.24*s, B*0.56*s]); if(bl.veld) out.push(['vliegveld', col, X + B*0.72*s, Y + B*0.2*s, B*0.8*s]); }   // gebouwd in de stand Commandant
-    if(k < 0.25){ const h = o3haven(p); if(h) out.push(['haven', col, (h[0] - cam.cx)/k + bw/2, (h[1] - cam.cy)/k + bh/2, B*0.6]); }
+    if(f >= 2.5 && kz(k) < 0.2 && pw > 100) out.push(['fabriek', col, X + (ct ? B*0.8*s : 0), Y - B*0.16*s, B*0.72*s]);
+    if(w) out.push(['bunker' + (w > 2 ? 3 : w > 1 ? 2 : ''), col, X - B*(ct ? 0.74 : 0.42)*s, Y + B*0.12*s, B*0.6*Math.max(.8, s)]);
+    const bl = G.bld && G.bld[p]; if(bl){ if(bl.rad) out.push(['radar', col, X - B*0.6*s, Y - B*0.24*s, B*0.56*s]); if(bl.veld) out.push(['vliegveld', col, X + B*0.72*s, Y + B*0.2*s, B*0.8*s]); }   // gebouwd in de stand Commandant
+    if(kz(k) < 0.2){ const h = o3haven(p); if(h) out.push(['haven', col, (h[0] - cam.cx)/k + bw/2, (h[1] - cam.cy)/k + bh/2, B*0.6]); }
   }
   out.sort((a, b) => a[3] - b[3]);
   for(const o of out) o3draw(ctx, o[0], o[1], o[2], o[3], o[4], Q);

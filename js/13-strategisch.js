@@ -92,6 +92,14 @@ function navNear(p){
   return NZNEAR[p] = best;
 }
 const navCoast = c => navZones().filter(z => { for(const p of z.ps) if(G.ctrl[p] === c) return true; return false; });
+// hoe sterk moet jouw vloot zijn? In vrede bijna zo sterk als de grootste vloot in jouw zeegebieden (verder weg telt half), binnen wat je land kan dragen.
+// Vijanden, en landen waar je een oorlogsdoel of een aanvalsplan tegen hebt, tellen samen: daar wil je overwicht. {d:kracht, slag:is er zo'n land?}
+function navDoel(){
+  const me = G.player, mz = navCoast(me); if(!G.navy || !mz.length) return {d:0, slag:false};
+  const tegen = new Set(enemiesOf(me)); if(G.just) tegen.add(G.just.c); for(const a of G.armies || []) if(a.plan && a.plan.k === 'att' && a.plan.goal) tegen.add(G.ctrl[a.plan.goal]);
+  let samen = 0, buur = 0; for(const c in G.navy){ if(!alive(c)) continue; const s = shipPow(G.navy[c]); if(tegen.has(c)) samen += s; else if(!friendly(me, c)) buur = Math.max(buur, s*(mz.some(z => { for(const p of z.ps) if(G.ctrl[p] === c) return true; return false; }) ? 0.8 : 0.5)); }
+  return {d:Math.max(Math.min(buur, 4*nat(me).ppd), 1.2*samen), slag:samen > 0.5};
+}
 function navAdm(){
   const used = new Set((G.fleets || []).map(f => f.adm.nm)), pool = ADM_NM.filter(n => !used.has(n)), k = (G.fid || 0) * 5 + G.day + G.nid;
   const nm = pool.length ? pool[k % pool.length] : 'Reserve', tk = Object.keys(ADM_TR);
@@ -238,7 +246,7 @@ function drawFleets(ctx, u1){
   if(!G.navy) return;
   if(!ZP) navCalc();
   navGrid(); drawSeaNames(fgAan() ? octx : ctx, u1);   // onder de schepen
-  const Z = navZones(), me = G.player, en = enemiesOf(me), ver = V.k > BWVER, zm = mapMode() === 'zee', mijn = new Set(G.fleets.map(f => f.zone));
+  const Z = navZones(), me = G.player, en = enemiesOf(me), ver = kz(V.k) > BWVER, zm = mapMode() === 'zee', mijn = new Set(G.fleets.map(f => f.zone));
   ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '600 ' + (10*u1).toFixed(1) + 'px ' + FONT_UI;
   if(en.length) for(const z of Z){   // wie is er de baas? Uitgezoomd alleen waar je zelf een vloot hebt, als strookje onder het plaatje
     if(ver && !zm && !mijn.has(z.id)) continue; let A = 0, X = 0; const zp = ZP.zp[z.id];
@@ -258,7 +266,7 @@ function drawFleets(ctx, u1){
     }
     ctx.setLineDash([]);
   }
-  const at = {}, o3 = o3on(), gl = fgAan(), fig = o3 && V.k < BWVER && (gl || FG.stand !== 1 && bwLaad(BWV)), e = bwE(), s1 = u1*(V.k > 1.6 ? .9 : 1), groot = s => ['bb', 'cr', 'dd', 'sub'].find(q => s[q] >= 0.5) || 'dd';
+  const at = {}, o3 = o3on(), gl = fgAan(), fig = o3 && kz(V.k) < (en.length ? BWVER : BWRIJ) && (gl || FG.stand !== 1 && bwLaad(BWV)), e = bwE(), s1 = u1*(V.k > 1.6 ? .9 : 1), groot = s => ['bb', 'cr', 'dd', 'sub'].find(q => s[q] >= 0.5) || 'dd';
   for(const f of G.fleets){
     if(f.zone == null || !Z[f.zone]) continue;
     const z = Z[f.zone], k = at[z.id] = (at[z.id] || 0) + 1, zx = z.lx ?? z.x, zy = z.ly ?? z.y, [x0, y0] = toScreen(zx, zy), n = Math.max(1, Math.round(shipN(f.ships))), sel = UI.fleet === f.id;

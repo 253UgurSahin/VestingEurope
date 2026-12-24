@@ -57,9 +57,9 @@ function fx(p, kind){
 // dus het plaatje verspringt niet als er een divisie bij komt
 // Wie al samen was, blijft dat tot ze duidelijk uit elkaar zijn (SMV: divisie → bij wie), anders springen rijdende groepen steeds van los naar samen
 let SMV = new Map();
-const samenMaat = k => k < 0.34 ? 0 : k < 0.62 ? 1 : k < 0.8 ? 1.2 : clamp(1.5 + (k - 1)*0.55, 1.4, 2.8);
+const samenMaat = k => kz(k) < 0.2 ? 0 : k < 0.62 ? 1 : k < 0.8 ? 1.2 : clamp(1.5 + (k - 1)*0.55, 1.4, 2.8);
 function samenvoegen(groups, BT, u1){
-  const v = samenMaat(V.k), oud = SMV; SMV = new Map(); if(!v) return; const ver = V.k >= BWVER, mw = 27*u1*V.k*v, mh = 16*u1*V.k*v, na = [], rust = g => !g.att && !g.mars && !g.drop && !BT[g.loc];
+  const v = samenMaat(V.k), oud = SMV; SMV = new Map(); if(!v) return; const ver = kz(V.k) >= BWVER, mw = 27*u1*V.k*v, mh = 16*u1*V.k*v, na = [], rust = g => !g.att && !g.mars && !g.drop && !BT[g.loc];
   const L = Object.values(groups).filter(g => ver ? !g.drop : rust(g)); for(const g of L) g.rust = rust(g);
   L.sort((a, b) => b.rust - a.rust || (b.mars ? 0 : STAR[b.loc] || 0) - (a.mars ? 0 : STAR[a.loc] || 0) || (a.rust ? a.key < b.key ? -1 : 1 : a.ids[0] - b.ids[0])); const bezet = new Set();
   for(const g of L){
@@ -70,6 +70,9 @@ function samenvoegen(groups, BT, u1){
     if(g.path && (g.sel || g.man) && !h.path) h.path = g.path; h.sel ||= g.sel; h.man ||= g.man; delete groups[g.key];
   }
 }
+// grenst deze provincie aan een vijand van haar eigenaar?
+let FRP = {sig:'', m:{}};
+function frontP(p){ const sig = WARV + ':' + CTRLV + ':' + MAPNAME; if(FRP.sig !== sig || FRP.g !== G) FRP = {sig, g:G, m:{}}; return FRP.m[p] ??= ADJ[p].some(n => atWar(G.ctrl[p], G.ctrl[n])); }
 // hetzelfde voor vliegtuigen: één toestel per basis, en uitgezoomd één voor bases die vlak bij elkaar liggen
 function luchtSamen(L, ag, u1){
   const v = samenMaat(V.k); if(!v) return L; const mw = 30*u1*V.k*v, mh = 17*u1*V.k*v, na = [];
@@ -81,7 +84,7 @@ function luchtSamen(L, ag, u1){
 }
 // waar staat het toestel? Rechts van de stad; is er alleen plek voor een plaatje, dan meteen naast het plaatje van het leger
 function luchtPlek(g, leger, e, u1){
-  const [x, y] = toScreen(P[g.loc].a[0], P[g.loc].a[1]), k = V.k, st = o3top(g.loc, k); g.fig3 = k < 0.46;
+  const [x, y] = toScreen(P[g.loc].a[0], P[g.loc].a[1]), k = V.k, st = o3top(g.loc, k); g.fig3 = kz(k) < BWRIJ;
   if(g.fig3){ g.sx = x + (st ? 48 : leger ? 42 : 0)*e; g.sy = y + (st ? 2 : leger ? -4 : 0)*e; }
   else if(leger && leger.st && leger.st.vis > .5){ g.sx = leger.sx + 36*e; g.sy = leger.sy + 2*e; }
   else if(leger && leger.sx != null){ g.sx = leger.sx + (leger.w + o3plw(g, true) + 3)/2*u1; g.sy = leger.sy; } else { g.sx = x; g.sy = y; }
@@ -109,6 +112,7 @@ function renderOver(){
     ctx.fillStyle = 'rgba(255,196,58,.22)'; ctx.strokeStyle = '#FFC43A'; ctx.lineWidth = 1.4*px;
     for(const p of tset){ ctx.fill(PATH[p], 'evenodd'); ctx.stroke(PATH[p]); }
   }
+  if(G) kijkTeken(ctx, px);   // bekijk je een land dat je kunt aanvallen: wie doet er dan mee? (05b-strategie.js)
   const sel = !G && UI.pick ? CPROV[UI.pick] : (G && UI.info ? [UI.info] : []);
   if(sel.length){
     ctx.fillStyle = 'rgba(255,255,255,.1)'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.8*px;
@@ -146,9 +150,10 @@ function renderOver(){
   drawProvIcons(ctx);
   const u1 = REM / 16 * (V.k > 1.8 ? 0.92 : 1.05);   // schermpixels per fiche-eenheid, iets kleiner ver uitgezoomd
   // --- landgroepen ---
-  const groups = {};
+  const groups = {}, stil = SET.easy && kz(V.k) > BWRIJ;   // Eenvoudig, uitgezoomd: alleen wie vecht of aan het front staat
   for(const u of G.units){
     if(!vis(u.c) && !isAlly(u.c)) continue;   // ook de divisies van je bondgenoten zijn zichtbaar
+    if(stil && !u.att && !frontP(u.loc)) continue;
     const a = P[u.loc].a;
     let key, x = a[0], y = a[1], sea = '';
     if(u.att && u.air){ const b = P[u.att].a; key = u.loc + '^' + u.att; x = b[0]; y = b[1] - 10*u1*V.k; }
@@ -175,7 +180,7 @@ function renderOver(){
   for(const w of G.air){
     if(!vis(w.c)) continue;
     const foe = w.c !== me;
-    if(foe && w.z === w.base) continue;
+    if(foe && w.z === w.base || stil && !w.zone) continue;
     const at = foe ? w.z : w.base;
     const key = w.c + ':' + at + (o3 ? '' : ':' + w.t);   // 3D-figuren: alle toestellen van een basis samen, vlakke fiches: per soort
     const g = ag[key] ||= {key, c:w.c, loc:at, t:w.t, n:0, hp:0, ids:[], sel:false, zones:{}, ty:{}};
@@ -627,7 +632,7 @@ function drawRouteHi(ctx, locs, hov){
 }
 // ver ingezoomd: bunkers als klein teken boven de provincienaam (fabrieken staan in de industriemodus: overal een getal is te druk)
 function drawProvIcons(ctx){
-  if(!G || V.k > 0.42 || o3on()) return;   // met 3D-gebouwen staat de bunker zelf op de kaart
+  if(!G || V.k > 0.42 || o3on() && kz(V.k) < O3BK) return;   // met 3D-gebouwen staat de bunker dichtbij zelf op de kaart
   const u = REM/16, k = V.k, x0 = V.cx - CW/2*k, x1 = V.cx + CW/2*k, y0 = V.cy - CH/2*k, y1 = V.cy + CH/2*k;
   ctx.font = '700 ' + (10.5*u).toFixed(1) + 'px ' + FONT_UI; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
   for(const p of PIDS){

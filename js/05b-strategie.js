@@ -210,3 +210,43 @@ function dreigH(){
 // tekens bij een land: [icoon, tekst, uitleg, soort] voor zijn karakter en zijn coalitie
 const karTeken = c => { const k = KAR[aiKar(c)]; return [k[0], k[1], 'Karakter: ' + k[2], '']; };
 const bondTeken = c => { const b = bondVan(c), ik = b && b.t === G.player, l = b && b.l.filter(x => x !== c); return b ? ['verbond', ik ? 'tegen jou' : 'tegen ' + cname(b.t), 'Coalitie met ' + bondNm(l) + ' tegen ' + (ik ? 'jou' : cname(b.t)) + (ik ? '\nVal je er één aan, dan helpen de anderen' : ''), ik ? 'hot' : ''] : null; };
+
+/* ---- vóór een aanval in één oogopslag: wie doet er mee? ----
+   Dezelfde regels als in declare() en dipWar(): de beschermer van het land doet altijd mee, de leden van een coalitie tegen jou (die aan jou grenzen) bijna altijd,
+   en wie een verdrag of bestand met jou heeft houdt zich erbuiten. {mee:[[land, kans, reden]], al: vecht al tegen dit land, bond: jouw bondgenoten, boos: buren die
+   van deze aanval zo boos worden dat ze een coalitie willen} */
+let KIJK = {sig:'', m:{}};
+function aanvalKijk(c){
+  const sig = Math.floor(G.day) + ':' + WARV + ':' + CTRLV + ':' + DIPV; if(KIJK.sig !== sig || KIJK.g !== G) KIJK = {sig, g:G, m:{}}; if(KIJK.m[c]) return KIJK.m[c];
+  const me = G.player, vrij = x => x !== me && x !== c && CN[x] && alive(x) && !atWar(me, x) && !dipBound(x) && !truceLeft(me, x), mee = [], g = G.prot && G.prot[c], v = bondVan(c), nb = neighbors(me);
+  if(g && vrij(g) && !atWar(g, c)) mee.push([g, 1, 'beschermt ' + cname(c)]);
+  if(v && v.t === me) for(const x of v.l) if(x !== g && vrij(x) && nb.includes(x)) mee.push([x, VB_TROUW[G.diff], 'zit in de coalitie tegen jou']);
+  const al = enemiesOf(c).filter(x => x !== me && alive(x)), bond = Object.keys(G.ally || {}).filter(x => isAlly(x) && alive(x) && x !== c && !al.includes(x)), extra = (SET.easy || wgKlaar(c) ? 4 : 15)*(D().ae || 1);
+  return KIJK.m[c] = {mee, al, bond, boos:neighbors(c).filter(x => vrij(x) && !mee.some(q => q[0] === x) && (G.ae[x] || 0) + extra >= COAL_THR())};
+}
+// het land dat je nu bekijkt en zou kunnen aanvallen (anders null): dan kleurt de kaart wie er meedoet
+function kijkLand(){
+  if(!G || G.over) return null; const c = SET.easy ? (UI.ezSheet || '').startsWith('land:') ? UI.ezSheet.slice(5) : null : UI.info ? G.ctrl[UI.info] : null;
+  return c && CN[c] && c !== G.player && alive(c) && !atWar(G.player, c) ? c : null;
+}
+// kracht van een land te land, in de lucht en op zee, en hoe de tegenpartij zich tot jou verhoudt
+const kijkKr = {land:[c => armyPow(c), 'leger', 'Te land'], lucht:[c => ACNT[c] || 0, 'fi', 'In de lucht'], zee:[c => c === G.player ? G.fleets.reduce((s, f) => s + shipPow(f.ships), 0) : G.navy[c] ? shipPow(G.navy[c]) : 0, 'vloot', 'Op zee']};
+function kijkH(c){
+  const K = aanvalKijk(c), me = G.player, tegen = [c, ...K.mee.map(q => q[0])], land = (x, t) => '<span' + (t ? ' title="' + esc(t) + '"' : '') + '><i style="background:' + colorOf(x) + '"></i>' + esc(cname(x)) + '</span>';
+  const rij = (cls, i, kop, l, tip) => '<div class="kjr ' + cls + '"' + (tip ? ' title="' + esc(tip) + '"' : '') + '>' + ic(i) + '<b>' + kop + '</b>' + l + '</div>', namen = l => l.slice(0, 5).map(q => Array.isArray(q) ? land(q[0], cname(q[0]) + ' ' + q[2]) + (q[1] < .6 ? '<em>misschien</em>' : '') : land(q)).join('') + (l.length > 5 ? '<em>+' + (l.length - 5) + '</em>' : '');
+  let h = K.mee.length ? rij('r', 'schild', 'Helpt ' + esc(cname(c)), namen(K.mee), 'Val je aan, dan ben je ook met deze landen in oorlog. Rood op de kaart.') : rij('n', 'schild', 'Niemand helpt ' + esc(cname(c)), '', 'Geen beschermer en geen coalitie: dit wordt een oorlog tegen één land');
+  if(K.boos.length) h += rij('y', 'agr', 'Wordt boos', namen(K.boos), 'Deze buren zijn daarna zo bang voor je dat ze een coalitie willen. Bij drie boze landen vallen ze samen aan. Oranje op de kaart.');
+  if(K.al.length) h += rij('g', 'zwaard', 'Vecht er al tegen', namen(K.al), 'Deze landen zijn al in oorlog met ' + cname(c) + '. Groen op de kaart.');
+  h += K.bond.length ? rij('g', 'verbond', 'Jouw bondgenoten', namen(K.bond), 'Bij een aanval van jou doen ze niet vanzelf mee. Je kunt ze te wapen roepen. Groen op de kaart.') : rij('n', 'verbond', 'Jij hebt geen bondgenoten', '');
+  let m = ''; for(const k in kijkKr){ if(k === 'zee' && !(G.navy && stratOn())) continue; const [f, i, nm] = kijkKr[k], a = tegen.reduce((s, x) => s + f(x), 0), b = f(me); if(!a && !b) continue; const r = a/Math.max(b, k === 'land' ? 1 : .5);
+    m += '<span class="' + (r < .7 ? 'g' : r < 1.15 ? 'y' : 'r') + '" title="' + esc(nm + ': ' + (tegen.length > 1 ? 'zij samen zijn ' : cname(c) + ' is ') + NF.format(Math.round(10*r)/10) + '× zo sterk als jij') + '">' + ic(i) + (r > 9.9 ? '10+' : NF.format(Math.round(10*r)/10)) + '×</span>'; }
+  return '<div class="kijk">' + h + '<div class="kjr m"><b>' + (tegen.length > 1 ? 'Zij samen' : 'Hun kracht') + '</b>' + m + '</div></div>';
+}
+// op de kaart: rood = vecht dan tegen jou, oranje = wordt boos, groen = staat aan jouw kant. Wie er niets mee te maken heeft wordt donker: veel landen zijn zelf al rood of groen
+let KIJKT = null, KIJKP = {};
+function kijkTeken(ctx, px){
+  const c = KIJKT = kijkLand(); if(!c) return; const K = aanvalKijk(c), lv = lodLevel(px), id = KIJK.sig + lv + MAPNAME; if(KIJKP.id !== id) KIJKP = {id, l:lodPaths(lv), m:{}};
+  const mee = K.mee.map(q => q[0]), vriend = [...K.al, ...K.bond], vlak = (sl, l, kl) => { let p = KIJKP.m[sl]; if(!p){ p = KIJKP.m[sl] = new Path2D(); for(const x of l) for(const q of owned(x)) if(KIJKP.l[q]) p.addPath(KIJKP.l[q]); } ctx.fillStyle = kl; ctx.fill(p, 'evenodd'); };
+  const los = new Set([G.player, c, ...mee, ...K.boos, ...vriend]); vlak('rest' + c, CIDS.filter(x => !los.has(x)), 'rgba(14,18,16,.6)');
+  vlak('mee' + c, mee, 'rgba(230,40,24,.55)'); vlak('boos' + c, K.boos, 'rgba(244,140,30,.55)'); vlak('vr' + c, vriend, 'rgba(84,200,62,.5)');
+}

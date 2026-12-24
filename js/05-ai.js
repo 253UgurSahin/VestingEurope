@@ -1,6 +1,21 @@
 'use strict';
 /* ================= AI ================= */
 const ROLE = {inf:'hold', aa:'hold', art:'hold', mar:'hold', tank:'shock', mot:'shock', para:'para'};
+/* ---- jouw generaal verdeelt de productie over land, lucht en zee ----
+   Vroeger kwamen vliegtuigen en schepen pas aan de beurt als het leger vol was, en dat is het bijna nooit: dan stond je na een jaar zonder luchtmacht
+   en zonder vloot. Nu krijgt elk onderdeel dat iets nodig heeft zijn deel van de productie. S[k] = wat k al kreeg, gedeeld door zijn gewicht: wie het
+   minst heeft is aan de beurt. Wie even niets nodig had, haalt dat later niet in */
+const DEEL = {land:1, lucht:0.35, zee:0.12, nood:0.55, slag:0.35, krap:0.2};   // gewichten. nood = de lucht met minder dan de helft van de nodige jagers, slag = de zee zolang je een vijand (of een doelwit) met een vloot hebt
+function deelKies(S, L){
+  let b = L[0]; for(const k of L) if((S[k] || 0) < (S[b] || 0)) b = k;
+  for(const k of ['land', 'lucht', 'zee']) if(!L.includes(k)) S[k] = Math.max(S[k] || 0, S[b] || 0); return b;
+}
+function deelGeef(S, k, kosten, w){ S[k] = (S[k] || 0) + kosten/(w || DEEL[k]); const m = Math.min(S.land || 0, S.lucht || 0, S.zee || 0); for(const q in S) S[q] -= m; }
+// onder dit aantal divisies gaat alles naar het leger: eerst moet er iemand aan de grens staan
+const deelMin = cap => Math.min(9, Math.ceil(0.3*cap));
+// staat er aan je landgrens een vijand (of meer) die samen sterker is dan jij? Dan gaat het leger voor: nog wat jagers, geen schepen
+const deelKrap = c => { const nb = neighbors(c); return enemiesOf(c).reduce((s, e) => s + (nb.includes(e) ? armyPow(e) : 0), 0) > 0.9*armyPow(c); };
+
 // productie op basis van wat er ontbreekt
 function aiProduce(c){
   const n = nat(c), f = CN[c].f;
@@ -34,9 +49,11 @@ function aiProduce(c){
   const airQ = () => wcnt.fi < at0.fi ? 'fi' : wcnt.cas < at0.cas ? 'cas' : wcnt.bo < at0.bo ? 'bo' : null;
   // computerland in vrede met genoeg leger: altijd één fabriek in de maak (zo doet jouw automatische productie het ook)
   if(c !== G.player && !war.length && divs >= aiLegerEis(c)*cap && !n.q.some(q => q.k === 'fab') && fabOk()){ n.q.push({k:'fab', p:0}); fabOk0 = null; }
+  const ik = c === G.player, S = ik ? n.deel ||= {} : null, krap = ik && deelKrap(c);
   while(n.q.length < 2){
     let k;
-    if(divs < Math.max(3, front*1.5*DIVF/FFAC) && divs < cap) k = 'inf';
+    if(ik && divs < cap && divs >= deelMin(cap) && deelKies(S, airQ() && airN() < acap() ? ['land', 'lucht'] : ['land']) === 'lucht') k = airQ();
+    else if(divs < Math.max(3, front*1.5*DIVF/FFAC) && divs < cap) k = 'inf';
     else if(war.length && eAir > wcnt.fi*1.3 && wcnt.fi < at0.fi && Math.random() < 0.45) k = 'fi';
     else if(war.length && eAir > 2 && share('aa') < 0.08 && divs < cap) k = 'aa';
     else if(divs >= cap) k = airQ() || (fabOk() ? 'fab' : techK() || (n.ro < 5 && f >= 5 ? 'rocket' : null));
@@ -58,6 +75,7 @@ function aiProduce(c){
     if(!k) break;
     n.q.push({k: cnt[k] != null ? tplFor(k) : k, p:0});
     if(k === 'fab') fabOk0 = null;
+    if(ik && (cnt[k] != null || wcnt[k] != null)) deelGeef(S, cnt[k] != null ? 'land' : 'lucht', itemCost(c, k), wcnt[k] == null ? 0 : krap ? DEEL.krap : wcnt.fi*2 < at0.fi ? DEEL.nood : 0);
     if(cnt[k] != null){ cnt[k]++; divs++; } else if(wcnt[k] != null) wcnt[k]++;
   }
 }

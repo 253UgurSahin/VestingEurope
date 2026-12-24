@@ -47,8 +47,9 @@ const bwPlek = (x, y) => [V.cx + (x - CW/2)*V.k, V.cy + (y - CH/2)*V.k];   // sc
 /* ---- waar is een groep in beeld? ---- */
 // alle maten: beeldpunten per modeleenheid voor voertuigen (een tank is 2 lang), en e = hoeveel groter of kleiner dat is dan 17,3
 const bwU = () => clamp(11*Math.pow(V.k, -.62), 17, 29)*Math.min(1, Math.sqrt(.8/V.k))*REM/16, bwE = () => bwU()/17.3;
-// hoe verder uitgezoomd, hoe minder figuren: kleine groepen zijn dan alleen een plaatje. Wie rijdt of vecht blijft langer een figuur
-const bwGrens = k => k < .34 ? 1 : k < .46 ? 2 : k < .62 ? 4 : k < .8 ? 7 : 1e9, BWVER = .85;
+// figuren zie je pas als je echt inzoomt (BWRIJ); daarboven is een leger een plaatje, en dat houdt de kaart rustig. Alleen wie vecht, en wat je zelf gekozen
+// hebt, blijft langer een figuur (tot BWVER). In de stand Eenvoudig, waar de generaal alles doet, zie je daarboven alleen nog wie aan het front staat (09-tekenen.js)
+const BWRIJ = .27, BWVER = .5, bwGrens = k => k < .2 ? 1 : k < .24 ? 2 : k < BWRIJ ? 4 : 1e9;
 // per divisie: plek (kaart), richting, het spoor achter zich (voor de bochten), verschuiving naast andere groepen, en in welke toestand ze is:
 // w.r = op haar plek, w.c = in colonne, w.l = in de linie, w.z = op een schip, w.b = in landingsboten (samen 1: ze gaan vloeiend in elkaar over)
 let BWS = new Map(), bwKlok = 0, bwT = 0, bwDt = 0, bwDr = 0, bwN = 0, bwSpel = null, bwKaart = null, bwStil = false;
@@ -89,7 +90,7 @@ function bwStap(g, BT){
   g.rijdt = !!g.mars || !bwStil && (rijdt || d > 2.5*k);
   const nu = g.vecht ? g.sea ? 'b' : 'l' : g.sea ? 'z' : g.rijdt ? 'c' : 'r', f = dicht ? 1 : bwZacht(170, bwDr), naar = (v, w) => { if(Math.abs(w - v) < .012) return w; overDirty = true; return v + (w - v)*f; }; s.wis = false;
   for(const q in s.w){ const v = s.w[q]; s.w[q] = naar(v, q === nu ? 1 : 0); if(v !== s.w[q]) s.wis = true; } if(nu !== 'c' && s.w.c < .02) s.sp.length = 0;
-  s.vis = naar(s.vis, g.n >= bwGrens(k) || (nu !== 'r' || g.sel) && k < BWVER ? 1 : 0);
+  s.vis = naar(s.vis, g.n >= bwGrens(kz(k)) || kz(k) < (g.vecht || g.sel ? BWVER : nu !== 'r' ? BWRIJ : 0) ? 1 : 0);
   g.st = s; g.px = s.x; g.py = s.y;
 }
 // na het plaatsen: opzij schuiven voor een andere groep gaat vloeiend, anders springen ze
@@ -188,7 +189,7 @@ function bwBaan(f, s){   // plek op de baan: s = afgelegde weg (kaart) → [x, y
 function bwVluchten(){   // rekent uit wat er vliegt; tekenen gebeurt later (de schaduw onder de figuren, het vliegtuig erboven)
   BWVL = []; const F = new Map(), me = G.player, k = V.k, e = bwE(); if(bwStil) return F;
   for(const w of G.air){ if(w.c !== me && !atWar(me, w.c)) continue; const z = w.z || w.base; if(z === w.base || !P[z] || !P[w.base]) continue; const key = w.c + w.t + w.base + '>' + z; let f = F.get(key); if(!f) F.set(key, f = {key, c:w.c, t:w.t, a:w.base, b:z, n:0, ids:[]}); f.n++; f.ids.push(w.id); if(w.eng) f.eng = true; }
-  let over = isTouch || fxjLite ? 10 : 26;
+  let over = kz(k) > BWVER ? 0 : isTouch || fxjLite ? 10 : 26;   // uitgezoomd vliegt er niets: alleen het plaatje bij de basis
   for(const f of F.values()){
     const A = P[f.a].a, d = f.t !== 'fi' && strijdDoel(f.b, f.c) || P[f.b].a, z = fxjHash(f.key); let q = BWF.get(f.key); if(!q || q.f < bwN - 30) BWF.set(f.key, q = {x:d[0], y:d[1]}); q.f = bwN; const m = bwZacht(600, bwDt); q.x += (d[0] - q.x)*m; q.y += (d[1] - q.y)*m;
     f.rond = f.t === 'fi' ? 1.5 : .5; f.R = 20*e*k; f.ax = A[0]; f.ay = A[1]; f.bx = q.x; f.by = q.y; f.D = Math.hypot(q.x - A[0], q.y - A[1]) || 1; f.h = Math.atan2(q.y - A[1], q.x - A[0]); f.L = 2*f.D + BW2*f.R*(f.rond + .5); f.z = z;

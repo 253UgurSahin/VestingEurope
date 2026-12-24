@@ -147,3 +147,39 @@ test('Makkelijk is te winnen: met alleen de generaal en steeds de zwakste buur a
   }
   assert.deepEqual(errors, []);
 });
+
+test('vóór een aanval zie je wie er meedoet, en dat klopt met wat er dan gebeurt', async t => {
+  const { page, ev, errors } = await open(t);
+  const begin = (easy, strat) => `(()=>{ SET.easy = ${easy}; SET.strat = ${strat}; newGame('de', 1); onGameLoaded(true); if(SET.easy) ezTutOff(); G.paused = true; G.fsHide = 1; G.day = 60; G.prot = {pl:'fr'}; G.pact = {}; G.ally = {it:1}; G.truce = {}; G.bond = [{t:'de', l:['pl', 'cz', 'at', 'gr'], go:null, rust:9999}]; G.ae = {lt:95}; G.cards = []; dipChanged(); })()`;
+  await ev(begin(false, true));
+  const K = await ev(`(()=>{ const K = aanvalKijk('pl'); return {mee:K.mee.map(q => q[0]).sort(), boos:K.boos, bond:K.bond, al:K.al}; })()`);
+  assert.deepEqual(K, { mee: ['at', 'cz', 'fr'], boos: ['lt'], bond: ['it'], al: [] }, 'Griekenland zit in de coalitie maar grenst niet aan ons');
+  // een verdrag haalt een helper eruit, en een oorlog die al loopt zie je ook
+  assert.deepEqual(await ev(`(()=>{ G.pact.fr = 999; G.wars[wk('ua', 'pl')] = 1; warsChanged(); dipChanged(); const K = aanvalKijk('pl'), r = [K.mee.map(q => q[0]).sort(), K.al]; delete G.pact.fr; delete G.wars[wk('ua', 'pl')]; warsChanged(); dipChanged(); return r; })()`), [['at', 'cz'], ['ua']]);
+  // het scherm: in elke speelstijl staan de namen erbij, en de kaart kleurt mee
+  for (const [nm, e, s, sel] of [['Commandant', false, true, '#strip'], ['Klassiek', false, false, '#strip'], ['Eenvoudig', true, false, '#ezSheet']]) {
+    await ev(begin(e, s)); await ev(e ? `ezAct('land:pl')` : `UI.info = CN.pl.cap; renderAll()`); await waitFor(page, `KIJKT === 'pl' && !!document.querySelector('${sel} .kijk')`);
+    const tx = await ev(`document.querySelector('${sel} .kijk').textContent`);
+    for (const w of ['Helpt Polen', 'Frankrijk', 'Tsjechië', 'Oostenrijk', 'Wordt boos', 'Litouwen', 'Jouw bondgenoten', 'Italië', 'Zij samen']) assert.ok(tx.includes(w), nm + ' mist ' + w + ': ' + tx);
+    await ev(e ? `ezAct('close'); renderAll()` : `UI.info = null; renderAll()`); await waitFor(page, 'KIJKT === null');
+  }
+  // en dan echt aanvallen: precies die landen doen mee (de trouw van een coalitie is hier zeker, omdat het toeval vaststaat)
+  await ev(begin(false, true)); assert.deepEqual(await ev(`(()=>{ const r = Math.random; Math.random = () => 0; declare('de', 'pl'); Math.random = r; return enemiesOf('de').slice().sort(); })()`), ['at', 'cz', 'fr', 'pl']);
+  assert.deepEqual(errors, []);
+});
+
+test('de generaal vergeet de luchtmacht en de vloot niet', async t => {
+  const { ev, errors } = await open(t);
+  // alleen de productie draait mee: zo hangt het niet af van hoe een oorlog loopt. Geeft divisies, jagers en vlootkracht na zoveel dagen
+  const bouw = (land, dagen, extra = '') => ev(`(()=>{ ${zaad(2)}; SET.easy = false; SET.strat = true; newGame('${land}', 1); onGameLoaded(true); G.paused = true; const me = G.player, kr = () => G.fleets.reduce((s, f) => s + shipPow(f.ships), 0), v0 = kr(), l0 = G.air.filter(w => w.c === me).length, d0 = UCNT[me]; ${extra}
+    for(let i = 0; i < ${dagen}; i++){ G.day++; ecoDay(nat(me)); buildIdx(); } return {vloot:[v0, kr()], doel:navDoel().d, lucht:[l0, G.air.filter(w => w.c === me).length], leger:[d0, UCNT[me]], vol:UCNT[me] >= armyCap(me)}; })()`);
+  const de = await bouw('de', 240); assert.ok(de.vloot[1] > de.vloot[0] + 5, 'in vrede groeit de vloot, ook als het leger nog niet vol is: ' + JSON.stringify(de)); assert.equal(de.vol, false); assert.ok(de.leger[1] >= de.leger[0] + 5, 'het leger blijft voorgaan: ' + JSON.stringify(de));
+  const nl = await bouw('nl', 240); assert.ok(nl.vloot[1] > nl.vloot[0] && nl.lucht[1] >= nl.lucht[0] + 2, 'ook een klein land: ' + JSON.stringify(nl));
+  // een doelwit met een vloot weegt zwaarder dan een buur in vrede
+  const oorlog = await bouw('nl', 240, `G.just = {c:'gb', until:9999};`); assert.ok(oorlog.doel > nl.doel && oorlog.vloot[1] > nl.vloot[1], JSON.stringify([nl, oorlog]));
+  // zonder kust geen schepen, en met te weinig divisies eerst het leger
+  assert.deepEqual(await ev(`(()=>{ newGame('cz', 1); onGameLoaded(true); return [navDoel().d, deelMin(30), deelMin(10)]; })()`), [0, 9, 3]);
+  // Klassiek en Eenvoudig (geen marine): ook daar komen er jagers bij, terwijl het leger nog lang niet vol is
+  const kl = await ev(`(()=>{ ${zaad(2)}; SET.strat = false; newGame('nl', 1); onGameLoaded(true); const n = nat('nl'); let unit = 0, lucht = 0; for(let i = 0; i < 40; i++){ n.q = []; aiProduce('nl'); for(const q of n.q) ITEMS[q.k].kind === 'air' ? lucht++ : unit++; } return [unit, lucht]; })()`);
+  assert.ok(kl[1] >= 8 && kl[0] > kl[1], 'ongeveer een op de vier of vijf: ' + kl); assert.deepEqual(errors, []);
+});

@@ -375,6 +375,7 @@ function renderStrip(){
     }
     if(c !== me && alive(c)) h += dipStripH(c);
     h += '<button class="btn sm ghost" data-act="clear" aria-label="Sluiten">×</button></div>';
+    if(kijkLand() === c) h = h.replace('</span></div><div class="acts">', '</span></div>' + kijkH(c) + '<div class="acts">');
   }
   el.hidden = !h;
   if(h === stripSig || drukt(el)) return;

@@ -112,7 +112,7 @@ function strijdGrond(pen){
   if(!strijdKan()) return; const U = bwU();
   SJK = SJK.filter(q => bwKlok - q.t0 < SJKT); SJW = SJW.filter(q => bwKlok - q.t0 < SJWT);
   for(const q of SJK){ const t = bwKlok - q.t0, [x, y] = toScreen(q.x, q.y); if(t > 50 && !strijdUit(x, y)) pen.krater(x, y, .95*q.m*U, .7*Math.min(1, (SJKT - t)/9000), q.x + q.y); }
-  if(V.k < BWVER) for(const q of SJW){ const t = bwKlok - q.t0, [x, y] = toScreen(q.x, q.y), man = q.k === 'man'; if(t >= 0 && !strijdUit(x, y) && !(man && !pen.gl)) pen.figuur(q.k, {x, y, a:q.a, u:man ? U*FGM : U, al:Math.min(1, (SJWT*(man ? .5 : 1) - t)/2500), wrak:!man, col:q.col, st:'val', z:q.z, t}); }
+  if(kz(V.k) < BWVER) for(const q of SJW){ const t = bwKlok - q.t0, [x, y] = toScreen(q.x, q.y), man = q.k === 'man'; if(t >= 0 && !strijdUit(x, y) && !(man && !pen.gl)) pen.figuur(q.k, {x, y, a:q.a, u:man ? U*FGM : U, al:Math.min(1, (SJWT*(man ? .5 : 1) - t)/2500), wrak:!man, col:q.col, st:'val', z:q.z, t}); }
 }
 // waar gaat beurt c van deze schutter heen? Soms raak, vaak ernaast. Het doel staat op de kaart vast
 function strijdKies(S, f, E, e, c){

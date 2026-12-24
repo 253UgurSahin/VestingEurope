@@ -77,21 +77,24 @@ const stratEconomy = n => { ecoDay(n); return 0; };
 const stratHeal = (u, amt) => { if(!stratOn() || u.c !== G.player) return amt; const a = ARMYOF.get(u.id); return amt * (1 + 0.2*resLv('log')) * (a && a.gen.tr === 'log' ? 1.5 : 1); };
 // hoeveel dagen nog, met het huidige inkomen (ruwe schatting voor de ring op de knop)
 function rqDays(it){ const c = rqCost(it.k), inc = Math.max(0.1, (G.incN || nat(G.player).ppd) * (ECO[G.eco] || ECO.mix)[0]); let before = 0; for(const x of G.rq){ if(x === it) break; if(!x.w) before += rqCost(x.k) - x.p; } return Math.max(1, Math.ceil(Math.max((c - it.p)/c*rqDur(it.k), (before + c - it.p - (G.bank || 0))/inc))); }
-// de generaal vult aan: wat het leger mist, dan de lucht, dan de zee
+// de generaal vult aan: land, lucht en zee krijgen elk hun deel (deelKies, 05-ai.js)
 function rqAuto(){
   const me = G.player, war = enemiesOf(me), f = CN[me].f || 1; if(G.rq.filter(x => !x.w).length >= 2) return;
   const cnt = Object.assign({}, UT[me] || {}), w = Object.assign({fi:0, cas:0, bo:0}, AT[me] || {}); let nu = UCNT[me] || 0, na = ACNT[me] || 0;
   for(const x of G.rq){ const kd = rqKind(x.k); if(kd === 'unit'){ cnt[x.k] = (cnt[x.k] || 0) + 1; nu++; } else if(kd === 'air'){ w[x.k]++; na++; } }
   let eAir = 0; for(const e of war) eAir += ACNT[e] || 0;
   const sea = war.length > 0 && owned(me).some(p => ADJ[p].some(n => SEA.has(ek(p, n)) && atWar(me, G.ctrl[n])));
+  const S = nat(me).deel ||= {}, V0 = {dd:0, sub:0, cr:0, bb:0}, krap = deelKrap(me), zee = G.navy && !krap ? navDoel() : null; if(zee){ for(const F of G.fleets) for(const t in V0) V0[t] += F.ships[t] || 0; for(const x of G.rq) if(V0[x.k] != null) V0[x.k]++; }
   for(let i = 0; i < 2 && G.rq.filter(x => !x.w).length < 2; i++){
-    let k = null; const T = airTarget(me, nu, war, eAir, f), wantAir = na < airCap(me) && (w.fi < T.fi ? 'fi' : w.cas < T.cas ? 'cas' : w.bo < T.bo ? 'bo' : null);
-    if(nu < armyCap(me) && !(wantAir && nu > 8 && (G.day + i) % 4 === 0)){
+    let k = null; const T = airTarget(me, nu, war, eAir, f), wantAir = na < airCap(me) ? w.fi < T.fi ? 'fi' : w.cas < T.cas ? 'cas' : w.bo < T.bo ? 'bo' : null : null;
+    const L = nu < armyCap(me) ? ['land'] : []; if(!L.length || nu >= deelMin(armyCap(me))){ if(wantAir) L.push('lucht'); if(zee && shipPow(V0) < zee.d) L.push('zee'); } if(!L.length) break;
+    const wat = deelKies(S, L);
+    if(wat === 'land'){
       const want = {inf:0.42, art:0.2, tank:f >= 3 ? 0.16 : 0.04, mot:f >= 4 ? 0.09 : 0.03, aa:eAir > 2 ? 0.06 : 0.02, mar:sea ? 0.12 : 0, para:f >= 5 ? 0.05 : 0}; let bd = -1; for(const t in want){ const d = want[t] - (cnt[t] || 0)/Math.max(1, nu); if(d > bd){ bd = d; k = t; } }
       cnt[k] = (cnt[k] || 0) + 1; nu++;
-    } else if(wantAir){ k = wantAir; w[k]++; na++; }
-    else if(G.navy && navCoast(me).length && war.some(e => navCoast(e).length) && (G.shipT || 0) <= G.day){ G.shipT = G.day + 12; const s = {dd:0, sub:0, cr:0}; for(const F of G.fleets) for(const t in s) s[t] += F.ships[t] || 0; k = s.dd < 2*s.cr + 2 ? 'dd' : s.sub < s.dd*0.6 ? 'sub' : 'cr'; }
-    if(!k) break; G.rq.push({k, a:null, p:0, x:1});
+    } else if(wat === 'lucht'){ k = wantAir; w[k]++; na++; }
+    else { k = V0.dd < 2*V0.cr + 2 ? 'dd' : V0.sub < V0.dd*0.6 ? 'sub' : nat(me).ppd >= 7 && V0.bb < V0.cr*0.3 - 0.5 ? 'bb' : 'cr'; V0[k]++; }
+    deelGeef(S, wat, rqCost(k), wat === 'zee' && zee.slag ? DEEL.slag : wat === 'lucht' && krap ? DEEL.krap : wat === 'lucht' && w.fi*2 < T.fi ? DEEL.nood : 0); G.rq.push({k, a:null, p:0, x:1});
   }
 }
 /* ---- bouwen ---- */
@@ -157,7 +160,7 @@ function resTick(){
   }
   G.res.slots = G.res.slots.filter(x => x.d > 0);
   if(G.resAuto !== false && G.res.slots.length < resSlots()){   // de generaal kiest: wat nu het meest helpt
-    const war = enemiesOf(me).length > 0, sea = G.navy && navCoast(me).length && enemiesOf(me).some(e => navCoast(e).length), n0 = G.res.slots.length;
+    const war = enemiesOf(me).length > 0, sea = !!G.navy && navDoel().slag, n0 = G.res.slots.length;
     const pr = ['ind', 'inf', war ? 'doc' : 'arm', 'arm', sea ? 'nav' : 'log', 'air', 'log', sea ? 'rad' : 'doc', 'nav', 'rad', 'doc'];
     for(const k of pr){ if(G.res.slots.length >= resSlots()) break; if(resCan(k) && resLv(k) <= Math.min(...pr.map(resLv)) + 1) resStart(k); }
     for(const k of pr){ if(G.res.slots.length >= resSlots()) break; resStart(k); }

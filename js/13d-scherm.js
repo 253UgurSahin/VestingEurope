@@ -201,7 +201,7 @@ function infoH(p){
     }
     b += '<span class="cg">' + w + cbtn('land:' + c, 'vrede', 'Diplomatie met ' + cname(c)) + '</span>';
   }
-  return h + ch + '</span>' + '<button class="xclose" data-cmd="noinfo" aria-label="Sluiten">×</button></div><div class="ia">' + b + '</div>';
+  return h + ch + '</span>' + '<button class="xclose" data-cmd="noinfo" aria-label="Sluiten">×</button></div>' + (kijkLand() === c ? kijkH(c) : '') + '<div class="ia">' + b + '</div>';
 }
 function selH(){
   const me = G.player, us = [...UI.sel].map(unitById).filter(u => u && u.c === me); if(!us.length){ UI.sel = new Set(); return ''; }
