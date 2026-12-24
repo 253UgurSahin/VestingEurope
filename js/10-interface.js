@@ -273,12 +273,14 @@ const INTRO = [
   ['Haal je doelen', 'Doelen en score staan in <b>Overzicht</b>. Speel zo lang je wilt.', ['doel','medaille','vlag']]
 ];
 let stripSig = null;
-/* ---- eerste stappen: spelen in plaats van uitleggen. Vier dingen die je doet, met een vinkje zodra het gelukt is ---- */
+/* ---- eerste stappen: spelen in plaats van uitleggen. Vier dingen die je zelf doet, met een vinkje zodra het gelukt is.
+   De generaal staat aan en bouwt en loopt ook: wat hij doet telt niet mee (G.fsd onthoudt wat jij deed) ---- */
+const fsDeed = k => { (G.fsd ||= {})[k] = 1; };
 const FS = [
-  {k:'prod', t:'Bouw iets', s:'Open Productie en tik een tegel', ic:'fab', done: () => nat(G.player).q.length > 0},
-  {k:'order', t:'Geef een bevel', s:'Tik je stapel, dan een provincie', ic:'leger', done: () => G.units.some(u => u.c === G.player && (u.man || u.path.length))},
+  {k:'prod', t:'Bouw iets', s:'Open Productie en tik een tegel', ic:'fab', done: () => !!(G.fsd && G.fsd.prod) || !nat(G.player).auto && nat(G.player).q.length > 0},
+  {k:'order', t:'Geef een bevel', s:'Tik je stapel, dan een provincie', ic:'leger', done: () => { if(!(G.fsd && G.fsd.order) && G.units.some(u => u.c === G.player && (u.man || !nat(G.player).auto && u.path.length))) fsDeed('order'); return !!(G.fsd && G.fsd.order); }},
   {k:'war', t:'Kies een doel', s:'Tik een buurland: Rechtvaardig', ic:'vrede', done: () => !!G.just || Object.keys(G.wg || {}).some(x => G.wg[x] >= G.day) || enemiesOf(G.player).length > 0},
-  {k:'gen', t:'Zet de generaal aan', s:'Hij regelt de rest', ic:'gen', done: () => !!nat(G.player).auto}
+  {k:'gen', t:'Stuur de generaal', s:'Overzicht: kies aanval of verdediging, of zet hem uit', ic:'gen', done: () => !!(G.fsd && G.fsd.gen)}
 ];
 const fsDone = () => FS.every(f => f.done());
 const fsOpen = () => G && !G.over && !stratOn() && !UI.winShown && !UI.target && !UI.selAir.size && !UI.sel.size && !UI.info && !cardBlock() && !G.fsHide && G.day < 365 && !fsDone();
@@ -410,7 +412,7 @@ $('strip').addEventListener('click', async e => {
       const nb = neighbors(me).filter(x => !atWar(me, x)).sort((x, y) => armyPow(x) - armyPow(y))[0];
       if(nb){ const p = owned(nb).find(q => ADJ[q].some(n => G.ctrl[n] === me)) || CN[nb].cap; UI.info = p; UI.confirm = null; fitCountry(nb); toast('Rechtvaardig een oorlog tegen ' + cname(nb) + ' (30 dagen) of val meteen aan', '', 'fs'); }
     }
-    else if(k === 'gen'){ const n = nat(me); n.auto = true; for(const u of G.units) if(u.c === me){ u.man = false; u.g = null; } UI.sheet = 'info'; sheetSig = ''; toast('De generaal neemt het leger over. Zijn opdrachten staan in Overzicht', 'good', 'fs'); }
+    else if(k === 'gen'){ UI.sheet = 'info'; sheetSig = ''; toast('Hier stuur je de generaal: zijn houding, en wat hij voor je regelt', '', 'fs'); }
   }
   else if(a === 'clear'){ clearSel(); UI.info = null; UI.confirm = null; }
   else if(a.startsWith('aonly:')) UI.selAir = new Set([...UI.selAir].filter(id => (airById(id) || {}).t === a.slice(6)));
@@ -450,7 +452,7 @@ $('strip').addEventListener('click', async e => {
   else if(a.startsWith('apara:')){ const p = a.slice(6), ps = (UBY[G.player] || []).filter(u => u.t === 'para' && canDrop(u, p)).map(u => u.id), n = act('spring', ps, p) && ps.length; if(n) toast(n + ' divisies parachutisten landen in ' + plek(p), 'good'); }
   else if(a.startsWith('fabq:')){
     const p = a.slice(5), n = nat(G.player);
-    if(n.q.length < 10 && G.ctrl[p] === G.player){ n.q.push({k:'fab', p:0, at:p}); qSig = null; toast('Fabriek in de wachtrij · ' + plek(p), 'good'); }
+    if(n.q.length < 10 && G.ctrl[p] === G.player){ n.q.push({k:'fab', p:0, at:p}); fsDeed('prod'); qSig = null; toast('Fabriek in de wachtrij · ' + plek(p), 'good'); }
   }
   else if(a.startsWith('prep:')){
     const c = a.slice(5), n = nat(G.player); genCfg().prep = c;
@@ -750,7 +752,7 @@ $('sheet').addEventListener('click', e => {
   const q = e.target.closest('[data-q]'), s = e.target.closest('[data-s]'), ral = e.target.closest('[data-rally]');
   const ng = e.target.closest('[data-neg]'), dl = e.target.closest('[data-deal]'), au = e.target.closest('[data-auto]'), ab = e.target.closest('[data-act]');   // niet 'act' noemen: zo heet de bevelfunctie
   if(ral){ G.rally = ral.dataset.rally; }
-  else if(q && !q.disabled){ n.q.push({k:q.dataset.q, p:0}); qSig = null; }
+  else if(q && !q.disabled){ n.q.push({k:q.dataset.q, p:0}); fsDeed('prod'); qSig = null; }
   else if(s && !s.disabled){
     const k = s.dataset.s;
     if(k === 'blitz' || k === 'mobil'){
@@ -764,9 +766,9 @@ $('sheet').addEventListener('click', e => {
     const [kind, e2] = dl.dataset.deal.split(':');
     if(!act('deal', e2, kind)) toast(cname(e2) + ' weigert', 'war'); else UI.neg = null;
   }
-  else if(au){ n.auto = !n.auto; if(n.auto) for(const u of G.units) if(u.c === me){ u.man = false; u.g = null; } }
+  else if(au){ n.auto = !n.auto; fsDeed('gen'); if(n.auto) for(const u of G.units) if(u.c === me){ u.man = false; u.g = null; } }
   else if(e.target.closest('[data-gen]')){
-    const [k, v] = e.target.closest('[data-gen]').dataset.gen.split(':'), g = genCfg();
+    const [k, v] = e.target.closest('[data-gen]').dataset.gen.split(':'), g = genCfg(); fsDeed('gen');
     if(k === 'mode') g.mode = v; else if(k === 'focus') g.focus = v || null; else if(k === 'prep') g.prep = v || null; else if(k === 'own') g[v] = !g[v];
   }
   else if(ab){

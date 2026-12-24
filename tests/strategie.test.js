@@ -183,3 +183,19 @@ test('de generaal vergeet de luchtmacht en de vloot niet', async t => {
   const kl = await ev(`(()=>{ ${zaad(2)}; SET.strat = false; newGame('nl', 1); onGameLoaded(true); const n = nat('nl'); let unit = 0, lucht = 0; for(let i = 0; i < 40; i++){ n.q = []; aiProduce('nl'); for(const q of n.q) ITEMS[q.k].kind === 'air' ? lucht++ : unit++; } return [unit, lucht]; })()`);
   assert.ok(kl[1] >= 8 && kl[0] > kl[1], 'ongeveer een op de vier of vijf: ' + kl); assert.deepEqual(errors, []);
 });
+
+test('in elke speelstijl staat de generaal vanaf het begin aan, en in Klassiek blijft hij uit als jij hem uitzet', async t => {
+  const { ev, errors } = await open(t);
+  for (const [nm, stijl] of [['Eenvoudig', 'easy'], ['Commandant', 'strat'], ['Klassiek', '']]) {
+    await ev(begin('nl', 1, stijl)); assert.equal(await ev(`nat('nl').auto`), true, nm);
+  }
+  // hij bouwt echt, en wat hij doet vinkt de eerste stappen niet af: die zijn van jou
+  const r = await ev(`(()=>{ G.fsHide = 0; for(let i = 0; i < 12; i++){ G.cards = []; moveUnits(1); G.day++; dailyTick(); } return {rij:nat('nl').q.length, stappen:FS.filter(f => f.done()).map(f => f.k)}; })()`);
+  assert.ok(r.rij > 0, 'er staat iets in de rij'); assert.deepEqual(r.stappen, []);
+  const klik = s => ev(`(()=>{ const e = document.querySelector('${s}'); e.click(); })()`);
+  await ev(`UI.sheet = 'prod'; renderAll()`); await klik('#sheet [data-q="fi"]'); await ev(`UI.sheet = 'info'; renderAll()`); await klik('#sheet [data-auto]');
+  assert.deepEqual(await ev(`[nat('nl').auto, FS.filter(f => f.done()).map(f => f.k)]`), [false, ['prod', 'gen']]);
+  // uit blijft uit na opslaan en laden, ook op dag 0
+  await ev(`newGame('nl', 1); onGameLoaded(true); nat('nl').auto = false; G = JSON.parse(JSON.stringify(G)); onGameLoaded(false)`); assert.equal(await ev(`nat('nl').auto`), false);
+  assert.deepEqual(errors, []);
+});

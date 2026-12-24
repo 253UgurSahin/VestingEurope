@@ -99,7 +99,7 @@ elke push (`.github/workflows/tests.yml`).
 - **Speelstijlen**, te kiezen bij de start en in Menu → Instellingen:
   - *Eenvoudig* (standaard): leger en productie lopen automatisch, jij kiest via Aanvallen, Diplomatie en Productie. Een adviesregel noemt steeds een goede zet.
   - *Commandant*: jij maakt de plannen voor je legers. Zie hieronder.
-  - *Klassiek* (onder Meer): alle schermen en cijfers van het oorspronkelijke spel, met de auto-generaal.
+  - *Klassiek* (onder Meer): de oude schermen, met alles in lijsten. De auto-generaal staat ook hier vanaf het begin aan; uitzetten kan in Overzicht.
 - **Commandant**, alles met tekens en figuren in plaats van tekst:
   - *Eén opdracht per leger*: **Vrij** (de generaal beslist), **Verdedig** (+25% verdediging en sneller ingraven) of **Aanval** (kies een doel op de kaart: het leger verzamelt, bereidt zich voor en stoot door, tot +40%). De kans die erbij staat is gemeten en klopt. *Blitz* kost 25 bevelpunten en maakt een aanval sneller, sterker en langer.
   - *Hoe hoger het niveau, hoe meer jouw plannen tellen*: op Makkelijk en Normaal doet de vrije generaal bijna alles, op Moeilijk pakt hij alleen nog makkelijke prooien en op Zwaar houdt hij alleen stand.
