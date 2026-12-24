@@ -210,6 +210,7 @@ function renderBase(coarse){
   const px = V.k;
   const vx0 = V.cx - bw/2*V.k, vx1 = V.cx + bw/2*V.k, vy0 = V.cy - bh/2*V.k, vy1 = V.cy + bh/2*V.k;
   ctx.lineJoin = 'miter'; ctx.miterLimit = 2;
+  drawSeaBase(ctx, px);
   // zeeroutes over de oceaan: dunne stippellijn, zodat je ziet waar je kunt oversteken
   if(LONG.size){
     ctx.strokeStyle = 'rgba(140,185,220,.13)'; ctx.lineWidth = 0.9*px; ctx.setLineDash([3*px, 5*px]); ctx.beginPath();
@@ -266,8 +267,9 @@ function renderBase(coarse){
     ctx.lineCap = 'butt';
   }
   drawLifeBase(ctx, vis, bw, bh);   // ver ingezoomd: wegen, dorpen en steden
-  // landnamen in schermruimte
-  ctx.setTransform(Q, 0, 0, Q, 0, 0);
+  // zeenamen en landnamen in schermruimte
+  ctx.setTransform(Q, 0, 0, Q, 0, 0); ctx.lineJoin = 'round';
+  drawSeaNames(ctx, bw, bh);
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
   ctx.globalAlpha = 1 - 0.45*lifeA(V.k);   // tussen de dorpen: de naam minder zwaar
   for(const l of LABELS){
@@ -406,6 +408,7 @@ function ownStackAt(x, y){
   const h = hitAt(x, y);
   if(h && h.ctr){ const g = GROUPS[h.ctr]; if(g && g.c === G.player) return {kind:'land', g}; }
   if(h && h.air){ const g = AGROUPS[h.air]; if(g && g.c === G.player) return {kind:'air', g}; }
+  if(h && h.ship){ const g = SGROUPS[h.ship]; if(g && g.c === G.player) return {kind:'sea', g}; }
   // ruimer voor vingers: ook de provincie zelf telt als je daar geselecteerde troepen hebt
   if(h && h.p && UI.sel.size){
     const ids = [...UI.sel].filter(id => { const u = unitById(id); return u && u.loc === h.p; });
@@ -423,13 +426,13 @@ overC.addEventListener('pointerdown', e => {
     if(!box){
       const st = ownStackAt(e.clientX, e.clientY);
       if(st){
-        const sel = st.kind === 'land' ? UI.sel : UI.selAir;
+        const sel = st.kind === 'land' ? UI.sel : st.kind === 'sea' ? UI.selSea : UI.selAir;
         // slepen vanaf een geselecteerde stapel = bevel geven (anders schuift de kaart)
         if(st.g.ids.some(id => sel.has(id))) dragOrd = {kind:st.kind, key:st.g.key};
         // lang vasthouden = stapel toevoegen aan de selectie
         if(st.kind === 'land') lpTimer = setTimeout(() => {
           if(moved > 8 || ptrs.size !== 1) return;
-          lpDone = true; UI.selAir = new Set(); UI.info = null;
+          lpDone = true; UI.selAir = new Set(); UI.selSea = new Set(); UI.info = null;
           st.g.ids.forEach(id => UI.sel.add(id));
           try{ navigator.vibrate && navigator.vibrate(12); }catch(_){}
           toast(UI.sel.size + ' divisies geselecteerd', 'good', 'sel'); renderAll();
@@ -457,8 +460,8 @@ overC.addEventListener('pointermove', e => {
     if(dragOrd && moved > 6){
       if(!overC.hasPointerCapture(e.pointerId)) try{ overC.setPointerCapture(e.pointerId); }catch(_){}
       const r = stage.getBoundingClientRect();
-      UI.dragTo = {x:e.clientX - r.left, y:e.clientY - r.top, p:provinceAt(e.clientX, e.clientY)};
-      HOVER = UI.dragTo.p; overDirty = true; hideTip();
+      UI.dragTo = dragOrd.kind === 'sea' ? {x:e.clientX - r.left, y:e.clientY - r.top, z:zoneNear(e.clientX, e.clientY)} : {x:e.clientX - r.left, y:e.clientY - r.top, p:provinceAt(e.clientX, e.clientY)};
+      HOVER = UI.dragTo.p || null; overDirty = true; hideTip();
       ptrs.set(e.pointerId, {x:e.clientX, y:e.clientY});
       return;
     }
@@ -483,10 +486,16 @@ function hitAt(x, y){
   const sx = x - r.left, sy = y - r.top;
   for(let i = HITS.length - 1; i >= 0; i--){
     const h = HITS[i];
-    if(sx >= h.x0 && sx <= h.x1 && sy >= h.y0 && sy <= h.y1) return h.kind === 'air' ? {air:h.key, loc:h.loc} : {ctr:h.key, loc:h.loc};
+    if(sx >= h.x0 && sx <= h.x1 && sy >= h.y0 && sy <= h.y1) return h.kind === 'sea' ? {ship:h.key} : h.kind === 'air' ? {air:h.key, loc:h.loc} : {ctr:h.key, loc:h.loc};
   }
   const p = provinceAt(x, y);
-  return p ? {p} : {sea:true};
+  return p ? {p} : {sea:true, z:zoneAt(x, y)};
+}
+// zeegebied bij een punt: het water zelf, of bij een kustprovincie het gebied dat er het dichtst bij ligt
+function zoneNear(x, y, p){
+  const z = zoneAt(x, y); if(z) return z; p ||= provinceAt(x, y); if(!p || !COAST[p]) return null;
+  const [mx, my] = toMap(x, y), d = q => { const l = HAV[p] && HAV[p][q], e = l ? l[l.length-1] : [ZONES[q].x, ZONES[q].y]; return Math.hypot(e[0] - mx, e[1] - my); };
+  return COAST[p].slice().sort((a, b) => d(a) - d(b))[0];
 }
 const ptrUp = e => {
   const had = ptrs.has(e.pointerId);
@@ -498,6 +507,7 @@ const ptrUp = e => {
   if(!had || e.type === 'pointercancel') return;
   if(lpDone){ lpDone = false; return; }
   if(dOrd && moved > 6 && !multi){
+    if(dOrd.kind === 'sea'){ const z = zoneNear(e.clientX, e.clientY); if(z) orderSea(z); return; }
     const p = provinceAt(e.clientX, e.clientY);
     if(p){ if(dOrd.kind === 'air') orderAir(p); else orderMove(p); }
     return;
@@ -516,10 +526,11 @@ const ptrUp = e => {
   }
   const h = hitAt(e.clientX, e.clientY);
   if(!h) return;
-  if(h.air) onAirGroup(h.air, e);
+  if(h.ship) onFleet(h.ship, e);
+  else if(h.air) onAirGroup(h.air, e);
   else if(h.ctr) onCounter(h.ctr, e);
   else if(h.p) onProvince(h.p, e);
-  else onSea();
+  else onSea(h.z);
 };
 overC.addEventListener('pointerup', ptrUp);
 overC.addEventListener('pointercancel', ptrUp);
@@ -530,6 +541,7 @@ overC.addEventListener('contextmenu', e => {
   e.preventDefault();
   if(!G || G.over) return;
   const h = hitAt(e.clientX, e.clientY);
+  if(UI.selSea.size){ const z = (h && h.z) || zoneNear(e.clientX, e.clientY); if(z) orderSea(z); return; }
   const p = h && (h.p || h.loc);
   if(!p) return;
   if(UI.selAir.size) orderAir(p);
@@ -541,7 +553,8 @@ addEventListener('keydown', e => {
   if(e.key !== 'Escape' && e.target.closest && e.target.closest('button,input,select,textarea,[contenteditable]')) return;
   if(e.code === 'Space'){ e.preventDefault(); togglePause(); }
   else if(e.key >= '1' && e.key <= '4'){ G.speed = +e.key; if(!cardOpen()) G.paused = false; renderBar(); }
-  else if(e.key === 'Escape'){ clearSel(); UI.target = null; UI.info = null; UI.sheet = null; renderAll(); }
+  else if(e.key === 'v' || e.key === 'V') nextFleet();
+  else if(e.key === 'Escape'){ clearSel(); UI.target = null; UI.info = null; UI.zone = null; UI.sheet = null; renderAll(); }
   else if(e.key === 'm' || e.key === 'M'){ const on = !(SET.sound || SET.music); setSound(on); setMusic(on); sheetSig = ''; toast(on ? 'Geluid aan' : 'Geluid uit', '', 'mute'); }
 });
 function boxSelect(b){
@@ -552,12 +565,23 @@ function boxSelect(b){
     if(g.c !== G.player) continue;
     if(g.sx >= x0 && g.sx <= x1 && g.sy >= y0 && g.sy <= y1) ids.push(...g.ids);
   }
-  UI.sel = new Set(ids); UI.selAir = new Set(); UI.info = null; renderAll();
+  UI.sel = new Set(ids); UI.selAir = new Set(); UI.selSea = new Set(); UI.info = null; renderAll();
 }
-function onSea(){
+function onSea(z){
   if(!G){ UI.pick = null; renderAll(); return; }
+  if(G.over) return;
   if(UI.target){ UI.target = null; renderAll(); return; }
-  clearSel(); UI.info = null; renderAll();
+  if(UI.selSea.size && z){ orderSea(z); return; }
+  const had = UI.sel.size || UI.selAir.size || UI.selSea.size || UI.info || UI.zone === z;   // eerst sluiten wat open staat, dan pas het gebied tonen
+  clearSel(); UI.info = null; UI.zone = had ? null : z || null; renderAll();
+}
+function onFleet(key, e){
+  if(!G || G.over) return;
+  const g = SGROUPS[key]; if(!g) return;
+  if(g.c !== G.player || UI.target){ onSea(g.z); return; }
+  const all = g.ids.every(id => UI.selSea.has(id));
+  if(all && !e.shiftKey) UI.selSea = new Set(); else { if(!e.shiftKey) UI.selSea = new Set(); g.ids.forEach(id => UI.selSea.add(id)); }
+  UI.sel = new Set(); UI.selAir = new Set(); UI.info = null; UI.zone = null; renderAll();
 }
 function onCounter(key, e){
   if(!G || G.over) return;
@@ -569,7 +593,7 @@ function onCounter(key, e){
     const same = g.ids.length && g.ids.every(id => UI.sel.has(id)) && UI.sel.size === g.ids.length;
     UI.sel = same ? new Set() : new Set(g.ids);
   }
-  UI.selAir = new Set(); UI.info = null; renderAll();
+  UI.selAir = new Set(); UI.selSea = new Set(); UI.info = null; renderAll();
 }
 function onAirGroup(key, e){
   if(!G || G.over) return;
@@ -578,7 +602,7 @@ function onAirGroup(key, e){
   if(g.c !== G.player || UI.target){ onProvince(g.loc, e); return; }
   if(UI.selAir.size && !e.shiftKey && g.ids.every(id => UI.selAir.has(id))){ UI.selAir = new Set(); }
   else { if(!e.shiftKey) UI.selAir = new Set(); g.ids.forEach(id => UI.selAir.add(id)); }
-  UI.sel = new Set(); UI.info = null; renderAll();
+  UI.sel = new Set(); UI.selSea = new Set(); UI.info = null; renderAll();
 }
 function onProvince(p, e){
   if(!G){ UI.pick = ownerNow(p); renderAll(); return; }
@@ -595,6 +619,11 @@ function onProvince(p, e){
     else toast(UI.target === 'bunker' ? 'Kies een eigen provincie' : 'Geen geldig doel binnen bereik', 'war', 'bad');
     return;
   }
+  if(UI.selSea.size){
+    const z = COAST[p] && (e.clientX != null ? zoneNear(e.clientX, e.clientY, p) : COAST[p].find(q => q !== selShips()[0].z) || COAST[p][0]);
+    if(z){ orderSea(z); return; } clearSel();   // geen kust: gewoon de provincie aantikken
+  }
+  UI.zone = null;
   if(UI.selAir.size){ orderAir(p); return; }
   if(UI.sel.size){ orderMove(p); return; }
   const mine = G.units.filter(u => u.c === G.player && u.loc === p);
@@ -632,7 +661,7 @@ function orderMove(p){
   }
   renderAll();
 }
-function clearSel(){ UI.sel = new Set(); UI.selAir = new Set(); }
+function clearSel(){ UI.sel = new Set(); UI.selAir = new Set(); UI.selSea = new Set(); }
 function togglePause(){ if(!G || G.over) return; if(cardOpen()){ toast('Neem eerst een beslissing', '', 'beslis'); return; } G.paused = !G.paused; if(!G.paused) UI.winShown = false; renderBar(); }
 
 /* ================= tooltip ================= */
@@ -641,9 +670,10 @@ function hover(e, kp){
   const now = performance.now(); if(!kp && now - tipT < 50) return; tipT = now;
   const p = kp || provinceAt(e.clientX, e.clientY);
   if(p !== HOVER){ HOVER = p; overDirty = true; }
-  if(!p){ hideTip(); return; }
+  const tip = $('tip'), z = !p && G && !UI.dragTo ? zoneAt(e.clientX, e.clientY) : null;
+  if(!p && !z){ hideTip(); return; }
+  if(z){ tip.innerHTML = '<b>' + esc(ZONES[z].n) + '</b> ' + seaMark(z); tip.hidden = false; tipAt(tip, e); return; }
   const c = ownerNow(p);
-  const tip = $('tip');
   let h = '<b>' + esc(P[p].n) + '</b> <span class="mut">· ' + esc(cname(c));
   if(G && P[p].c !== c) h += ' (bezet)';
   h += '</span>';
@@ -660,7 +690,9 @@ function hover(e, kp){
     const o = selOdds(p);
     h += ' <span class="' + (!o.n || o.r >= 1 ? 'okc' : 'warc') + '">' + esc(oddsTxt(o)) + '</span>';
   }
-  tip.innerHTML = h; tip.hidden = false;
+  tip.innerHTML = h; tip.hidden = false; tipAt(tip, e);
+}
+function tipAt(tip, e){
   const r = tip.getBoundingClientRect();
   let x = e.clientX + 14, y = e.clientY + 16;
   if(x + r.width + 12 > innerWidth) x = e.clientX - r.width - 12;
@@ -723,6 +755,9 @@ const SIL = {
   art:  {p:'M9.2 13.4 20.4 5.6l1.1 1.6-11.2 7.8zM6.6 10.2l4.6-2.6 1.4 5-4.6 1.6zM9 17.8l11.6 3 .4 1.5L8.6 19.6zM3.8 17.3a4.3 4.3 0 1 0 8.6 0 4.3 4.3 0 1 0-8.6 0z', d:'M6.6 17.3a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0z'},
   mar:  {p:'M9.6 4.3a2.4 2.4 0 1 0 4.8 0 2.4 2.4 0 1 0-4.8 0zM10.9 6.4h2.2v13h-2.2zM7.4 8.8h9.2v1.9H7.4zM3 13.4h2.5c.4 3.4 3 5.8 6.5 6 3.5-.2 6.1-2.6 6.5-6H21c-.4 5-4.2 8.4-9 8.6-4.8-.2-8.6-3.6-9-8.6z', d:'M11 4.3a1 1 0 1 0 2 0 1 1 0 1 0-2 0z'},
   para: {p:'M2.6 10.2a9.4 7.6 0 0 1 18.8 0c-1.6-1-3.1-1-4.7 0-1.6-1-3.1-1-4.7 0-1.6-1-3.1-1-4.7 0-1.6-1-3.1-1-4.7 0zM3.4 10.6l.9-.5 7.2 7.3-.8.6zM20.6 10.6l-.9-.5-7.2 7.3.8.6zM11.5 10h1v7h-1zM10.9 17.9a1.1 1.1 0 1 0 2.2 0 1.1 1.1 0 1 0-2.2 0zM10.2 19.2h3.6l.3 3.2h-4.2z'},
+  sub:  {p:'M2 15.4c3-2.4 6-2.8 10-2.8s7.500.4 10 2.8c-2.5 2.400-6 2.800-10 2.800s-7-.4-10-2.800zM9.500 9h4.500v4.200H9.500zM12.200 5h1v4.200h-1z'},
+  dd:   {p:'M1.600 14.200h20.800l-3 4.600H4.800zM9 9.800h5v4.600H9zM10.800 5.200h1.100v4.800h-1.100zM15 11.400h2.600v3H15zM4.400 11.800h3v2.600h-3zM1.800 12.200h3v.9h-3zM17.200 11.900h3.400v.9h-3.400z'},
+  bb:   {p:'M.8 14.200h22.400l-2.800 5H3.800zM4.600 11h4v3.400h-4zM9.600 6.200h4.600v8.200H9.600zM15.200 11h4v3.400h-4zM11.300 2.400h1.200v4h-1.200zM.8 11.600h4.200v1H.8zM18.800 11.600H23v1h-4.200z'},
   aa:   {p:'M4.5 18.5h15v3h-15zM8.6 14.6h6.8l1 3.9H7.6zM11.4 15.3 18.2 3.6l1.5.9-6.8 11.7zM8.6 15.3l6.8-11.7 1.5.9-6.8 11.7z'},
   fi:   {p:'M12 1.8l1.4 5.8 8.4 4.3v2l-8.4-1.9-.6 6.2 3.1 2.3v1.7L12 21.1l-3.9 1.1v-1.7l3.1-2.3-.6-6.2-8.4 1.9v-2l8.4-4.3z'},
   cas:  {p:'M12 2.2l1.3 4.6h8.2v2.6l-7.9 1.5-.5 6.2 2.8 2.1v1.6L12 19.8l-3.9 1v-1.6l2.8-2.1-.5-6.2-7.9-1.5V6.8h8.2zM5 12.2a1.6 1.6 0 1 0 3.2 0 1.6 1.6 0 1 0-3.2 0zM15.8 12.2a1.6 1.6 0 1 0 3.2 0 1.6 1.6 0 1 0-3.2 0z'},
@@ -868,6 +903,7 @@ function drawRelations(ctx, px){
   if(RELP.bad){ ctx.fillStyle = 'rgba(232,72,48,.5)'; ctx.strokeStyle = '#FF9A86'; ctx.fill(RELP.bad, 'evenodd'); ctx.stroke(RELP.bad); }
 }
 function drawHighlights(){ overDirty = true; }
+function fxAt(x, y){ FX.push({x, y, kind:'boom', t0:performance.now()}); overDirty = true; }
 function fx(p, kind){ FX.push({p, kind, t0:performance.now()}); overDirty = true; }
 
 function renderOver(){
@@ -910,8 +946,8 @@ function renderOver(){
   const drawFx = () => {
     FX = FX.filter(f => now - f.t0 < 1200);
     for(const f of FX){
-      if(!P[f.p]) continue;
-      const a = (now - f.t0)/1200, [x, y] = toScreen(P[f.p].a[0], P[f.p].a[1]);
+      if(f.x == null && !P[f.p]) continue;
+      const a = (now - f.t0)/1200, [x, y] = f.x != null ? toScreen(f.x, f.y) : toScreen(P[f.p].a[0], P[f.p].a[1]);
       const r = (0.15 + 1.55*a) * REM * 1.5;
       ctx.globalAlpha = 1 - a;
       ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI*2);
@@ -1009,6 +1045,7 @@ function renderOver(){
     }
     place(g);
   }
+  drawFleets(ctx, place, overlap, u1, onScreen);
   // --- luchtzones ---
   const Rz = ZONE_KM / KM / V.k;
   const zoneCol = shade(colorOf(me), 0.4);
@@ -1145,18 +1182,18 @@ function renderOver(){
   }
   // --- sleepbevel ---
   if(UI.dragTo){
-    const D = UI.dragTo, srcs = [];
-    if(UI.selAir.size){ for(const g of alist) if(g.ids.some(id => UI.selAir.has(id))) srcs.push(g); }
+    const D = UI.dragTo, srcs = []; let tx = D.x, ty = D.y;
+    if(UI.selSea.size){ for(const g of Object.values(SGROUPS)) if(g.sel) srcs.push(g); if(D.z) [tx, ty] = toScreen(ZONES[D.z].x, ZONES[D.z].y); }
+    else if(UI.selAir.size){ for(const g of alist) if(g.ids.some(id => UI.selAir.has(id))) srcs.push(g); }
     else for(const g of list) if(g.ids.some(id => UI.sel.has(id))) srcs.push(g);
-    let tx = D.x, ty = D.y;
     if(D.p){ [tx, ty] = toScreen(P[D.p].a[0], P[D.p].a[1]); }
     ctx.lineCap = 'round'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.6; ctx.setLineDash([8, 5]);
     for(const g of srcs){ ctx.beginPath(); ctx.moveTo(g.sx, g.sy); ctx.lineTo(tx, ty); ctx.stroke(); }
     ctx.setLineDash([]);
     ctx.beginPath(); ctx.arc(tx, ty, 9*u1, 0, Math.PI*2); ctx.lineWidth = 2.4; ctx.stroke();
-    if(D.p){
-      let lab = P[D.p].n;
-      const c = G.ctrl[D.p];
+    if(D.p || D.z){
+      let lab = D.z ? ZONES[D.z].n : P[D.p].n;
+      const c = D.z ? me : G.ctrl[D.p];
       if(c !== me && !atWar(me, c)) lab += ' · geen oorlog';
       else if(c !== me && !UI.selAir.size){
         lab += ' · ' + oddsTxt(selOdds(D.p));

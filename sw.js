@@ -4,11 +4,11 @@
    komt dus meteen binnen als je online bent. Kaarten, lettertypes en iconen komen uit de cache.
    Verander CACHE hieronder (het versienummer) als een kaartbestand, lettertype of icoon verandert, dan worden ze opnieuw opgehaald.
    De wereldkaart (zwaar, 8 MB) wordt pas bewaard als je hem een keer hebt gebruikt. */
-const CACHE = 'vesting-europa-1';
+const CACHE = 'vesting-europa-2';
 const CORE = [
   './', 'index.html', 'style.css', 'manifest.webmanifest',
-  'js/kaart.js', 'js/regels.js', 'js/oorlog.js', 'js/ai.js', 'js/tekenen.js', 'js/leven.js', 'js/interface.js', 'js/start.js',
-  'europe.json', 'europe-hd.json',
+  'js/kaart.js', 'js/regels.js', 'js/oorlog.js', 'js/vloot.js', 'js/ai.js', 'js/tekenen.js', 'js/leven.js', 'js/interface.js', 'js/start.js',
+  'europe.json', 'europe-zee.json', 'europe-hd.json',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png',
   'fonts/barlow-latin-400-normal.woff2', 'fonts/barlow-latin-500-normal.woff2', 'fonts/barlow-latin-600-normal.woff2',
   'fonts/barlow-latin-ext-400-normal.woff2', 'fonts/barlow-latin-ext-500-normal.woff2', 'fonts/barlow-latin-ext-600-normal.woff2',

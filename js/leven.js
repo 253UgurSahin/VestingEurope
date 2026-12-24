@@ -107,7 +107,8 @@ function drawLifeBase(ctx, vis, bw, bh){
   for(const w of lifeRoads(vis)){ const q = w.ps.length > 1 ? big : small; w.pts.forEach(([x, y], i) => i ? q.lineTo(X(x), Y(y)) : q.moveTo(X(x), Y(y))); }
   ctx.strokeStyle = 'rgba(18,22,24,.45)'; ctx.lineWidth = 2.6*z; ctx.stroke(big); ctx.lineWidth = 1.7*z; ctx.stroke(small);
   ctx.strokeStyle = 'rgba(222,210,178,.6)'; ctx.lineWidth = 1.3*z; ctx.stroke(big); ctx.lineWidth = .7*z; ctx.stroke(small);
-  const at = (x, y, s, fn) => { const sx = X(x), sy = Y(y); if(!on(sx, sy)) return; ctx.save(); ctx.translate(sx, sy); ctx.scale(s, s); fn(); ctx.restore(); };
+  const at = (x, y, s, fn) => { const sx = X(x), sy = Y(y); if(!on(sx, sy)) return; ctx.save(); ctx.translate(sx, sy); ctx.scale(s, s); fn(ctx); ctx.restore(); };
+  drawPiers(at, vis);
   for(const p of vis){
     const l = lifeOf(p), st = STAR[p] || 1, f = G ? Math.min(8, Math.round(facN(p))) : 0;
     for(const v of l.vil) at(v[0], v[1], z*.9, () => village(ctx, v[2]));
@@ -170,6 +171,7 @@ function drawLifeOver(ctx, list, alist, onScreen){
       if(u && u.att && (LT*2.3 + i*.37) % 1 < .16){ ctx.fillStyle = '#FFD27A'; ctx.beginPath(); ctx.arc(x + (left ? -6 : 6)*z, yy - 7*z, 1.9*z, 0, 7); ctx.fill(); }   // mondingsvuur
     });
   }
+  drawShips(ctx, z, onScreen);
   // vliegtuigen op missie cirkelen boven hun zone
   for(const g of alist) for(const q of g.c === me ? Object.keys(g.zones) : [g.loc]){
     const [x, y] = toScreen(P[q].a[0], P[q].a[1]); if(!onScreen(x, y, 80)) continue;

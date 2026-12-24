@@ -96,7 +96,7 @@ function annex(c, by){
   // wie de provincies nu heeft, houdt ze voorgoed
   for(const p of baseOf(c)){ const k = G.ctrl[p]; if(k !== c && G.nations[k] && nat(k).base && nat(k).base.length && !nat(k).base.includes(p)) nat(k).base.push(p); }
   G.units = G.units.filter(u => u.c !== c);
-  G.air = G.air.filter(w => w.c !== c);
+  G.air = G.air.filter(w => w.c !== c); G.sea = G.sea.filter(w => w.c !== c);
   for(const k of Object.keys(G.wars)) if(k.split('|').includes(c)){ const [x, y] = k.split('|'); endLog('ingelijfd', x, y); delete G.wars[k]; }
   if(G.cards) G.cards = G.cards.filter(cd => cd.e !== c);
   const wasFoe = atWar(me, c);
@@ -145,7 +145,7 @@ function surrender(c){
   const ens = enemiesOf(c).slice();
   n.sur = G.day;
   G.units = G.units.filter(u => u.c !== c);
-  G.air = G.air.filter(w => w.c !== c);
+  G.air = G.air.filter(w => w.c !== c); G.sea = G.sea.filter(w => w.c !== c);
   for(const id of [...UI.sel]) if(!unitById(id)) UI.sel.delete(id);
   n.q = []; n.ws = Math.min(n.ws, 35); n.cp = Math.min(n.cp, 20);
   const loud = MAPNAME === 'europe' || MAJORS.has(c);
@@ -181,6 +181,7 @@ function capitulateMe(){
   const mine = G.units.filter(u => u.c === me).sort((a, b) => a.hp - b.hp);
   const drop = new Set(mine.slice(0, Math.floor(mine.length / 2)).map(u => u.id));
   G.units = G.units.filter(u => !drop.has(u.id));
+  { const sh = G.sea.filter(w => w.c === me).sort((a, b) => a.hp - b.hp), ds = new Set(sh.slice(0, Math.floor(sh.length / 2))); G.sea = G.sea.filter(w => !ds.has(w)); }   // ook de halve vloot
   n.ws = 45;
   G.stats.capd = (G.stats.capd || 0) + 1;
   clearSel();
@@ -336,7 +337,7 @@ function aiEnds(){
       if(deal.length){ endLog('onderhandeld', w, l); settle(w, l, deal, []); if(loud) toast('Vrede: ' + cname(l) + ' staat ' + deal.length + (deal.length === 1 ? ' provincie' : ' provincies') + ' af aan ' + cname(w), ''); continue; }
     }
     const quiet = G.day - Math.max(G.wars[k], (G.wlast || {})[k] || 0);
-    const noFront = quiet >= 60 && !owned(a).some(p => ADJ[p].some(n => G.ctrl[n] === b));
+    const noFront = quiet >= 60 && !seaContact(a, b) && !owned(a).some(p => ADJ[p].some(n => G.ctrl[n] === b));
     if(noFront || (quiet >= 150 && ((nat(a).ws < 40 && nat(b).ws < 40) || G.day - G.wars[k] > 540))){
       endLog('wapenstilstand', a, b); settle(a, b, occBy(a, b), occBy(b, a));
       if(loud) toast('Wapenstilstand: ' + cname(a) + ' en ' + cname(b) + ' zijn uitgeput', '');
@@ -358,7 +359,7 @@ function aiCards(){
     // niets meer te halen of vastgelopen: wapenstilstand (ook als er niets bezet is om af te staan, of als jullie elkaar niet kunnen bereiken)
     if(!cd){
       const quiet = G.day - Math.max(G.wars[k], (G.wlast || {})[k] || 0);
-      const noFront = !owned(me).some(p => ADJ[p].some(n => G.ctrl[n] === e));
+      const noFront = !seaContact(me, e) && !owned(me).some(p => ADJ[p].some(n => G.ctrl[n] === e));
       if(quiet >= 45 && noFront){ const give = occBy(me, e); cd = give.length && mE >= 0.12 ? {k:'offer', e, give} : {k:'arm', e}; }   // geen front meer: wat je bezet houden, of wapenstilstand
       else if(quiet >= 150 && (nat(e).ws < 40 || nat(me).ws < 30 || dur > 300)) cd = {k:'arm', e};
     }
@@ -475,7 +476,7 @@ function makePeace(a, b, quiet){
 const COAL_THR = () => D().thr + (MAPNAME === 'world' ? 5 : 0);
 const AE_R = () => MAPNAME === 'world' ? 1500 : 1000;
 function polInit(){
-  G.allies ||= {}; G.allyCd ||= {}; G.joined ||= {};
+  G.sea ||= []; G.allies ||= {}; G.allyCd ||= {}; G.joined ||= {};
   G.ae ||= {}; G.wg ||= {}; G.aiJust ||= {}; G.aggr ||= {}; G.stats ||= {lost:0, caps:0, coal:0, wins:0};
   if(G.just === undefined) G.just = null;
   for(const c of CIDS){ const n = nat(c); if(n.ws == null) n.ws = 60; if(n.capX == null) n.capX = 0; }
@@ -526,7 +527,7 @@ function warForecast(t){
   const hot = coalHot(x => (G.ae[x] || 0) + (nb.has(x) ? add : 0)).filter(x => x !== t);
   const also = enemiesOf(t).filter(x => !isAllied(me, x) && !atWar(me, x));
   const help = Object.keys(G.allies).filter(x => alive(x) && (atWar(x, t) || !truceLeft(x, t)));
-  FCC = {g:G, key, v:{help, also, hot, coal: hot.length >= 3, surprise}};
+  FCC = {g:G, key, v:{help, also, hot, coal: hot.length >= 3, surprise, sea: seaForecast(t, help, hot.length >= 3 ? hot : [])}};
   return FCC.v;
 }
 function coalitionCheck(){

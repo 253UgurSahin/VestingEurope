@@ -191,7 +191,7 @@ function renderQueue(){
     acc += cost - q.p;
     const days = Math.ceil(acc / Math.max(0.1, n.ppd));
     const nm = it.kind === 'tech' ? it.name + ' ' + ROMAN[n.tech[it.tech] + 1] : it.name;
-    h += '<button class="qb glass' + (q.wait ? ' wait' : '') + (qArm === i ? ' arm' : '') + '" data-i="' + i + '" title="' + nm + ' · ' + (q.wait === 'air' ? 'luchtmachtlimiet bereikt: meer fabrieken nodig' : q.wait === 'slot' ? 'geen bouwplek vrij: verover of integreer land' : q.wait ? 'legerlimiet bereikt: meer mankracht nodig (verover en integreer land) of Mobilisatie' : '~' + days + ' d') + (q.at ? ' · ' + P[q.at].n : '') + ' · tik 2× om te annuleren" aria-label="' + nm + '">'
+    h += '<button class="qb glass' + (q.wait ? ' wait' : '') + (qArm === i ? ' arm' : '') + '" data-i="' + i + '" title="' + nm + ' · ' + (q.wait === 'air' ? 'luchtmachtlimiet bereikt: meer fabrieken nodig' : q.wait === 'sea' ? 'vlootlimiet bereikt: meer fabrieken of een eigen kust nodig' : q.wait === 'slot' ? 'geen bouwplek vrij: verover of integreer land' : q.wait ? 'legerlimiet bereikt: meer mankracht nodig (verover en integreer land) of Mobilisatie' : '~' + days + ' d') + (q.at ? ' · ' + P[q.at].n : '') + ' · tik 2× om te annuleren" aria-label="' + nm + '">'
       + '<span class="fill" style="height:' + Math.round(100*q.p/cost) + '%"></span>' + qIcon(q.k)
       + '<span class="d">' + (q.wait ? '!' : days) + '</span></button>';
   });
@@ -222,7 +222,7 @@ const FS = [
   {k:'gen', t:'Zet de generaal aan', s:'Hij regelt de rest', ic:'gen', done: () => !!nat(G.player).auto}
 ];
 const fsDone = () => FS.every(f => f.done());
-const fsOpen = () => G && !G.over && !UI.winShown && !UI.target && !UI.selAir.size && !UI.sel.size && !UI.info && !cardOpen() && !G.fsHide && G.day < 365 && !fsDone();
+const fsOpen = () => G && !G.over && !UI.winShown && !UI.target && !UI.selAir.size && !UI.selSea.size && !UI.zone && !UI.sel.size && !UI.info && !cardOpen() && !G.fsHide && G.day < 365 && !fsDone();
 function fsH(){
   const n = FS.filter(f => f.done()).length;
   return '<div class="fsrow"><span class="fst"><b>Eerste stappen</b><small>' + n + '/' + FS.length + '</small></span>'
@@ -246,7 +246,13 @@ function forecastH(c){
   return '<div class="fc" role="group" aria-label="Als je ' + esc(cname(c)) + ' nu aanvalt"><small>Als je ' + esc(cname(c)) + ' nu aanvalt</small>'
     + row(f.help.length ? 'good' : '', 'vrede', 'Met jou', f.help.length ? names(f.help) : '<span class="mut">niemand' + (Object.keys(G.allies).length ? '' : ', je hebt geen bondgenoten') + '</span>', 'Bondgenoten die meteen meedoen')
     + (f.also.length ? row('good', 'zwaard', 'Vecht er al tegen', names(f.also), 'Geen bondgenoot van jou, wel dezelfde vijand') : '')
-    + row(f.hot.length ? 'bad' : '', 'schild', 'Tegen jou', f.hot.length ? names(f.hot) + '<span class="mut">' + (f.coal ? 'coalitie!' : 'coalitie bij 3 landen') + '</span>' : '<span class="mut">alleen ' + esc(cname(c)) + '</span>', 'Landen die door deze aanval bang genoeg worden voor een coalitie (vanaf ' + COAL_THR() + ' agressie). Veroveren maakt de buren daarna nog banger') + '</div>';
+    + row(f.hot.length ? 'bad' : '', 'schild', 'Tegen jou', f.hot.length ? names(f.hot) + '<span class="mut">' + (f.coal ? 'coalitie!' : 'coalitie bij 3 landen') + '</span>' : '<span class="mut">alleen ' + esc(cname(c)) + '</span>', 'Landen die door deze aanval bang genoeg worden voor een coalitie (vanaf ' + COAL_THR() + ' agressie). Veroveren maakt de buren daarna nog banger')
+    + (f.sea ? row(f.sea.st === 'me' ? 'good' : f.sea.st === 'foe' ? 'bad' : '', 'bb', 'Op zee', seaRowH(f.sea, c), 'Kracht van jouw vloot en die van je bondgenoten tegen de vloot van dit land' + (f.coal ? ' en de coalitie' : '') + '. Beheersen = 60%') : '') + '</div>';
+}
+function seaRowH(s, c){
+  const cmp = s.mine || s.foe ? '<span class="fcn">' + (s.st === 'me' ? 'jij bent sterker' : s.st === 'foe' ? 'zij zijn sterker' : 'gelijk op') + ': ' + POWF(s.mine) + ' tegen ' + POWF(s.foe) + '</span>' : '<span class="mut">geen schepen</span>';
+  const eff = !s.z ? 'geen gedeelde zee' : s.st === 'me' ? 'je kunt landen' : s.st === 'foe' ? (s.land ? 'landen kan niet, zij wel bij jou' : 'je komt er niet over') : s.cross ? 'oversteken kan via de zeeroute' : s.land ? 'betwist' : 'eerst de zee winnen';
+  return cmp + '<span class="mut">' + eff + '</span>';
 }
 function renderStrip(){
   const el = $('strip');
@@ -293,6 +299,8 @@ function renderStrip(){
       : UI.target === 'drop' ? 'Tik een gemarkeerde provincie. Onverdedigd = direct ingenomen.'
       : 'Tik een gemarkeerde provincie';
     h = '<div class="txt"><b>' + nm + '</b><span class="mut">' + how + '</span></div><div class="acts"><button class="btn" data-act="cancelT">Annuleer</button></div>';
+  } else if(selShips().length){
+    h = fleetStripH();
   } else if(UI.selAir.size){
     const ws = [...UI.selAir].map(airById).filter(Boolean);
     const t = ws[0] ? ws[0].t : 'fi';
@@ -323,6 +331,8 @@ function renderStrip(){
     }
     h += '<button class="btn sm" data-act="front" title="Verdeel deze troepen over je frontprovincies">' + ic('schild') + 'Front</button>';
     h += (moving ? '<button class="btn sm" data-act="halt">' + ic('stop') + 'Stop</button>' : '') + '<button class="btn sm pri" data-act="clear">' + ic('check') + 'Klaar</button></div>';
+  } else if(UI.zone && !UI.info){
+    h = zoneStripH(UI.zone);
   } else if(UI.info){
     const p = UI.info, c = G.ctrl[p], core = P[p].c, me = G.player;
     const TI = {m:'berg', h:'heuvel', d:'woest', w:'moeras'};
@@ -332,6 +342,8 @@ function renderStrip(){
     if(STAR[p] >= 2) chips += '<span class="chip2 starc" title="Sterren: tellen mee voor de overgave van het land">' + starsH(STAR[p]) + (CITY[p] && !CAPS.has(p) ? esc(CITY[p]) : '') + '</span>';
     chips += '<span class="chip2" title="Fabrieken / bouwplekken">' + ic('fab') + NF.format(Math.round(facN(p)*10)/10) + '/' + SLOTS[p] + '</span>';
     if(core !== c){ const il = integLeft(p); chips += '<span class="chip2' + (il ? '' : ' good') + '" title="Bezet land levert 40% productie en 30% mankracht; geïntegreerd 75% en 70%. Integreren: een jaar houden zonder oorlog met de oude eigenaar.">' + (il === 0 ? 'geïntegreerd' : il < 0 ? 'bezet · oorlog' : 'bezet · ' + il + ' d') + '</span>'; }
+    for(const z of coastOf(p)){ const s = seaMark(z); if(s) chips += '<span class="chip2" title="Zeemacht in dit gebied">' + ic('dd') + esc(ZONES[z].n) + ' ' + s + '</span>'; }
+    { const bl = blockade(p); if(bl >= .01) chips += '<span class="chip2 hot" title="Blokkade: de fabrieken hier leveren minder door vijandelijke schepen">' + ic('agr') + 'blokkade −' + Math.round(100*bl) + '%</span>'; }
     if(G.forts[p]) chips += '<span class="chip2" title="Bunkerlinie">' + ic('bunker') + G.forts[p] + '</span>';
     if(c === me){ const nu = (IDX[p] || []).filter(u => u.c === me).length, sc = supCap(p, me), ov = G.over2 && G.over2[p];
       chips += '<span class="chip2' + (ov ? ' hot' : '') + '" title="Aanvoer: zoveel divisies kan deze provincie voeden' + (ov ? '. Te vol: slijtage en geen herstel' : '') + '. Frontbreedte hier: ' + widthOf(p) + '">' + ic('prov') + nu + '/' + sc + '</span>'; }
@@ -372,6 +384,7 @@ function renderStrip(){
       }
     }
     { const fc = c !== me ? forecastH(c) : ''; if(fc) h = h.replace('<div class="acts">', () => fc + '<div class="acts">'); }
+    { const z = c === me && coastOf(p).find(q => G.sea.some(w => w.c === me && w.z === q)); if(z) h += '<button class="btn sm" data-act="fleet:' + z + '">' + ic('dd') + 'Vloot</button>'; }
     h += '<button class="btn sm ghost" data-act="clear" aria-label="Sluiten">×</button></div>';
   }
   el.hidden = !h;
@@ -415,9 +428,14 @@ $('strip').addEventListener('click', async e => {
       const nb = neighbors(me).filter(x => !atWar(me, x)).sort((x, y) => armyPow(x) - armyPow(y))[0];
       if(nb){ const p = owned(nb).find(q => ADJ[q].some(n => G.ctrl[n] === me)) || CN[nb].cap; UI.info = p; UI.confirm = null; fitCountry(nb); toast('Rechtvaardig een oorlog tegen ' + cname(nb) + ' (30 dagen) of val meteen aan', '', 'fs'); }
     }
-    else if(k === 'gen'){ const n = nat(me); n.auto = true; for(const u of G.units) if(u.c === me){ u.man = false; u.g = null; } UI.sheet = 'info'; sheetSig = ''; toast('De generaal neemt het leger over. Zijn opdrachten staan in Overzicht', 'good', 'fs'); }
+    else if(k === 'gen'){ const n = nat(me); n.auto = true; for(const u of G.units) if(u.c === me){ u.man = false; u.g = null; } for(const w of G.sea) if(w.c === me) w.man = false; UI.sheet = 'info'; sheetSig = ''; toast('De generaal neemt het leger over. Zijn opdrachten staan in Overzicht', 'good', 'fs'); }
   }
-  else if(a === 'clear'){ clearSel(); UI.info = null; UI.confirm = null; }
+  else if(a.startsWith('fleet:')) selFleet(a.slice(6));
+  else if(a.startsWith('sail:')) orderSea(a.slice(5));
+  else if(a === 'seaport') orderPort();
+  else if(a === 'seaai'){ for(const w of selShips()) w.man = false; toast('De generaal neemt deze schepen over', 'good'); clearSel(); }
+  else if(a.startsWith('st:')){ const t = a.slice(3), rest = selShips().filter(w => w.t !== t).map(w => w.id); if(rest.length) UI.selSea = new Set(rest); }
+  else if(a === 'clear'){ clearSel(); UI.zone = null; UI.info = null; UI.confirm = null; }
   else if(a === 'airhome'){ for(const id of UI.selAir){ const w = airById(id); if(w){ w.zone = null; w.man = false; } } }
   else if(a === 'drop'){ UI.target = 'drop'; UI.sheet = null; }
   else if(a === 'halt'){ for(const id of UI.sel){ const u = unitById(id); if(u && !u.air){ u.path = []; u.att = null; u.prog = 0; u.man = true; u.g = null; } } }
@@ -483,9 +501,10 @@ const SHORT = {rocket:'Zware klap op één provincie', sabot:'Industrie 60 dagen
 const SICON = {rocket:'rocket', sabot:'sabot', blitz:'blitz', mobil:'mobil', bunker:'bunker'};
 function tile(k, n, dis, sub){
   const it = ITEMS[k];
-  const tip = (AIR[k] ? AIR[k].name + ': ' + AIR[k].desc + ', bereik ' + AIR[k].range + ' km' : it.name + ': ' + (ROLE_TXT[k] || '')).replace(/"/g, '');
+  const tip = (SHIP[k] ? SHIP[k].name + ': ' + SHIP[k].desc : AIR[k] ? AIR[k].name + ': ' + AIR[k].desc + ', bereik ' + AIR[k].range + ' km' : it.name + ': ' + (ROLE_TXT[k] || '')).replace(/"/g, '');
   let stats = '';
-  if(AIR[k]) stats = '<span class="st2" title="Bereik">' + ic('doel') + AIR[k].range + ' km</span>';
+  if(SHIP[k]) stats = '<span class="st2" title="Sterk tegen ' + SHIP[k].strong + '">' + ic('doel') + SHIP[k].strong + '</span>';
+  else if(AIR[k]) stats = '<span class="st2" title="Bereik">' + ic('doel') + AIR[k].range + ' km</span>';
   else if(it.kind === 'tech'){ const l = n.tech[it.tech]; stats = '<span class="st2" title="Niveau">' + pips(l, 3) + '</span>'; }
   return '<button class="tile" title="' + tip + '" data-q="' + k + '"' + (dis ? ' disabled' : '') + '>'
     + '<span class="tico">' + qIcon(k) + '</span>'
@@ -521,6 +540,7 @@ function unitTable(){
   b2 += '<div class="ur">' + ic('fi') + '<span class="un">Jagers<small>Luchtoverwicht in hun zone (' + AIR.fi.range + ' km)</small></span></div>'
     + '<div class="ur">' + ic('cas') + '<span class="un">Grondaanval<small>Extra schade in gevechten (' + AIR.cas.range + ' km)</small></span></div>'
     + '<div class="ur">' + ic('bo') + '<span class="un">Bommenwerpers<small>Halveren vijandelijke productie (' + AIR.bo.range + ' km)</small></span></div>'
+    + SKEYS.map(t => '<div class="ur">' + ic(t) + '<span class="un">' + SHIP[t].name + '<small>' + SHIP[t].desc + '</small></span></div>').join('')
     + '</div>';
   return b2;
 }
@@ -579,8 +599,10 @@ function renderSheet(){
     h += '</div><p class="help capx">' + ic('leger') + '<span>Legerlimiet ' + cap + ' komt uit je <b>mankracht</b> (' + NF.format(n.man || 0) + ' mln) plus een beetje uit je fabrieken. Eigen land telt helemaal, bezet land ' + Math.round(100*(D().occ || 0.3)) + '%, geïntegreerd land 70%.</span></p>';
     h += '<div class="sec">' + ic('fi') + 'Luchtmacht<span class="sr">' + wings + '/' + acap + ' eskaders</span></div><div class="grid">';
     for(const k of ['fi','cas','bo']) h += tile(k, n, full, tsub(k));
-    const fs = fabSpots(me);
-    h += '</div><div class="sec">' + ic('fab') + 'Economie en onderzoek<span class="sr">bouwplekken ' + NF.format(su) + '/' + st + '</span></div><div class="grid">';
+    const fs = fabSpots(me), sc = seaCap(me);
+    h += '</div><div class="sec">' + ic('bb') + 'Marine<span class="sr">' + (sc ? seaCount(me) + '/' + sc + ' schepen' : 'geen kust') + '</span></div>';
+    if(sc){ h += '<div class="grid">'; for(const k of ['sub', 'dd', 'bb']) h += tile(k, n, full, tsub(k)); h += '</div>'; } else h += '<p class="help">Zonder eigen kust kun je geen schepen bouwen.</p>';
+    h += '<div class="sec">' + ic('fab') + 'Economie en onderzoek<span class="sr">bouwplekken ' + NF.format(su) + '/' + st + '</span></div><div class="grid">';
     h += tile('fab', n, full || fs <= 0, fs <= 0 ? 'plekken vol' : '+' + Math.round(100*FAB_ADD*0.6/Math.max(0.3, n.ppd)) + '% · ' + tsub('fab'));
     h += tile('rocket', n, full, n.ro + '× · ' + tsub('rocket'));
     for(const k of ['t_inf','t_arm','t_air']){
@@ -659,6 +681,7 @@ function renderSheet(){
       : '<div class="blk empty">' + ic('vrede') + '<span>Nog geen bondgenoten. Tik een buurland en kies Bondgenootschap (' + ALLY_COST + ' bevelpunten, hoogstens ' + maxAllies() + ').</span></div>';
     h += det('oorlog', ic('oorlog') + 'Oorlogen<span class="sumv">' + (ens.length ? ens.length + ' · ' + pct(topM) + '%' : 'vrede') + '</span>', b, ens.length > 0);
     h += det('bond', ic('vrede') + 'Bondgenoten<span class="sumv">' + alc.length + '/' + maxAllies() + '</span>', allyB, alc.length > 0);
+    { const sl = seaListH(); if(sl) h += det('zee', ic('bb') + 'Zee<span class="sumv">' + seaCount(me) + (seaCount(me) === 1 ? ' schip' : ' schepen') + '</span>', sl, false); }
     const thr = COAL_THR(), am = maxAE();
     const fear = CIDS.filter(x => x !== me && alive(x) && !atWar(x, me) && (G.ae[x] || 0) >= 5).sort((a2, b2) => G.ae[b2] - G.ae[a2]).slice(0, 6);
     b = '<div class="blk">';
@@ -675,7 +698,7 @@ function renderSheet(){
       + '<p>' + ic('fab') + '<span><b>Fabrieken</b> maken productie. Elke provincie heeft <b>bouwplekken</b>: dorp 2, grote stad 5, hoofdstad 8. Vol? Dan groei je alleen nog met nieuw land. Kies zelf de plek via een provincie → Fabriek hier.</span></p>'
       + '<p>' + ic('leger') + '<span><b>Legerlimiet</b> = vooral mankracht (plus 0,3 per fabriek). Eigen land telt helemaal, bezet land 30%. Na een jaar zonder oorlog met de oude eigenaar is land <b>geïntegreerd</b>: 70% mankracht en 75% van de fabrieken. Vliegtuigen hebben fabrieken nodig.</span></p>'
       + '<p>' + ic('schild') + '<span><b>Frontbreedte</b>: per gevecht vechten er maximaal 12 divisies per kant (heuvels en steden 10, bergen en moeras 8). De rest staat in reserve en valt in als de voorste linie breekt.</span></p>'
-      + '<p>' + ic('prov') + '<span><b>Aanvoer</b>: elke provincie voedt een beperkt aantal divisies (eigen dorp 9, stad 12, hoofdstad 19; bezet minder; aan het front mag het 60% voller). Te veel = slijtage. Ben je minstens anderhalf keer zo sterk als een vijand overzee, dan mag je in je havens dubbel zoveel verzamelen voor de landing.</span></p>'
+      + '<p>' + ic('prov') + '<span><b>Aanvoer</b>: elke provincie voedt een beperkt aantal divisies (eigen dorp 9, stad 12, hoofdstad 19; bezet minder; aan het front mag het 60% voller). Te veel = slijtage. Beheers je de zee (of ben je minstens anderhalf keer zo sterk als een vijand aan de overkant en heeft hij de zee niet), dan mag je in je havens dubbel zoveel verzamelen voor de landing.</span></p>'
       + '<p>' + ic('steun') + '<span><b>Oorlogssteun</b> vermenigvuldigt je limiet. Aangevallen worden geeft steun; zelf aanvallen, steden en divisies verliezen kost steun. Lage steun = sneller opgeven.</span></p>'
       + '<p>' + ic('agr') + '<span><b>Agressie</b>: veroveren maakt buren bang. 3 landen boven de grens = coalitie. Een gerechtvaardigde oorlog geeft de helft.</span></p>'
       + '<p>' + ic('berg') + '<span><b>Terrein</b>: aanvallen in bergen −40%, heuvels −15%, moeras −20%, steden −15%, over een rivier −20 tot −35%. Pantser lijdt extra, maar is in open terrein tot 60% sterker. Artillerie breekt bunkers, steden en heuvels; onder vuur brokkelen ingraven en bunkers af.</span></p>'
@@ -686,7 +709,8 @@ function renderSheet(){
       + '<p>' + ic('schild') + '<span><b>Ingraven</b>: stilstaande troepen tot +20% verdediging.</span></p>'
       + '<p>' + ic('prov') + '<span><b>Bevoorrading</b>: afgesneden troepen (oranje) vechten op 65% en slijten.</span></p>'
       + '<p>' + ic('vrede') + '<span><b>Wie staat waar?</b> Tik een ander land aan: groen op de kaart doet met je mee, rood keert zich tegen je als je nu aanvalt. Bondgenoten herken je altijd aan hun groene naam, vijanden aan een rode.</span></p>'
-      + '<p>' + ic('stad') + '<span><b>Inzoomen</b>: van dichtbij zie je dorpen, steden met hun fabrieken, vrachtwagens op de wegen en je troepen in het veld.</span></p>'
+      + '<p>' + ic('bb') + '<span><b>Vloot</b>: de zee bestaat uit gebieden. Tik je vloot en dan een gebied' + (isTouch ? '' : ' (toets V: langs je vloten)') + '. Heb je 60% van de zeemacht, dan <b>beheers</b> je het: je kunt landen op elke vijandelijke kust daar, met minder straf en met aanvoer, vijandelijke troepen komen er niet over en hun fabrieken aan die kust leveren tot 25% minder. In de haven is een vloot veilig, maar telt ze niet mee.</span></p>'
+      + '<p>' + ic('stad') + '<span><b>Inzoomen</b>: van dichtbij zie je dorpen, steden met hun fabrieken, vrachtwagens op de wegen, je troepen in het veld en schepen op zee.</span></p>'
       + '<p>' + ic('zwaard') + '<span>' + (isTouch ? 'Tik een stapel, tik of sleep naar een doel. Lang vasthouden voegt toe. Dubbel tikken = inzoomen.' : 'Klik een stapel, klik, rechtsklik of sleep naar een doel. Shift+klik voegt toe. Spatie = pauze, 1–4 = snelheid, Esc = selectie wissen, Shift+slepen = kader selecteren.') + '</span></p>'
       + '</div>' + unitTable();
     h += det('how', ic('info') + 'Hoe werkt het?', b, false);
@@ -737,6 +761,8 @@ $('sheet').addEventListener('click', e => {
     qSig = null; sheetSig = ''; sheetPress = false; renderAll(); return;
   }
   const q = e.target.closest('[data-q]'), s = e.target.closest('[data-s]'), ral = e.target.closest('[data-rally]');
+  const zr = e.target.closest('[data-zone]');
+  if(zr){ const z = zr.dataset.zone; UI.sheet = null; clearSel(); UI.info = null; UI.zone = z; tweenView(ZONES[z].x, ZONES[z].y, Math.min(V.k, kFit()*.6)); sheetPress = false; renderAll(); return; }
   const ng = e.target.closest('[data-neg]'), dl = e.target.closest('[data-deal]'), au = e.target.closest('[data-auto]'), act = e.target.closest('[data-act]');
   if(ral){ G.rally = ral.dataset.rally; }
   else if(q && !q.disabled){ n.q.push({k:q.dataset.q, p:0}); qSig = null; }
@@ -753,7 +779,7 @@ $('sheet').addEventListener('click', e => {
     const [kind, e2] = dl.dataset.deal.split(':');
     if(!playerDeal(e2, kind)) toast(cname(e2) + ' weigert', 'war'); else UI.neg = null;
   }
-  else if(au){ n.auto = !n.auto; if(n.auto) for(const u of G.units) if(u.c === me){ u.man = false; u.g = null; } }
+  else if(au){ n.auto = !n.auto; if(n.auto){ for(const u of G.units) if(u.c === me){ u.man = false; u.g = null; } for(const w of G.sea) if(w.c === me) w.man = false; } }
   else if(e.target.closest('[data-gen]')){
     const [k, v] = e.target.closest('[data-gen]').dataset.gen.split(':'), g = genCfg();
     if(k === 'mode') g.mode = v; else if(k === 'focus') g.focus = v || null; else if(k === 'prep') g.prep = v || null; else if(k === 'own') g[v] = !g[v];

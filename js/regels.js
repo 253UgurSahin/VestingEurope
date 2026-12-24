@@ -172,7 +172,7 @@ const cname = c => CN[c].name;
 
 /* ================= spelstand ================= */
 let G = null;
-const UI = { hintN:(()=>{ try{ return +localStorage.getItem('ve_hint_sel') || 0; }catch(e){ return 0; } })(), sel:new Set(), selAir:new Set(), info:null, target:null, sheet:null, pick:null, confirm:null, winShown:false, loading:false, err:null, diff:1, year:1936, opt:{help:0, ai:0} };
+const UI = { hintN:(()=>{ try{ return +localStorage.getItem('ve_hint_sel') || 0; }catch(e){ return 0; } })(), sel:new Set(), selAir:new Set(), selSea:new Set(), zone:null, info:null, target:null, sheet:null, pick:null, confirm:null, winShown:false, loading:false, err:null, diff:1, year:1936, opt:{help:0, ai:0} };
 let IDX = {};
 const wk = ek;
 // vijanden per land, opnieuw opgebouwd zodra oorlogen veranderen
@@ -215,7 +215,7 @@ function newGame(player, diff, opt, year){
   const o = {help:optClean(opt && opt.help), ai:optClean(opt && opt.ai)};
   const yr = year === 1939 && MAPNAME === 'europe' ? 1939 : 1936, ann = annexedIn(yr);
   G = { v:5, map:MAPNAME, diff, year:yr, opt:o, assisted:o.help > 0 || o.ai < 0, day:0, frac:0, speed:1, paused:false, player, over:null, won:false,
-        ctrl:{}, fac:{}, dmg:{}, forts:{}, hold:{}, wars:{}, nations:{}, units:[], air:[], nid:1, battles:[], peaceCd:{}, rally:'cap' };
+        ctrl:{}, fac:{}, dmg:{}, forts:{}, hold:{}, wars:{}, nations:{}, units:[], air:[], sea:[], nid:1, battles:[], peaceCd:{}, rally:'cap' };
   for(const p of PIDS) G.ctrl[p] = ann[P[p].c] || P[p].c;
   for(const c of CIDS){
     const f = CN[c].f, provs = CPROV[c], cap = CN[c].cap;
@@ -237,6 +237,7 @@ function newGame(player, diff, opt, year){
     for(let i=0; i<Math.min(6, Math.floor(f/3)); i++) spawnAir(own, 'fi', CN[c].cap);
     for(let i=0; i<Math.min(4, Math.floor(f/7)); i++) spawnAir(own, 'cas', CN[c].cap);
     for(let i=0; i<Math.min(4, Math.floor(f/6)); i++) spawnAir(own, 'bo', CN[c].cap);
+    startFleet(c, own);
   }
   for(const c in ann){ const n = G.nations[c]; n.alive = false; n.base = []; n.q = []; }
   economy(true);
@@ -300,7 +301,7 @@ let UCNT = {}, ACNT = {};
 let UBY = {}, UT = {}, AT = {}, POWC = null, AIRBY = null;
 function buildIdx(){
   IDX = {}; UCNT = {}; UBY = {}; UT = {}; AT = {}; ACNT = {}; POWC = null; AIRBY = {};
-  computeSupply();
+  if(!G.sea.length || !G.seaOn) computeSupply();
   for(const u of G.units){
     (IDX[u.loc] ||= []).push(u); (UBY[u.c] ||= []).push(u);
     UCNT[u.c] = (UCNT[u.c]||0) + 1;
@@ -324,7 +325,13 @@ function computeSupply(force){
   SUPV = CTRLV;
   SUP = {}; OOSP = []; const q = [];
   for(const p of PIDS){ const c = G.ctrl[p]; if(P[p].c === c){ SUP[p] = 1; q.push(p); } else SUP[p] = 0; }
-  for(let i = 0; i < q.length; i++){ const x = q[i], c = G.ctrl[x]; for(const n of ADJ[x]) if(SUP[n] === 0 && G.ctrl[n] === c){ SUP[n] = 1; q.push(n); } }
+  // over land en over vrije zeeroutes; beheers je een zeegebied, dan is al je kust daaraan verbonden (zo krijgt een landing aanvoer)
+  const zs = Object.keys(zoneIx().z), seen = new Set();
+  for(let i = 0; i < q.length; i++){
+    const x = q[i], c = G.ctrl[x];
+    for(const n of ADJ[x]) if(SUP[n] === 0 && G.ctrl[n] === c && crossOk(c, x, n)){ SUP[n] = 1; q.push(n); }
+    if(zs.length && COAST[x]) for(const z of COAST[x]){ const k = c + ' ' + z; if(seen.has(k) || seaSt(c, z) !== 'me') continue; seen.add(k); for(const n of ZC[z]) if(SUP[n] === 0 && G.ctrl[n] === c){ SUP[n] = 1; q.push(n); } }
+  }
   for(const p of PIDS) if(SUP[p] === 0 && alive(G.ctrl[p])) OOSP.push(p);
   overDirty = true;
 }
@@ -366,9 +373,9 @@ function atkMods(u, from, t){
 }
 // aanval over zee: gewone troepen −40% (oceaanoversteek −55%), mariniers vrijwel zonder straf
 function seaMul(u, from, t){
-  if(!from || u.air || !SEA.has(ek(from, t))) return 1;
-  const mf = frOf(u).mar;
-  return LONG.has(ek(from, t)) ? 0.45 + 0.65*mf : 0.6 + 0.5*mf;
+  if(!from || u.air || !seaStep(from, t)) return 1;
+  const mf = frOf(u).mar, b = seaBonus(u.c, from, t);   // je vloot beheerst de zee: de straf wordt 20 procentpunt kleiner
+  return longStep(from, t) ? 0.45 + b + (0.65 - b)*mf : 0.6 + b + (0.5 - b)*mf;
 }
 /* ---- frontbreedte (zoals HOI4): per gevecht vechten maar zoveel divisies tegelijk; de rest is reserve en valt in
    als de voorste linie breekt. ---- */
@@ -387,14 +394,16 @@ function frontPick(list, W){   // list: [unit, kracht, breedte] → de sterkste 
 // zich kan verzamelen. Alleen voor de sterkste partij: de verdediger van een eiland krijgt dit niet.
 let PORTC = {day:-1, m:{}};
 function portW(p, c){
-  if(PORTC.day !== G.day || PORTC.g !== G || PORTC.v !== WARV) PORTC = {day:G.day, g:G, v:WARV, m:{}};
+  if(PORTC.day !== G.day || PORTC.g !== G || PORTC.v !== WARV || PORTC.s !== SEAV) PORTC = {day:G.day, g:G, v:WARV, s:SEAV, m:{}};
   const k = p + c; let v = PORTC.m[k]; if(v !== undefined) return v;
-  v = false; for(const n of ADJ[p]) if(SEA.has(ek(p, n)) && atWar(c, G.ctrl[n]) && armyPow(c) >= 1.5 * armyPow(G.ctrl[n])){ v = true; break; }
+  // beheers je de zee voor de deur, dan geldt het altijd; beheerst de vijand haar, dan nooit
+  v = coastOf(p).some(z => seaSt(c, z) === 'me' && zoneFoes(c, z));
+  if(!v) for(const n of ADJ[p]) if(SEA.has(ek(p, n)) && atWar(c, G.ctrl[n]) && crossOk(c, p, n) && armyPow(c) >= 1.5 * armyPow(G.ctrl[n])){ v = true; break; }
   return PORTC.m[k] = v;
 }
 let SUPCC = {day:-1, m:{}};
 function supCap(p, c){
-  if(SUPCC.day !== G.day || SUPCC.g !== G || SUPCC.v !== WARV || SUPCC.c !== CTRLV) SUPCC = {day:G.day, g:G, v:WARV, c:CTRLV, m:{}};
+  if(SUPCC.day !== G.day || SUPCC.g !== G || SUPCC.v !== WARV || SUPCC.c !== CTRLV || SUPCC.s !== SEAV) SUPCC = {day:G.day, g:G, v:WARV, c:CTRLV, s:SEAV, m:{}};
   const k = p + c; let r = SUPCC.m[k]; if(r === undefined) r = SUPCC.m[k] = supCap0(p, c); return r;
 }
 function supCap0(p, c){
@@ -423,9 +432,9 @@ function battleOdds(us, t){
   let a = 0, base = 0, seaN = 0, marN = 0, artB = false, tankB = 0;
   const W = widthOf(t), al = [];
   for(const u of us){
-    const i = u.path.indexOf(t), from = i > 0 ? u.path[i-1] : (i === 0 ? u.loc : (ADJ[u.loc].includes(t) ? u.loc : null));
+    const i = u.path.indexOf(t), from = i > 0 ? u.path[i-1] : (i === 0 ? u.loc : (ADJ[u.loc].includes(t) || landLink(u.c, u.loc, t) ? u.loc : null));
     const sea = seaMul(u, from, t), fr = frOf(u);
-    if(sea < 1 || (from && SEA.has(ek(from, t)))){ seaN++; if(fr.mar >= 0.5) marN++; }
+    if(sea < 1 || (from && !u.air && seaStep(from, t))){ seaN++; if(fr.mar >= 0.5) marN++; }
     if(fr.art >= 0.2 && fortOf(t)) artB = true;
     if(fr.tank >= 0.3 && !TER[t] && !CAPS.has(t)) tankB++;
     al.push([u, atkPlain(u) * sea * atkMods(u, from, t), uWid(u, from, t), atkPlain(u)]);
@@ -443,6 +452,10 @@ function battleOdds(us, t){
     const amA = airMul(me2, own2, t, aaD), amD = airMul(own2, me2, t, aaA);
     a *= amA; d *= amD;
     const air = amA / amD; if(air >= 1.08) tags.push('luchtsteun +' + Math.round(100*(air - 1)) + '%'); else if(air <= 0.92) tags.push('vijandelijke luchtmacht −' + Math.round(100*(1 - air)) + '%');
+  }
+  if(us.length && ds.length){
+    const sA = shore(us[0].c, t), sD = shore(G.ctrl[t], t); a *= 1 + sA; d *= 1 + sD;
+    if(sA) tags.push('slagschepen +' + Math.round(100*sA) + '%'); if(sD) tags.push('vijandelijke slagschepen −' + Math.round(100*sD) + '%');
   }
   if(seaN) tags.push(marN === seaN ? 'landing: mariniers' : 'landing −' + Math.round(100*(1 - (fa.length ? fa.reduce((s2, x) => s2 + seaMul(x[0], x[0].path.indexOf(t) > 0 ? x[0].path[x[0].path.indexOf(t)-1] : x[0].loc, t), 0) / fa.length : 0.5))) + '%');
   if(al.length > fa.length || ds.length > W) tags.push('breedte ' + W + (al.length > fa.length ? ' (' + (al.length - fa.length) + ' reserve)' : ''));
@@ -507,8 +520,9 @@ function advance(d){
   while(G.frac >= 1 && !G.over){ G.frac -= 1; G.day++; dailyTick(); if(performance.now() - t0 > TICK_MS) break; }
 }
 function uSpeed(u, nx){
-  let sp = tstat(u.c, u.tp).s / KM * TM * (u.hp < 50 ? 0.8 : 1) * (G.ctrl[nx] !== u.c ? 0.45 : 1) * (SUP[u.loc] === 0 ? 0.8 : 1);
-  if(SEA.has(ek(u.loc, nx))) sp *= (u.t === 'mar' ? 1 : 0.6);
+  const sea = seaStep(u.loc, nx), ship = sea && seaBonus(u.c, u.loc, nx) > 0;   // beheers je de zee, dan brengt je vloot ze over
+  let sp = tstat(u.c, u.tp).s / KM * TM * (u.hp < 50 ? 0.8 : 1) * (G.ctrl[nx] !== u.c && !ship ? 0.45 : 1) * (SUP[u.loc] === 0 ? 0.8 : 1);
+  if(sea && !ship) sp *= (u.t === 'mar' ? 1 : 0.6);
   return sp;
 }
 let FORM = {day:-1}, PATHV = 0, MVC = new WeakMap();   // MVC: tempo per eenheid voor de huidige stap
@@ -530,7 +544,10 @@ function moveUnits(d){
   for(const u of G.units){
     if(u.att || !u.path.length) continue;
     const nx = u.path[0];
-    if(!ADJ[u.loc].includes(nx)){ u.path = []; u.prog = 0; continue; }
+    if(!stepOk(u.c, u.loc, nx)){   // geen verbinding meer, of de vijand beheerst de zee: blijven staan
+      if(u.c === G.player && COAST[u.loc] && COAST[nx]) toast('Oversteek naar ' + P[nx].n + ' kan niet: ' + (seaBlk(u.c).size ? 'de vijand beheerst de zee' : 'je beheerst de zee niet'), 'war', 'cross');
+      u.path = []; u.prog = 0; u.g = null; continue;
+    }
     const own = G.ctrl[nx];
     if(own !== u.c){
       if(!atWar(u.c, own)){ u.path = []; u.prog = 0; continue; }
@@ -545,7 +562,7 @@ function moveUnits(d){
     let mc = MVC.get(u);
     if(!mc || mc.d !== G.day || mc.l !== u.loc || mc.n !== nx || mc.v !== FORM.v){
       const sp = u.g ? (form[u.g + '|' + u.loc + '|' + nx] ?? uSpeed(u, nx)) : uSpeed(u, nx);
-      mc = {d:G.day, l:u.loc, n:nx, v:FORM.v, step: sp / Math.max(8, SEA.has(ek(u.loc, nx)) ? Math.min(70, dist(u.loc, nx)) : dist(u.loc, nx))}; MVC.set(u, mc);
+      mc = {d:G.day, l:u.loc, n:nx, v:FORM.v, step: sp / Math.max(8, seaStep(u.loc, nx) ? Math.min(70, dist(u.loc, nx)) : dist(u.loc, nx))}; MVC.set(u, mc);
     }
     u.ent = 0;
     u.prog += d * mc.step;
@@ -575,7 +592,7 @@ function capture(p, c){
     toast(P[p].n + ' verloren aan ' + cname(c), 'war', 'lost');
     if(CN[G.player].cap === p){ shake(); flash(); sfx('loss'); } else sfx('lossmin');
   }
-  if(c === G.player){ sfx(STAR[p] >= 2 ? 'capbig' : 'cap'); if(G.nations[prev] && (IDX[p] || []).concat(G.units.filter(u => u.c === c && u.att === p)).some(u => u.c === c && SEA.has(ek(u.loc, p)))) achAward('island'); }
+  if(c === G.player){ sfx(STAR[p] >= 2 ? 'capbig' : 'cap'); if(G.nations[prev] && (IDX[p] || []).concat(G.units.filter(u => u.c === c && u.att === p)).some(u => u.c === c && seaStep(u.loc, p))) achAward('island'); }
 }
 function dailyTick(){
   RZ = ZONE_KM / KM;
@@ -586,6 +603,7 @@ function dailyTick(){
   if(G.day % 10 === 0){ const me = G.player, war = enemiesOf(me).length > 0; for(const x in G.ae) G.ae[x] = Math.max(0, G.ae[x] - (war ? 1.5 : 3)); }
   buildIdx();
   airTick();
+  seaTick();
   battles();
   allyTick();
   warEnds();
@@ -600,10 +618,11 @@ function dailyTick(){
       if((G.day + i) % 4 === 0) decongest(c);   // zonder generaal alleen troepen zonder bevel van jou (net gebouwd)
       if(n.auto && gc.act && (G.day + i) % 3 === 0 && n.cp >= 55) aiSpecials(c);   // houdt 25+ bevel over voor oorlogsdoelen
       if(n.auto && gc.air && (G.day + i) % 2 === 0) aiAir(c);
+      if(n.auto && gc.sea && (G.day + i) % 2 === 0) aiSea(c);
       return;
     }
     if((G.day + i) % 2 === 0){ if(!n.total && ((G.day + i) % 4 === 0 || enemiesOf(c).length)) aiProduce(c); if(MAPNAME !== 'world' || (G.day + i) % 8 === 0 || enemiesOf(c).length) aiArmy(c); if((G.day + i) % 6 === 0) decongest(c); }
-    if((G.day + i) % 2 === 0) aiAir(c);
+    if((G.day + i) % 2 === 0){ aiAir(c); aiSea(c); }
     if((G.day + i) % 3 === 0) aiSpecials(c);
     if((G.day + i*5) % 20 === 0) aiDeclare(c);
   });
@@ -621,7 +640,7 @@ function economy(initOnly){
   for(const p of PIDS){
     const c = G.ctrl[p], home = P[p].c === c;
     const y = home ? 1 : integ(p) ? 0.75 : 0.4;
-    pp[c] += G.fac[p] * y * ((G.dmg[p]||0) > G.day ? 0.5 : 1);
+    pp[c] += G.fac[p] * y * ((G.dmg[p]||0) > G.day ? 0.5 : 1) * (1 - blockade(p));
     pe[c] += PPOP[p] * (home ? 1 : y === 0.75 ? 0.7 : c === G.player ? (D().occ || 0.3) : 0.3);       // mankracht: bezet land levert weinig, geïntegreerd land veel
   }
   for(const c of CIDS){
@@ -648,6 +667,7 @@ function economy(initOnly){
       if(head.p >= cost){
         if(it.kind === 'unit' && (UCNT[c] || 0) >= armyCap(c)) head.wait = 'cap';
         else if(it.kind === 'air' && (ACNT[c] || 0) >= airCap(c)) head.wait = 'air';
+        else if(it.kind === 'sea' && seaCount(c) >= seaCap(c)) head.wait = 'sea';
         else if(it.kind === 'fab' && !(head.at && G.ctrl[head.at] === c && slotFree(head.at) >= FAB_MIN) && !bestFab(c)) head.wait = 'slot';
         else { n.q.shift(); complete(c, head.k, head.at); if(it.kind === 'unit') UCNT[c] = (UCNT[c] || 0) + 1; else if(it.kind === 'air') ACNT[c] = (ACNT[c] || 0) + 1; }
       }
@@ -707,6 +727,8 @@ function complete(c, k, at){
   } else if(it.kind === 'air' && loc){
     spawnAir(c, k, loc); where = ' · basis ' + P[loc].n;
     if(c === G.player) fx(loc, 'spawn');
+  } else if(it.kind === 'sea'){
+    const z = homeZone(c); if(z){ spawnShip(c, k, z, seaSt(c, z) === 'foe'); where = ' · ' + ZONES[z].n + (seaSt(c, z) === 'foe' ? ' (in de haven)' : ''); }
   } else if(k === 'rocket') n.ro++;
   else if(k === 'fab'){
     const tgt = at && G.ctrl[at] === c && slotFree(at) >= FAB_MIN ? at : bestFab(c);
@@ -808,7 +830,7 @@ function battles(){
     if(!u.att) continue;
     const t = u.att, own = G.ctrl[t];
     if(own === u.c){ u.att = null; u.air = false; continue; }
-    if(!atWar(u.c, own) || G.ctrl[u.loc] !== u.c || (!u.air && !ADJ[u.loc].includes(t))){ u.att = null; u.air = false; u.path = []; continue; }
+    if(!atWar(u.c, own) || G.ctrl[u.loc] !== u.c || (!u.air && !stepOk(u.c, u.loc, t))){ u.att = null; u.air = false; u.path = []; continue; }
     (by[t] ||= []).push(u);
   }
   G.battles = [];
@@ -830,8 +852,9 @@ function battles(){
     const aaD = fD.reduce((s2, x) => s2 + (compOf(x[0]).aa || 0), 0)/5, aaA = fA.reduce((s2, x) => s2 + (compOf(x[0]).aa || 0), 0)/5;
     const amA = airMul(main, own, t, aaD), amD = airMul(own, main, t, aaA);
     let aPow = 0, dPow = 0, dAtk = 0, artF = 0;
-    for(const x of fA){ aPow += x[1] * amA; artF += frOf(x[0]).art; }
-    for(const x of fD){ dPow += x[1] * amD; dAtk += atkPlain(x[0]) * amD; }
+    const shA = 1 + shore(main, t), shD = 1 + shore(own, t);   // slagschepen beschieten de kust
+    for(const x of fA){ aPow += x[1] * amA * shA; artF += frOf(x[0]).art; }
+    for(const x of fD){ dPow += x[1] * amD * shD; dAtk += atkPlain(x[0]) * amD * shD; }
     // verdediging blokkeert (hoe sterker de stelling, hoe minder er doorkomt), maar terugschieten doen ze met hun aanvalskracht
     const ratio = aPow / Math.max(1e-6, dPow), block = Math.pow(clamp(ratio, 0.2, 1.4), 0.7), ret = Math.pow(clamp(1 / ratio, 0.6, 2.2), 0.3);   // sterke stelling: minder schade erin, iets meer eruit
     // grote overmacht (2:1) voelt als zekere winst: dan ook duidelijk minder eigen verlies

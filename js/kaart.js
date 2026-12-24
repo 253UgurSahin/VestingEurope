@@ -3,18 +3,18 @@ const $ = id => document.getElementById(id);
 const SVGNS = 'http://www.w3.org/2000/svg';
 
 /* ================= kaarten ================= */
-const MAPS = { europe:{file:'europe.json', hd:'europe-hd.json', name:'Europa', tm:1}, world:{file:'world.json', hd:'world-hd.json', name:'Wereld', tm:1.7} };
+const MAPS = { europe:{file:'europe.json', zee:'europe-zee.json', hd:'europe-hd.json', name:'Europa', tm:1}, world:{file:'world.json', zee:'world-zee.json', hd:'world-hd.json', name:'Wereld', tm:1.7} };
 let MAPNAME = null, DATA = null, P = {}, ADJ = {}, CN = {}, PIDS = [], CIDS = [], CPROV = {}, W = 1150, H = 950, KM = 4.37, TM = 1;
 let STAR = {}, CITY = {}, STARP = [];
 let LONG = new Set();   // lange zeeroutes (oceaanoversteek)
 let PPOP = {}, TER = {}, RIV = {}, CAPS = new Set(), SEA = new Set(), JIT = {}, MAJORS = new Set(), ROUTES = [], RTOUCH = {};
+let ZONES = {}, ZC = {}, COAST = {}, HAV = {}, SROUTE = {};   // zeegebieden: per gebied, kustprovincies per gebied, gebieden per provincie, vaarroute naar elke haven, gebieden per zeeroute
 const CACHE = {};
 const ek = (a,b) => a < b ? a+'|'+b : b+'|'+a;
 async function loadMap(name){
   if(!CACHE[name]){
-    const r = await fetch(MAPS[name].file);
-    if(!r.ok) throw new Error('HTTP ' + r.status);
-    CACHE[name] = await r.json();
+    const [d, zee] = await Promise.all([MAPS[name].file, MAPS[name].zee].map(async f => { const r = await fetch(f); if(!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }));
+    d.zee = zee; CACHE[name] = d;
   }
   if(MAPNAME !== name){ setMap(name, CACHE[name]); loadHD(name); }
 }
@@ -74,6 +74,9 @@ function setMap(name, d){
   SEA = new Set(ROUTES.map(r => ek(r[0], r[1])));
   LONG = new Set(ROUTES.filter(r => Math.hypot(r[4]-r[2], r[5]-r[3]) * d.kmpx > 500).map(r => ek(r[0], r[1])));
   RTOUCH = {}; ROUTES.forEach((r,i) => { (RTOUCH[r[0]] ||= []).push(i); (RTOUCH[r[1]] ||= []).push(i); });
+  ZONES = {}; ZC = {}; for(const z of d.zee.zones){ ZONES[z.id] = z; ZC[z.id] = []; }
+  COAST = d.zee.coast; HAV = d.zee.hav; for(const p in COAST) for(const z of COAST[p]) ZC[z].push(p);
+  SROUTE = {}; ROUTES.forEach((r, i) => { const k = ek(r[0], r[1]); SROUTE[k] = [...new Set((SROUTE[k] || []).concat(d.zee.rz[i] || []))]; });
   JIT = {};
   PIDS.forEach((p,i) => { let h = 7; for(const ch of p) h = (h*131 + ch.charCodeAt(0)) >>> 0; h = (h + i*2654435761) >>> 0; JIT[p] = ((h % 1000)/1000 - .5) * 0.13; });
   MAJORS = new Set(CIDS.slice().sort((a,b) => CN[b].f - CN[a].f).slice(0, name === 'world' ? 14 : 7));

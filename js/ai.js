@@ -11,6 +11,9 @@ function aiProduce(c){
   const at = AT[c] || {}; for(const t in wcnt) wcnt[t] = at[t] || 0;
   // jouw generaal bouwt jouw ontwerpen: per rol het ontwerp waarin dat bataljon de hoofdrol heeft
   const tplFor = k => { if(c !== G.player || !G.tmpl) return k; for(let i = 0; i < G.tmpl.length; i++) if(domOf(G.tmpl[i].comp) === k) return 'p' + i; return k; };
+  const sg = seaGoal(c), scnt = {bb:0, dd:0, sub:0}; if(sg) for(const w of G.sea) if(w.c === c) scnt[w.t]++;
+  for(const q of n.q) if(scnt[q.k] != null) scnt[q.k]++;
+  const seaQ = () => { if(!sg || scnt.bb + scnt.dd + scnt.sub >= sg.n) return null; let b = null, br = 9; for(const t of SKEYS){ const v = sg.sea[t] ? (scnt[t] + .5)/sg.sea[t] : 9; if(v < br){ br = v; b = t; } } return b; };
   for(const q of n.q){ const kk = q.k[0] === 'p' && q.k.length <= 3 ? domOfKey(q.k) : q.k; if(cnt[kk] != null) cnt[kk]++; else if(wcnt[q.k] != null) wcnt[q.k]++; }
   let divs = UTYPES.reduce((s,t) => s + cnt[t], 0);
   const cap = armyCap(c);
@@ -34,12 +37,12 @@ function aiProduce(c){
   const airQ = () => wcnt.fi < at0.fi ? 'fi' : wcnt.cas < at0.cas ? 'cas' : wcnt.bo < at0.bo ? 'bo' : null;
   const goal = c === G.player ? buildGoals(c) : null;
   while(n.q.length < 2){
-    let k = goal ? goalPick(goal, cnt, wcnt, divs, front) : null;
-    if(k){ /* jouw generaal: wat het verst achterloopt op zijn bouwdoel (leger, luchtmacht of mariniers) */ }
+    let k = goal ? goalPick(goal, cnt, wcnt, divs, front, scnt) : null;
+    if(k){ /* jouw generaal: wat het verst achterloopt op zijn bouwdoel (leger, luchtmacht, vloot of mariniers) */ }
     else if(divs < Math.max(3, front*1.5) && divs < cap) k = 'inf';
     else if(war.length && eAir > wcnt.fi*1.3 && wcnt.fi < at0.fi && Math.random() < 0.45) k = 'fi';
     else if(war.length && eAir > 2 && share('aa') < 0.08 && divs < cap) k = 'aa';
-    else if(divs >= cap) k = airQ() || (fabOk() ? 'fab' : techK() || (n.ro < 5 && f >= 5 ? 'rocket' : null));
+    else if(divs >= cap) k = airQ() || seaQ() || (fabOk() ? 'fab' : techK() || (n.ro < 5 && f >= 5 ? 'rocket' : null));
     else {
       const want = [['inf',0.38],['tank',f>=3?0.18:0],['art',0.14],['mot',f>=4?0.1:0],['aa',0.06],['mar',seaOnly?0.5:seaFront?0.08:0],['para',f>=5?0.04:0]];
       let best = 'inf', bd = -1;
@@ -52,13 +55,14 @@ function aiProduce(c){
       else if(r < 0.30 && !war.length) k = 'fab';
       else if(r < 0.34){ const tk = ['t_inf','t_arm','t_air'][Math.floor(Math.random()*3)]; if(n.tech[ITEMS[tk].tech] < 3 && !n.q.some(q => q.k === tk)) k = tk; }
       else if(r < 0.36 && f >= 7) k = 'rocket';
+      else if(r < 0.43) k = seaQ() || k;
     }
     if(k === 'fab' && !fabOk()) k = techK() || airQ() || (divs < cap ? 'inf' : null);
     if(wcnt[k] != null && airN() >= acap()) k = fabOk() ? 'fab' : techK() || (divs < cap ? 'inf' : null);
     if(!k) break;
     n.q.push({k: cnt[k] != null ? tplFor(k) : k, p:0});
     if(k === 'fab') fabOk0 = null;
-    if(cnt[k] != null){ cnt[k]++; divs++; } else if(wcnt[k] != null) wcnt[k]++;
+    if(cnt[k] != null){ cnt[k]++; divs++; } else if(wcnt[k] != null) wcnt[k]++; else if(scnt[k] != null) scnt[k]++;
   }
 }
 // hoeveel vliegtuigen wil een land? jagers: genoeg tegen de vijand (in oorlog) of de sterkste buur (in vrede), en naar het leger;
@@ -72,7 +76,7 @@ function airTarget(c, divs, war, eAir, f){
   const tot = fi + cas + bo, k = tot > cap ? cap / tot : 1;
   return {fi: Math.floor(fi*k), cas: Math.floor(cas*k), bo: Math.floor(bo*k)};
 }
-// bouwdoel van jouw generaal: leger tot de limiet, een luchtmacht die het tegen de sterkste buur of de vijand opneemt, en mariniers
+// bouwdoel van jouw generaal: leger tot de limiet, een luchtmacht en een vloot die het tegen de sterkste buur of de vijand opnemen, en mariniers
 // zodra je over zee aan een ander land grenst. Vaste aantallen, geen dobbelsteen: zo blijft de luchtmacht of de landing nooit liggen
 function buildGoals(c){
   const war = enemiesOf(c), own = owned(c), land = armyCap(c), px = prepOf(c), isT = x => war.length ? atWar(c, x) : x === px;
@@ -80,19 +84,22 @@ function buildGoals(c){
   const f = facTot(c) * FAB_ADD, cap = airCap(c), w = {fi: Math.max(3, 0.3*land, (war.length ? 1.25 : 1)*foe), cas: f >= 3 && land >= 12 ? Math.max(1, 0.1*land) : 0, bo: f >= 4 && land >= 24 ? Math.max(1, 0.05*land) : 0};
   const sum = w.fi + w.cas + w.bo, m = sum > cap ? cap / sum : 1, air = {cas: Math.floor(w.cas*m), bo: Math.floor(w.bo*m)};
   air.fi = Math.max(1, Math.min(cap, Math.round(sum*m)) - air.cas - air.bo);
-  let coast = false, sea = false, byLand = false;
+  let coast = false, sea = false, byLand = false; const zSeen = new Set(), sg = seaGoal(c);
   for(const p of own){
     for(const i of RTOUCH[p] || []){ const r = ROUTES[i], o = G.ctrl[r[0] === p ? r[1] : r[0]]; if(o !== c){ coast = true; if(isT(o)) sea = true; } }
     if(!byLand) byLand = ADJ[p].some(x => isT(G.ctrl[x]) && !SEA.has(ek(p, x)));
+    for(const z of coastOf(p)) if(!zSeen.has(z)){ zSeen.add(z); for(const q of ZC[z]){ const o = G.ctrl[q]; if(o !== c){ coast = true; if(isT(o)) sea = true; } } }   // aan dezelfde zee: met een vloot kun je er landen
   }
-  return {land, air, airN: air.fi + air.cas + air.bo, mar: !coast ? 0 : Math.max(1, Math.round(land * (!sea ? 0.06 : byLand ? 0.12 : 0.35)))};
+  return {land, air, airN: air.fi + air.cas + air.bo, sea: sg ? sg.sea : null, seaN: sg ? sg.n : 0, mar: !coast ? 0 : Math.max(1, Math.round(land * (!sea ? 0.06 : byLand ? 0.12 : 0.35)))};
 }
 // het onderdeel dat het verst achterloopt; null = de gewone keuze (welke divisie, fabriek, techniek). Is het front te dun, dan telt het leger dubbel
-function goalPick(g, cnt, wcnt, divs, front){
+function goalPick(g, cnt, wcnt, divs, front, scnt){
   const r = (n, t) => n >= t ? 9 : (n + 0.5) / t;   // +0,5: een doel van 1 marinier gaat niet vóór een half leger
   const full = divs >= g.land, land = full ? 9 : r(divs, g.land) * (divs < Math.max(3, front) ? 0.5 : 1);
   const air = r(wcnt.fi + wcnt.cas + wcnt.bo, g.airN), mar = full ? 9 : r(cnt.mar, g.mar);
-  if(mar < 9 && mar <= air && mar < land) return 'mar';
+  const sea = g.seaN && scnt ? r(scnt.bb + scnt.dd + scnt.sub, g.seaN) : 9;
+  if(mar < 9 && mar <= air && mar <= sea && mar < land) return 'mar';
+  if(sea < 9 && sea < air && sea < land){ let best = null, br = 9; for(const t of ['dd', 'sub', 'bb']){ const q = g.sea[t] ? r(scnt[t], g.sea[t]) : 9; if(q < br){ br = q; best = t; } } if(best) return best; }
   if(air < 9 && air < land){ let best = null, br = 9; for(const t of ['fi', 'cas', 'bo']){ const q = r(wcnt[t], g.air[t]); if(q < br){ br = q; best = t; } } return best; }
   return null;
 }
@@ -101,18 +108,21 @@ function goalsH(c){
   const g = buildGoals(c), ut = UT[c] || {}, at = AT[c] || {}, divs = UCNT[c] || 0;
   const it = (v, t, l, tip) => '<span' + (v < t*0.6 ? ' class="bad"' : '') + ' title="' + tip + '"><b>' + v + '/' + t + '</b>' + l + '</span>';
   return '<div class="genst goals">' + it(divs, g.land, 'divisies', 'Doel: je legerlimiet') + it((at.fi || 0) + (at.cas || 0) + (at.bo || 0), g.airN, 'vliegtuigen', 'Doel: ' + g.air.fi + ' jagers, ' + g.air.cas + ' grondaanval, ' + g.air.bo + ' bommenwerpers. Hangt af van je leger en de luchtmacht van je sterkste buur of je vijand')
+    + (g.seaN ? it(seaCount(c), g.seaN, 'schepen', 'Doel: ' + g.sea.bb + ' slagschepen, ' + g.sea.dd + ' torpedobootjagers, ' + g.sea.sub + ' onderzeeboten. Hangt af van de sterkste vloot aan jouw zeeën') : '')
     + (g.mar ? it(ut.mar || 0, g.mar, 'mariniers', 'Voor landingen over zee. Meer zodra je een vijand hebt aan de overkant') : '') + '</div>';
 }
 // legerleiding: het hele leger doet mee. Eerst aanvallen waar het kan, dan wordt de rest over het front verdeeld
 // (naar dreiging, breedte en kansen); pantser gaat naar de zwakke plekken van de vijand.
 function aiArmy(c){
   if(c === G.player) for(const u of UBY[c] || []) if(u.man && !u.path.length && !u.att) u.man = false;   // bevel uitgevoerd: de generaal neemt het weer over
-  const mine = (UBY[c] || []).filter(u => c !== G.player || !u.man);   // lopende bevelen van jou gaan voor
+  let mine = (UBY[c] || []).filter(u => c !== G.player || !u.man);   // lopende bevelen van jou gaan voor
   if(!mine.length) return;
   const own = owned(c);
   const auto = c === G.player;
   const ens = enemiesOf(c);
   if(!ens.length){ aiGarrison(c, mine, own); return; }
+  const over = aiLand(c, mine);   // wie overzee gaat landen, doet hier niet mee
+  if(over.size) mine = mine.filter(u => !over.has(u));
   const front = own.filter(p => ADJ[p].some(n => atWar(c, G.ctrl[n])));
   if(!front.length){ aiParas(c); if(auto) noFront(ens); aiGarrison(c, mine, own); return; }   // geen front: dan toch de gevaarlijke grenzen bewaken
   const frontSet = new Set(front);
@@ -127,6 +137,7 @@ function aiArmy(c){
     const W = widthOf(n);
     if(dv.length > W){ dv.sort((x, y) => y - x); for(let i = 0; i < W; i++) d += dv[i]; d *= 1 + 0.04*Math.min(10, dv.length - W); }   // reserves vallen in: iets meer nodig
     else for(const x of dv) d += x;
+    d *= 1 + shore(G.ctrl[n], n);
     return TI[n] = {n, d, a, cnt, st: starOf(n), push: (BREAK[G.ctrl[n]] || 0) >= 0.6, W};
   };
   // tegenkracht rond provincie n: wie daar na een verovering op ons kan inhakken
@@ -138,7 +149,7 @@ function aiArmy(c){
     for(const n of ADJ[f]){
       if(!atWar(c, G.ctrl[n])) continue;
       const ti = tinfo(n), s = SEA.has(ek(f, n)), m = s ? 0.5 : 1;
-      t += ti.a * m; w += m; if(s) sea = true;
+      t += ti.a * (s && !crossOk(G.ctrl[n], n, f) ? .1 : m); w += m; if(s) sea = true;   // onze vloot houdt ze tegen
       o += (ti.st + (ti.push ? 1 : 0)) * m / (1 + ti.d * (s ? 1.8 : 1) / 8);   // waardevol en zwak verdedigd = kans
     }
     let a = 0; for(const e of ens) a += cover(e, f, 'cas') + cover(e, f, 'bo');
@@ -166,7 +177,7 @@ function aiArmy(c){
   const avail = new Map();   // frontstuk -> vrije troepen en wie blijft staan
   for(const f of front){
     const here = [];
-    for(const u of IDX[f] || []) if(u.c === c && !u.att && !u.path.length && u.hp > 50 && u.t !== 'para' && !(auto && u.man)) here.push(u);
+    for(const u of IDX[f] || []) if(u.c === c && !u.att && !u.path.length && u.hp > 50 && u.t !== 'para' && !(auto && u.man) && !over.has(u)) here.push(u);
     if(!here.length) continue;
     // houders blijven staan: genoeg verdediging tegen wat er tegenover ligt
     const keep = new Set(); let kd = 0;
@@ -175,10 +186,10 @@ function aiArmy(c){
   }
   const used = new Set();
   const plans = [], seenT = new Set();
-  for(const f of avail.keys()) for(const n of ADJ[f]) if(!seenT.has(n) && atWar(c, G.ctrl[n])){
+  for(const f of avail.keys()) for(const n of ADJ[f]) if(!seenT.has(n) && atWar(c, G.ctrl[n]) && crossOk(c, f, n)){
     seenT.add(n);
     if(gc && gc.mode === 'def' && P[n].c !== c && !((BREAK[G.ctrl[n]] || 0) >= 0.6)) continue;   // opdracht verdedigen: alleen eigen grond terug
-    const fs = []; for(const g of ADJ[n]) if(avail.has(g)) fs.push(g);
+    const fs = []; for(const g of ADJ[n]) if(avail.has(g) && crossOk(c, g, n)) fs.push(g);
     let tm = 0; for(const g of fs) tm = Math.max(tm, terrMod(g, n));
     plans.push({n, ti: tinfo(n), fs, tm: tm || 1});
   }
@@ -211,7 +222,7 @@ function aiArmy(c){
     for(const g of ADJ[pl.n]){
       if(sent || !frontSet.has(g) || SEA.has(ek(g, pl.n))) continue;
       for(const h of ADJ[g]){
-        const a = avail.get(h); if(!a || h === g) continue;
+        const a = avail.get(h); if(!a || h === g || !crossOk(c, h, g)) continue;
         const pool = a.here.filter(x => !used.has(x));
         if(pool.length < 2 && threat[h] >= 2) continue;
         const u = pool.filter(x => ROLE[x.t] === 'shock').sort((a,b) => BAT[b.t].s - BAT[a.t].s)[0] || pool.find(x => x.t === 'inf' || x.t === 'mar');
@@ -221,7 +232,7 @@ function aiArmy(c){
     }
   }
   // verdedigde provincies: zwakst verdedigd (naar waarde) eerst
-  const pw = (x, f, n) => atkPlain(x) * seaMul(x, f, n) * atkMods(x, f, n);
+  const pw = (x, f, n) => atkPlain(x) * seaMul(x, f, n) * atkMods(x, f, n) * (1 + shore(c, n));
   const engW = {};
   const cands = pl => {
     const out = [];
@@ -271,7 +282,7 @@ function aiArmy(c){
   // 3) het hele leger over het front verdelen: verdediging naar dreiging, de rest naar breedte en kansen
   const land = mine.filter(u => u.t !== 'para');
   // grenzen met dreigende buren bewaken: voor jou altijd, de AI alleen als ze iets voorbereidt (anders sterkt elke AI-oorlog af)
-  const wb = auto || prepOf(c) ? watchBorders(c, own, true) : {prep: null, w: new Map()}, alloc = front.slice();
+  const wb = auto || prepOf(c) ? watchBorders(c, own, true) : {prep: null, w: coastWatch(c, own, new Map())}, alloc = front.slice();
   for(const [p, v] of wb.w){
     if(frontSet.has(p)) continue;
     alloc.push(p); threat[p] = 1 + v * (wb.prep && ADJ[p].some(n => G.ctrl[n] === wb.prep) ? 12 : 4); wid[p] = 0.15; opp[p] = 0; airT[p] = 0; seaF[p] = false;
@@ -328,7 +339,7 @@ function aiArmy(c){
   // wat er niet in past wacht in de rug als reserve, binnen de aanvoer, en schuift op zodra er plek komt
   const stage = new Set(alloc);
   { const q = [...alloc], dd = new Map(q.map(f => [f, 0]));
-    for(let i = 0; i < q.length; i++){ const x = q[i], dx = dd.get(x) + 1; if(dx > 2) continue; for(const n of ADJ[x]) if(!dd.has(n) && G.ctrl[n] === c && !LONG.has(ek(x, n))){ dd.set(n, dx); q.push(n); stage.add(n); } } }
+    for(let i = 0; i < q.length; i++){ const x = q[i], dx = dd.get(x) + 1; if(dx > 2) continue; for(const n of ADJ[x]) if(!dd.has(n) && G.ctrl[n] === c && !LONG.has(ek(x, n)) && crossOk(c, x, n)){ dd.set(n, dx); q.push(n); stage.add(n); } } }
   const stDest = stackAt(c);
   let room = 0; const roomAt = new Map();
   for(const p of stage){ const r = (frontSet.has(p) ? Math.floor(supCap(p, c) * FRONT_MUL) + 1 : Math.floor(supCap(p, c))) - (stDest[p] || 0); if(r > 0 && SUP[p] !== 0){ room += r; if(!allocSet.has(p)) roomAt.set(p, r); } }
@@ -351,7 +362,7 @@ function aiArmy(c){
       for(let i = 0; i < q.length && left > 0; i++){
         const x = q[i], dx = dist.get(x) + 1;
         for(const n of ADJ[x]){
-          if(dist.has(n) || G.ctrl[n] !== c) continue;
+          if(dist.has(n) || G.ctrl[n] !== c || !crossOk(c, x, n)) continue;
           dist.set(n, dx); par.set(n, x); q.push(n);
           if(locs.has(n)) left--;
         }
@@ -409,7 +420,7 @@ function aiArmy(c){
 const TMU = {t:'inf', air:false, tp:null};
 const terrMod = (f, n) => atkMods(TMU, f, n);
 // opdrachten van de speler aan de generaal
-function genCfg(){ return G.gen ||= {mode:'bal', focus:null, prep:null, prod:true, air:true, act:true}; }
+function genCfg(){ const g = G.gen ||= {mode:'bal', focus:null, prep:null, prod:true, air:true, act:true}; g.sea ??= true; return g; }
 // tegen wie bereidt land c zich voor? jouw opdracht, een oorlogsdoel in de maak of klaar; de AI als ze jou de oorlog gaat verklaren
 function prepOf(c){
   if(c === G.player){
@@ -440,7 +451,7 @@ function watchBorders(c, own, calm){
     for(const n of ADJ[p]){ const x = G.ctrl[n]; if(x === c || !G.nations[x] || !alive(x) || atWar(c, x) || !danger(x)) continue; v += danger(x) * (LONG.has(ek(p, n)) ? (x === prep ? 0.5 : 0.08) : SEA.has(ek(p, n)) ? 0.4 : 1); }
     if(v > 0) w.set(p, v);
   }
-  return {prep, w};
+  return {prep, w: coastWatch(c, own, w)};
 }
 // stuur troepen naar doelprovincies met een tekort (afstand over eigen gebied; wie geen route heeft blijft staan)
 function sendTo(c, movers, need){
@@ -452,7 +463,7 @@ function sendTo(c, movers, need){
     let left = locs.size - (locs.has(f) ? 1 : 0);
     for(let i = 0; i < q.length && left > 0; i++){
       const x = q[i], dx = dist.get(x) + 1;
-      for(const n of ADJ[x]){ if(dist.has(n) || G.ctrl[n] !== c) continue; dist.set(n, dx); par.set(n, x); q.push(n); if(locs.has(n)) left--; }
+      for(const n of ADJ[x]){ if(dist.has(n) || G.ctrl[n] !== c || !crossOk(c, x, n)) continue; dist.set(n, dx); par.set(n, x); q.push(n); if(locs.has(n)) left--; }
     }
     DF.set(f, {dist, par});
   }
@@ -487,6 +498,11 @@ function prepZones(c, x){
       v = Math.max(v, w * (1 + 0.4*(starOf(n) - 1)) * (TER[n] === 'm' ? 0.6 : 1));
     }
     if(v) B.set(p, {v, sea});
+  }
+  // geen grens en geen zeeroute, wel dezelfde zee: verzamelen in de drie havens het dichtst bij hun kust, klaar om te landen
+  if(!B.size){
+    const L = []; for(const p of owned(c)) for(const z of coastOf(p)){ let d = 1e9; for(const q of ZC[z]) if(G.ctrl[q] === x) d = Math.min(d, dist(p, q)); if(d < 1e9) L.push([p, d]); }
+    for(const [p] of L.sort((a, b) => a[1] - b[1])) if(B.size < 3) B.set(p, {v:.7, sea:true});
   }
   for(const [p, b] of B) for(const n of ADJ[p]) if(G.ctrl[n] === c && !B.has(n) && !SEA.has(ek(p, n))) S.set(n, Math.max(S.get(n) || 0, b.v * 0.6));
   const T = new Map();   // derde linie: wat niet aan de grens past staat één stap verder klaar
@@ -606,15 +622,15 @@ function genOrdersH(me){
     const txt = pi.none ? '<span class="bad">geen grens met ' + esc(cname(prep)) + ', ook niet over zee: opmars onmogelijk</span>' : esc(cname(prep)) + ' · ' + pct(pi.r) + '% klaar' + (pi.fit < pi.tot ? ' <small>(' + pi.at + ' van de ' + pi.fit + ' die aan de grens passen; ' + (pi.tot - pi.fit) + ' in reserve)</small>' : '');
     h += '<div class="gord"><span class="gl">Voorbereiden</span><span class="gsegs"><span class="gprep">' + txt + '</span>' + (g.prep === prep ? '<button class="gseg" data-gen="prep:" title="Stop met voorbereiden">×</button>' : '') + '</span></div>'; }
   const tg = (k, l) => '<button class="gseg' + (g[k] ? ' on' : '') + '" data-gen="own:' + k + '">' + l + '</button>';
-  h += '<div class="gord"><span class="gl">Regelt ook</span><span class="gsegs">' + tg('prod', 'Productie') + tg('air', 'Luchtmacht') + tg('act', 'Acties') + '</span></div>';
+  h += '<div class="gord"><span class="gl">Regelt ook</span><span class="gsegs">' + tg('prod', 'Productie') + tg('air', 'Luchtmacht') + tg('sea', 'Vloot') + tg('act', 'Acties') + '</span></div>';
   if(g.prod) h += '<div class="gord"><span class="gl">Bouwdoel</span>' + goalsH(me) + '</div>';
   return h;
 }
 // jouw generaal kan niets: de vijand grenst nergens aan je gebied (ook niet over zee)
 function noFront(ens){
-  if((G.nfT || 0) > G.day) return;
+  if((G.nfT || 0) > G.day || ens.some(e => seaContact(G.player, e))) return;   // beheers je de zee, dan is er een front: landen kan
   G.nfT = G.day + 90;
-  toast('Generaal: geen front met ' + ens.slice(0, 2).map(cname).join(' en ') + '. Jullie grenzen nergens aan elkaar, ook niet over zee.', 'war', 'nofront');
+  toast('Generaal: geen front met ' + ens.slice(0, 2).map(cname).join(' en ') + '. ' + (ens.some(e => Object.keys(coastZones(e)).some(z => coastZones(G.player)[z])) ? 'Beheers eerst de zee tussen jullie met je vloot, dan kan hij landen.' : 'Jullie grenzen nergens aan elkaar, ook niet over zee.'), 'war', 'nofront');
 }
 // parachutisten: lege waardevolle provincies of bijspringen in een krappe aanval
 function aiParas(c){
@@ -763,7 +779,8 @@ function findPath(c, from, to, allowEnemy){
   if(from === to) return [];
   const ok = n => G.ctrl[n] === c || (allowEnemy && atWar(c, G.ctrl[n]));
   if(!ok(to)) return null;
-  if(allowEnemy){
+  const links = hasLinks(c);   // beheers je een zee, dan kun je ook zonder zeeroute oversteken
+  const dijkstra = () => {
     // spelersbevel: liefst via eigen gebied, vijandelijk/zee-stappen tellen zwaarder (kleine Dijkstra)
     const dd = {[from]: 0}, prev = {}, done = new Set(), heap = [[0, from]];
     const push = (k, v) => { heap.push([k, v]); let i = heap.length - 1; while(i > 0){ const j = (i - 1) >> 1; if(heap[j][0] <= heap[i][0]) break; [heap[i], heap[j]] = [heap[j], heap[i]]; i = j; } };
@@ -772,27 +789,29 @@ function findPath(c, from, to, allowEnemy){
       const x = pop()[1];
       if(done.has(x)) continue; done.add(x);
       if(x === to){ const path = []; let y = to; while(y !== from){ path.push(y); y = prev[y]; } return path.reverse(); }
-      for(const n of ADJ[x]){
-        if(done.has(n) || !ok(n)) continue;
+      const land = ADJ[x].length;
+      for(const [i, n] of (links ? ADJ[x].concat(seaLinks(c, x)) : ADJ[x]).entries()){
+        if(done.has(n) || !ok(n) || (i < land && !crossOk(c, x, n))) continue;
         const own = G.ctrl[n] === c;
-        const w = (own ? 1 : 3.5) + (SEA.has(ek(x, n)) ? 2 : 0) + (n !== to && !own && (IDX[n] || []).some(v => v.c === G.ctrl[n]) ? 6 : 0);
+        const w = (own ? 1 : 3.5) + (i >= land ? 3 + dist(x, n)*KM/200 : SEA.has(ek(x, n)) ? 2 : 0) + (n !== to && !own && (IDX[n] || []).some(v => v.c === G.ctrl[n]) ? 6 : 0);
         const nd = dd[x] + w;
         if(dd[n] === undefined || nd < dd[n]){ dd[n] = nd; prev[n] = x; push(nd, n); }
       }
     }
     return null;
-  }
+  };
+  if(allowEnemy) return dijkstra();
   const prev = {[from]: null}, q = [from];
   for(let i=0; i<q.length; i++){
     const x = q[i];
     for(const n of ADJ[x]){
-      if(n in prev || !ok(n)) continue;
+      if(n in prev || !ok(n) || !crossOk(c, x, n)) continue;
       prev[n] = x;
       if(n === to){ const path = [n]; let y = x; while(y !== from){ path.unshift(y); y = prev[y]; } return path; }
       q.push(n);
     }
   }
-  return null;
+  return links ? dijkstra() : null;
 }
 function minDistOwned(c, p){
   let m = Infinity;

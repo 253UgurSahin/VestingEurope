@@ -1,6 +1,6 @@
 # Ontwerp: een vloot
 
-Status: voorstel, nog niet gebouwd. Getallen zijn een beginpunt en worden bijgesteld met proefpotjes.
+Status: gebouwd, stap 1 en stap 2 (`js/vloot.js`). De regels staan in het README; onderaan staat wat tijdens het bouwen anders werd.
 
 ![Schets van de Noordzee met vloten](vloot-schets.png)
 
@@ -10,7 +10,7 @@ Op de Europakaart zijn maar 10 zeeroutes tussen landen. Duitsland, Polen, Belgi�
 
 Uitgeprobeerd op de echte kaart: 11 gebieden, automatisch berekend in ongeveer 0,15 seconde. 127 van de 285 provincies liggen aan zee en 27 van de 38 landen hebben kust. De andere 11 landen bouwen geen schepen.
 
-Noordzee, Kanaal, Atlantische Oceaan, Noorse Zee, Oostzee, Botnische Golf, westelijke Middellandse Zee, Tyrreense Zee, Adriatische Zee, Egeïsche en Ionische Zee, Zwarte Zee. De Zwarte Zee staat los van de rest. De wereldkaart krijgt eigen gebieden; die zijn nog niet uitgeprobeerd.
+Noordzee, Kanaal, Atlantische Oceaan, Noorse Zee, Oostzee, Botnische Golf, westelijke Middellandse Zee, Tyrreense Zee, Adriatische Zee, Egeïsche en Ionische Zee, Zwarte Zee. De Zwarte Zee staat los van de rest. De wereldkaart heeft 38 eigen gebieden, met doorgangen bij Suez en Panama.
 
 ## Drie schepen
 
@@ -59,3 +59,11 @@ Oude spellen blijven werken: iedereen begint daar zonder schepen en kan ze bouwe
 2. Landen op elke kust. Dit raakt routes, de generaal en de computerlanden, en komt daarom pas als stap 1 goed speelt.
 
 Bewust niet: vliegdekschepen, brandstof, scheepsontwerpen en konvooien.
+
+## Wat tijdens het bouwen anders werd
+
+- De zeegebieden worden niet in het spel berekend maar vooraf, met `tools/zeegebieden.js`. Daardoor zijn er ook vaarroutes en havens.
+- Schepen kunnen de haven in: veilig en sneller hersteld, maar zonder zeemacht. Zo houdt de generaal een zwakke vloot achter de hand.
+- Een landing krijgt aanvoer over zee zolang je het gebied beheerst. Verlies je de zee, dan is het bruggenhoofd afgesneden.
+- Over een zee die je beheerst varen troepen sneller. Anders duurde een landing op een lege kust 40 dagen.
+- De generaal landt alleen bij een vijand die hij aankan, en houdt bijna de helft van het leger thuis. Zonder die twee regels verloor Zweden in proefpotjes zijn hele leger in Polen, en het VK het zijne in Duitsland.

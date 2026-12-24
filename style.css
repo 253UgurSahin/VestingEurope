@@ -326,7 +326,7 @@ details.how ul{margin:.55rem 0 0;padding-left:1.1rem;display:grid;gap:.35rem;fon
 .btn.two.war small{color:rgba(255,255,255,.8)}
 .sec{display:flex;align-items:center;gap:.4rem;font:600 1rem var(--f-ui);letter-spacing:.02em;text-transform:none;color:var(--ink);margin:1.1rem 0 .45rem}
 .sec .ic{color:var(--accent);width:1.1rem;height:1.1rem}
-.sec .sr{margin-left:auto;font:500 .8rem var(--f-body);color:var(--dim)}
+.sec .sr{position:static;width:auto;height:auto;clip:auto;margin:0 0 0 auto;font:500 .8rem var(--f-body);color:var(--dim)}
 .tab{text-transform:none;letter-spacing:.02em;font-size:1rem;display:flex;align-items:center;justify-content:center;gap:.35rem}
 .tab .ic{width:1.05rem;height:1.05rem}
 .tab.on .ic{color:var(--accent)}
@@ -415,6 +415,7 @@ button.kt{font:inherit;color:inherit;text-align:left;cursor:pointer}
 .alert .num,.aerow .num,.rrow .num{font:600 .9rem var(--f-ui);font-variant-numeric:tabular-nums;color:var(--dim)}
 .empty{display:flex;align-items:center;gap:.55rem;color:var(--dim);font-size:.86rem}
 .empty .ic{width:1.3rem;height:1.3rem;color:var(--ok);--plate:#131C23}
+.empty.bad .ic{color:var(--war)}
 .tog > span{display:grid}
 .tog small{color:var(--dim);font-size:.78rem}
 .rrow .meter{width:4rem}
@@ -632,3 +633,8 @@ details.how summary .ic{color:var(--accent);--plate:#121A21}
   button:not(.sw), #sheet .setrow label{min-width:44px;min-height:44px}
   .sw::before{content:"";position:absolute;inset:-14px -8px}
 }
+/* zeegebieden in het overzicht */
+.zrow{display:grid;grid-template-columns:minmax(0,1fr) auto 3rem;gap:.5rem;align-items:center;width:100%;min-height:2.4rem;padding:.2rem .3rem;background:none;border:0;border-bottom:1px solid var(--line);color:inherit;font:inherit;text-align:left;cursor:pointer}
+.zrow:last-of-type{border-bottom:0}
+.zrow:hover{background:rgba(255,255,255,.05)}
+.zrow .num{display:flex;gap:.25rem;align-items:center;justify-content:flex-end;font-variant-numeric:tabular-nums}

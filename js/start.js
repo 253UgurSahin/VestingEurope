@@ -46,6 +46,10 @@ function validSave(s){
   if(!Number.isFinite(g.day) || g.day < 0) return false;
   g.units = g.units.filter(u => u && P[u.loc] && CN[u.c] && Number.isFinite(u.hp) && (u.tp in ITEMS || FIXT[u.tp] || !u.tp));
   g.air = Array.isArray(g.air) ? g.air.filter(w => w && P[w.base] && CN[w.c] && AIR[w.t]) : [];
+  // vloot: oude spellen hebben er nog geen; onbekende gebieden of routes vallen af
+  g.sea = Array.isArray(g.sea) ? g.sea.filter(w => w && CN[w.c] && Object.hasOwn(SHIP, w.t) && Object.hasOwn(ZONES, w.z) && Number.isFinite(w.id) && w.hp > 0) : [];
+  for(const w of g.sea){ w.hp = Math.min(100, w.hp); if(!Number.isFinite(w.prog)) w.prog = 0; let z = w.z; w.path = (Array.isArray(w.path) ? w.path : []).filter(n => { const ok = Object.hasOwn(ZONES[z].nb, n); if(ok) z = n; return ok; }); }
+  delete g.sst; delete g.seaT;
   for(const u of g.units){ if(!(u.hp > 0 && u.hp <= 100)) u.hp = clamp(u.hp || 100, 1, 100); if(!Array.isArray(u.path)) u.path = []; if(!Number.isFinite(u.prog)) u.prog = 0; }
   g.year = g.year === 1939 && s.map === 'europe' ? 1939 : 1936;
   { const def = defTmpl(), t = Array.isArray(g.tmpl) && g.tmpl.length === 3 ? g.tmpl : null;   // eenheidsontwerpen: de naam volgt uit de samenstelling (zoals in de editor, hoogstens 9 bataljons)
@@ -58,7 +62,7 @@ function validSave(s){
   g.fac ||= {}; g.dmg ||= {}; g.forts ||= {}; g.wars ||= {}; g.battles = []; g.frac = Number.isFinite(g.frac) ? g.frac : 0;
   for(const p of PIDS) if(!Number.isFinite(g.fac[p])) g.fac[p] = 0;
   for(const k of Object.keys(g.wars)){ const [a, b] = k.split('|'); if(!CN[a] || !CN[b] || a === b) delete g.wars[k]; }
-  if(!Number.isFinite(g.nid)) g.nid = g.units.reduce((m, u) => Math.max(m, u.id || 0), 0) + 1;
+  if(!Number.isFinite(g.nid)) g.nid = [...g.units, ...g.air, ...g.sea].reduce((m, u) => Math.max(m, u.id || 0), 0) + 1;
   if(!Number.isFinite(g.speed) || g.speed < 1 || g.speed > 4) g.speed = 1;
   return true;
 }
@@ -76,9 +80,9 @@ async function loadSaved(s0){
     // kaartverbindingen kunnen veranderd zijn: routes die niet meer bestaan worden geschrapt
     for(const u of G.units || []){
       let ok = true, x = u.loc;
-      for(const nx of u.path || []){ if(!ADJ[x] || !ADJ[x].includes(nx)){ ok = false; break; } x = nx; }
+      for(const nx of u.path || []){ if(!ADJ[x] || (!ADJ[x].includes(nx) && !stepZones(x, nx).length)){ ok = false; break; } x = nx; }
       if(!ok){ u.path = []; u.prog = 0; }
-      if(u.att && !(ADJ[u.loc] || []).includes(u.att) && !u.air) u.att = null;
+      if(u.att && !(ADJ[u.loc] || []).includes(u.att) && !stepZones(u.loc, u.att).length && !u.air) u.att = null;
     }
     try{ onGameLoaded(true); }
     catch(err){ G = prevG; onError(err, 'laden'); if(G) onGameLoaded(false); else { allFills(); fitAll(); renderAll(); } }
@@ -111,14 +115,14 @@ $('importFile').addEventListener('change', e => { const f = e.target.files[0]; e
 function clearToasts(){ $('toasts').innerHTML = ''; }
 function toPick(){
   clearToasts();
-  G = null; UI.pick = null; UI.sheet = null; UI.target = null; UI.info = null; UI.confirm = null; UI.winShown = false; clearSel();
+  G = null; UI.pick = null; UI.sheet = null; UI.target = null; UI.info = null; UI.zone = null; UI.confirm = null; UI.winShown = false; clearSel();
   allFills(); fitAll(); stripSig = null; renderAll();
 }
 function onGameLoaded(focus){
-  clearToasts(); warsChanged(); ownDirty = true; POWC = null; AIRBY = null;
-  clearSel(); UI.info = null; UI.target = null; UI.sheet = null; UI.confirm = null; UI.winShown = false;
+  clearToasts(); warsChanged(); seaTouch(); ownDirty = true; POWC = null; AIRBY = null;
+  clearSel(); UI.info = null; UI.zone = null; UI.target = null; UI.sheet = null; UI.confirm = null; UI.winShown = false;
   KP = null;   // toetsenbord op de kaart begint weer bij de eigen hoofdstad
-  RZ = ZONE_KM / KM; computeSupply(true); polInit();
+  RZ = ZONE_KM / KM; G.sea ||= []; computeSupply(true); polInit(); seaNews();
   allFills(); stripSig = null; sheetSig = '';
   if(focus) fitCountry(G.player);
   renderAll();

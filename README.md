@@ -47,11 +47,24 @@ Tik een ander land aan. Het paneel toont **Als je dit land nu aanvalt**: wie met
 
 ## Wat de generaal bouwt
 
-Regelt de generaal de productie, dan werkt hij naar een vast bouwdoel, te zien in het Overzicht: divisies tot je legerlimiet, een luchtmacht die past bij je leger en bij de sterkste buur of je vijand, en mariniers zodra je over zee aan een ander land grenst (meer als je vijand aan de overkant ligt). Hij bouwt steeds wat het verst achterloopt; is je front te dun, dan gaat het leger voor. Het spel heeft geen oorlogsschepen: mariniers zijn het zee-onderdeel. De computerlanden bouwen zoals voorheen.
+Regelt de generaal de productie, dan werkt hij naar een vast bouwdoel, te zien in het Overzicht: divisies tot je legerlimiet, een luchtmacht die past bij je leger en bij de sterkste buur of je vijand, een vloot die de sterkste vijand of buur aan dezelfde zee aankan, en mariniers zodra je over zee aan een ander land grenst (meer als je vijand aan de overkant ligt). Hij bouwt steeds wat het verst achterloopt; is je front te dun, dan gaat het leger voor. De computerlanden bouwen ook schepen.
+
+## De vloot
+
+De zee is verdeeld in gebieden (11 op de Europakaart, 38 op de wereldkaart). Schepen bouw je bij Productie, **Marine**: onderzeeboten verslaan slagschepen, slagschepen verslaan torpedobootjagers, torpedobootjagers verslaan onderzeeboten. Je kunt 2 schepen onderhouden plus 1 per 2 fabrieken, alleen met een eigen kust. Tik je vloot en dan een zeegebied (of sleep, klik rechts, of gebruik de knoppen; toets **V** gaat langs je vloten). Laat je het aan de generaal over, dan stuurt hij de vloot; jouw bevelen gaan voor.
+
+Heeft jouw kant minstens 60% van de zeemacht in een gebied, dan **beheers** je het:
+
+- je landt er op elke vijandelijke kust, ook zonder zeeroute, en je vloot brengt aanvoer;
+- de straf voor een landing daalt van −40% naar −20% (lange route: van −55% naar −35%);
+- vijandelijke troepen komen er niet over, en hun fabrieken aan die kust leveren tot 25% minder;
+- slagschepen geven +10% per stuk (hoogstens +20%) in gevechten om een kustprovincie.
+
+Onderzeeboten blokkeren ook zonder zeemacht, op halve kracht. In de haven is een vloot veilig en herstelt ze sneller, maar telt ze niet mee. Zonder schepen op zee geldt alles zoals het zonder vloot was; oude bewaarde spellen beginnen zo. Het ontwerp staat in `docs/ontwerp-vloot.md`.
 
 ## Inzoomen
 
-Van dichtbij (minder dan ongeveer 1 km per beeldpunt) verschijnen dorpen, steden met hun echte aantal fabrieken, wegen, vrachtwagens, je troepen in het veld en rook boven gevechten. Dat is versiering: de regels gebruiken er niets van. Op pauze, of als je systeem om minder beweging vraagt, staat alles stil.
+Van dichtbij (minder dan ongeveer 1 km per beeldpunt) verschijnen dorpen, steden met hun echte aantal fabrieken, wegen, vrachtwagens, je troepen in het veld, havens, varende schepen en rook boven gevechten. Dat is versiering: de regels gebruiken er niets van. Op pauze, of als je systeem om minder beweging vraagt, staat alles stil.
 
 ## Startjaar: 1936 of 1939
 
@@ -66,6 +79,7 @@ Op de Europakaart wisselt de knop **Start** tussen 1936 en 1939. In 1939 zijn Oo
 | `js/kaart.js` | Kaartdata laden (gewoon en scherp) |
 | `js/regels.js` | Spelregels, spelstand, tijd, economie, luchtmacht en gevechten |
 | `js/oorlog.js` | Oorlogsverloop, vrede, politiek, doelen, score en onderscheidingen |
+| `js/vloot.js` | De vloot: zeegebieden, zeegevechten, blokkade, landingen, de generaal ter zee en schepen op de kaart |
 | `js/ai.js` | De computerlanden, zeeroutes en speciale acties |
 | `js/tekenen.js` | De kaart tekenen, camera, muis/aanraking en symbolen |
 | `js/leven.js` | Details bij ver inzoomen: dorpen, wegen, vrachtwagens en troepen |
@@ -75,6 +89,7 @@ Op de Europakaart wisselt de knop **Start** tussen 1936 en 1939. In 1939 zijn Oo
 | `fonts/` | De lettertypes Barlow en Barlow Condensed (SIL Open Font License) |
 | `europe.json` / `europe-hd.json` | Kaartdata Europa (standaard / hoge resolutie) |
 | `world.json` / `world-hd.json` | Kaartdata wereld (standaard / hoge resolutie) |
+| `europe-zee.json` / `world-zee.json` | Zeegebieden, vaarroutes en havens, gemaakt met `tools/zeegebieden.js` |
 
 De scripts worden in deze volgorde geladen en delen één scope: een script mag bij het laden alleen iets gebruiken uit zichzelf of uit een eerder script.
 
