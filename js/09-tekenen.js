@@ -57,7 +57,7 @@ function fx(p, kind){
 // dus het plaatje verspringt niet als er een divisie bij komt
 // Wie al samen was, blijft dat tot ze duidelijk uit elkaar zijn (SMV: divisie → bij wie), anders springen rijdende groepen steeds van los naar samen
 let SMV = new Map();
-const samenMaat = k => kz(k) < 0.2 ? 0 : k < 0.62 ? 1 : k < 0.8 ? 1.2 : clamp(1.5 + (k - 1)*0.55, 1.4, 2.8);
+const samenMaat = k => kz(k) < 0.13 ? 0 : k < 0.62 ? 1 : k < 0.8 ? 1.2 : clamp(1.5 + (k - 1)*0.55, 1.4, 2.8);
 function samenvoegen(groups, BT, u1){
   const v = samenMaat(V.k), oud = SMV; SMV = new Map(); if(!v) return; const ver = kz(V.k) >= BWVER, mw = 27*u1*V.k*v, mh = 16*u1*V.k*v, na = [], rust = g => !g.att && !g.mars && !g.drop && !BT[g.loc];
   const L = Object.values(groups).filter(g => ver ? !g.drop : rust(g)); for(const g of L) g.rust = rust(g);

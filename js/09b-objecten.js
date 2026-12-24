@@ -56,7 +56,7 @@ function o3col(c){
 /* ---- gebouwen: steden, fabrieken, bunkers en havens, in de kaartbuffer ---- */
 const o3bld = k => clamp(34*Math.pow(k, -0.6), 30, 92) * REM/16;   // grootte bij zoom k
 const kz = k => MAPNAME === 'world' ? 2*k : k;   // zoom voor de drempels hieronder: op de wereldkaart is alles kleiner getekend, dan moet je dichterbij zijn
-const O3BK = 0.27, O3BS = 0.2;   // gebouwen zie je pas als je echt inzoomt; daarboven alleen sterren en stippen, zoals op een stafkaart. Gewone steden nog iets dichterbij
+const O3BK = 0.19, O3BS = 0.13;   // gebouwen zie je pas als je echt inzoomt; daarboven alleen sterren en stippen, zoals op een stafkaart. Gewone steden nog iets dichterbij
 const O3BH = {hoofdstad:.31, grootstad:.55, stad:.45, stad2:.4, stad3:.45};   // hoe hoog een stad boven haar voet uitkomt
 // is er bij deze zoom een gebouw getekend voor stad p? Zo ja: hoe hoog het is (dan hoort de naam erboven en vervalt het stipje)
 function o3top(p, k){
@@ -91,10 +91,10 @@ function objDrawBase(ctx, cam, bw, bh, x0, y0, x1, y1){
     if(o3top(p, k)) out.push([ct, col, X, Y + 1, B*s*(ct.startsWith('stad') ? 0.88 : 1)]);
     if(!G || ez) continue;
     const f = G.fac[p] || 0, w = G.forts && G.forts[p] || 0;
-    if(f >= 2.5 && kz(k) < 0.2 && pw > 100) out.push(['fabriek', col, X + (ct ? B*0.8*s : 0), Y - B*0.16*s, B*0.72*s]);
+    if(f >= 2.5 && kz(k) < O3BS && pw > 100) out.push(['fabriek', col, X + (ct ? B*0.8*s : 0), Y - B*0.16*s, B*0.72*s]);
     if(w) out.push(['bunker' + (w > 2 ? 3 : w > 1 ? 2 : ''), col, X - B*(ct ? 0.74 : 0.42)*s, Y + B*0.12*s, B*0.6*Math.max(.8, s)]);
     const bl = G.bld && G.bld[p]; if(bl){ if(bl.rad) out.push(['radar', col, X - B*0.6*s, Y - B*0.24*s, B*0.56*s]); if(bl.veld) out.push(['vliegveld', col, X + B*0.72*s, Y + B*0.2*s, B*0.8*s]); }   // gebouwd in de stand Commandant
-    if(kz(k) < 0.2){ const h = o3haven(p); if(h) out.push(['haven', col, (h[0] - cam.cx)/k + bw/2, (h[1] - cam.cy)/k + bh/2, B*0.6]); }
+    if(kz(k) < O3BS){ const h = o3haven(p); if(h) out.push(['haven', col, (h[0] - cam.cx)/k + bw/2, (h[1] - cam.cy)/k + bh/2, B*0.6]); }
   }
   out.sort((a, b) => a[3] - b[3]);
   for(const o of out) o3draw(ctx, o[0], o[1], o[2], o[3], o[4], Q);
