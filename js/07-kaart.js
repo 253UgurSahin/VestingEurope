@@ -295,6 +295,7 @@ function baseJob(cam, ctx, tiles){
   J.hd = !!HD && k < 0.8 && (J.vx1 - J.vx0)*(J.vy1 - J.vy0) < 1.4e6;
   J.lv = J.hd ? 0 : Math.min(LOD_STEP.length - 1, lodLevel(k)); J.LP = lodPaths(J.lv);
   J.vis = PIDS.filter(p => { const b = BBOX[p]; return !(b[2] < J.vx0 || b[0] > J.vx1 || b[3] < J.vy0 || b[1] > J.vy1); });
+  J.lf = lsDeel(k);   // ingezoomd: hoeveel van het echte landschap zie je? (07b-landschap.js)
   const n = Math.max(1, tiles), nx = Math.max(1, Math.round(Math.sqrt(n * cv.width / cv.height))), ny = Math.max(1, Math.round(n / nx));
   // tegels op hele beeldpunten, van binnen naar buiten: wat je ziet komt eerst
   for(let j = 0; j < ny; j++) for(let i = 0; i < nx; i++){ const x0 = Math.round(cv.width*i/nx), y0 = Math.round(cv.height*j/ny); J.tiles.push([x0, y0, Math.round(cv.width*(i + 1)/nx) - x0, Math.round(cv.height*(j + 1)/ny) - y0]); }
@@ -304,7 +305,8 @@ function baseJob(cam, ctx, tiles){
 // één stuk van de klus; geeft true terug als de buffer klaar is
 function jobStep(J){
   const ctx = J.ctx, k = J.cam.k;
-  if(J.i === 0){ coastGlow(J.vis, J.s, J.tx, J.ty, k, J.cv); J.i++; return false; }
+  if(J.i === 0){ coastGlow(J.vis, J.s, J.tx, J.ty, k, J.cv); if(J.lf){ J.nog = lsNodig(J); if(!J.nog || J.meteen && J.nog.length){ if(J.nog) J.later = true; J.lf = 0; J.nog = null; } else lsGloed(J); } J.i++; return false; }
+  if(J.nog && J.nog.length){ if(!lsMaak(J)){ J.lf = 0; J.nog = null; } return false; }
   if(J.i <= J.tiles.length){ const t = J.tiles[J.i - 1]; drawLand(J, t, J.tiles.length > 1); J.i++; return false; }
   // namen (schermruimte), daaroverheen de zeeroutes (kaartruimte), dan steden en namen die de veertekens vrijlaten
   const mode = UI.mapMode || 'pol';
@@ -338,6 +340,7 @@ function drawLand(J, t, clip){
   outlineNear(ctx, x0, y0, x1, y1, hd, Math.max(lv, lodFor(2.5*px)));
   ctx.lineJoin = 'miter';
   const vis = clip ? J.vis.filter(p => { const b = BBOX[p]; return !(b[2] < x0 || b[0] > x1 || b[3] < y0 || b[1] > y1); }) : J.vis, vp = vis.map(p => hd ? hdPath(p) : J.LP[p]);
+  if(J.lf) lsLand(J, ctx, t, vis, vp); else {
   for(let i = 0; i < vis.length; i++){ ctx.fillStyle = FILL[vis[i]]; ctx.fill(vp[i], 'evenodd'); }
   if(px < 1.4 && !(SET.easy && G)){ terrainScale(s); for(let i = 0; i < vis.length; i++) fillTerrain(ctx, vis[i], vp[i]); }   // eenvoudige stand: effen kleuren, rustiger beeld
   if(G && SET.cb){   // eigen land: stippen, zodat je het zonder kleur herkent
@@ -352,23 +355,26 @@ function drawLand(J, t, clip){
     const me = G.player;
     for(let i = 0; i < vis.length; i++){ const c = G.ctrl[vis[i]]; if(c !== me && atWar(me, c)) ctx.fill(vp[i], 'evenodd'); }
   }
+  }
+  if(J.lf > .5) ctx.setLineDash([5*px, 3.5*px]);   // op het landschap: provinciegrenzen als streepjes
   if(!dunNear(ctx, x0, y0, x1, y1, hd, lv, px, vis.length > 250)){
     ctx.strokeStyle = 'rgba(20,18,8,.32)'; ctx.lineWidth = (hd ? 0.9 : 0.6)*px;
     if(vis.length > 250 && !hd) ctx.stroke(lodAll(lv)); else for(const path of vp) ctx.stroke(path);
   }
+  if(J.lf > .5) ctx.setLineDash([]);
   drawBorders(ctx, x0, y0, x1, y1, hd, lv, px);
-  drawRivers(ctx, x0, y0, x1, y1, px, hd);
+  drawRivers(ctx, x0, y0, x1, y1, px, hd, J.lf);
   ctx.restore();
 }
 // klaar: deze buffer is voortaan de zichtbare
 function jobDone(J){
   if(J.ctx !== bctx){ [baseC, baseB] = [baseB, baseC]; [bctx, bctxB] = [bctxB, bctx]; baseC.style.visibility = 'visible'; baseB.style.visibility = 'hidden'; }
-  CV = J.cam; CV.vij = J.vij; CVL = J.hd ? -1 : J.lv; DIRTYP.clear(); for(const p of J.dirty) DIRTYP.add(p);   // wat tijdens de klus van eigenaar wisselde, wordt zo bijgewerkt
+  CV = J.cam; CV.vij = J.vij; CV.J = J.lf ? J : null; if(J.later) baseDirty = true; CVL = J.hd ? -1 : J.lv; DIRTYP.clear(); for(const p of J.dirty) DIRTYP.add(p);   // wat tijdens de klus van eigenaar wisselde, wordt zo bijgewerkt
   baseTransform();
 }
 function renderBase(){   // in één keer (eerste beeld, tests)
   if(!DATA || !CW) return;
-  JOB = null; const J = baseJob(V, bctx, 1); while(!jobStep(J)); jobDone(J);
+  JOB = null; const J = baseJob(V, bctx, 1); J.meteen = true; while(!jobStep(J)); jobDone(J);
 }
 function startJob(cam){
   if(!DATA || !CW) return;
@@ -393,6 +399,7 @@ function undPlace(on){
 }
 function paintProvinces(){
   // alleen veranderde provincies (met buren, binnen hun kader) opnieuw in de buffer tekenen
+  if(CV.J){ lsVerf(CV.J, DIRTYP); DIRTYP.clear(); return; }
   const ctx = bctx, bw = baseC.width / Q, bh = baseC.height / Q;
   const s = Q / CV.k, tx = bw/2*Q - CV.cx*s, ty = bh/2*Q - CV.cy*s, px = CV.k, mode = UI.mapMode || 'pol';
   const hd = CVL < 0 && !!HD, LP = lodPaths(Math.max(0, CVL)), me = G.player, pathOf = q => hd ? hdPath(q) : LP[q];
@@ -465,7 +472,7 @@ function mapFrame(t, tweening){
   if(moving) return;
   gebKijk(t);
   if(baseDirty || CV.vij !== vijandSig() || (mapDirty && t - lastBase > BASE_MS)) startJob();
-  else if(DIRTYP.size && G && t - lastPaint > (CV.k > 1.2 ? 500 : 220)){ if(DIRTYP.size > 60) startJob(); else paintProvinces(); lastPaint = t; }
+  else if(DIRTYP.size && G && t - lastPaint > (CV.k > 1.2 ? 500 : 220)){ if(DIRTYP.size > (CV.J ? 12 : 60)) startJob(); else paintProvinces(); lastPaint = t; }
   else if(labelsDirty && t - lastBase > ((G && !G.paused) ? 60000 : 1500)) startJob();
   else if(UND.map !== DATA || (UND.dirty.size && t - UND.t > 4000) || ((UND.g !== G || UND.m !== undModus()) && t - UND.t > 2500)) undDraw();
 }
@@ -599,7 +606,7 @@ function riverGeo(){
   return RIVG;
 }
 function hdRings(p){ if(HDR.hd !== HD) HDR = {hd:HD, r:{}}; return HDR.r[p] ||= parseRings(HD.p[p] || ''); }
-function drawRivers(ctx, x0, y0, x1, y1, px, hd){
+function drawRivers(ctx, x0, y0, x1, y1, px, hd, lf = 0){
   if(px >= 1.35 || !riverGeo().length) return;
   const small = px < 0.75, fine = hd && HD && px < 0.3, big = new Path2D(), sm = new Path2D(); let nb = 0, ns = 0;
   for(const g of RIVG){
@@ -611,6 +618,7 @@ function drawRivers(ctx, x0, y0, x1, y1, px, hd){
   }
   ctx.lineJoin = 'bevel';
   const wb = clamp(2.5 - px, 1.3, 2.3), ws = clamp(1.7 - px, 0.9, 1.4);
+  if(lf > .5){ ctx.lineJoin = 'round'; for(const [b, k] of [[6.4, 'rgba(28,34,18,.5)'], [4.5, '#3B677D'], [2, '#5789A0']]){ ctx.strokeStyle = k; if(nb){ ctx.lineWidth = b*px; ctx.stroke(big); } if(ns){ ctx.lineWidth = b*.55*px; ctx.stroke(sm); } } ctx.lineJoin = 'miter'; return; }   // op het landschap: water met oevers
   if(nb){ ctx.strokeStyle = 'rgba(5,14,24,.5)'; ctx.lineWidth = (wb + 1.8)*px; ctx.stroke(big); ctx.strokeStyle = '#6FB2EA'; ctx.lineWidth = wb*px; ctx.stroke(big); }
   if(ns){ ctx.strokeStyle = 'rgba(111,178,234,.9)'; ctx.lineWidth = ws*px; ctx.stroke(sm); }
   ctx.lineJoin = 'miter';

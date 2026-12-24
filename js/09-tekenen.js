@@ -89,6 +89,27 @@ function luchtPlek(g, leger, e, u1){
   else if(leger && leger.st && leger.st.vis > .5){ g.sx = leger.sx + 36*e; g.sy = leger.sy + 2*e; }
   else if(leger && leger.sx != null){ g.sx = leger.sx + (leger.w + o3plw(g, true) + 3)/2*u1; g.sy = leger.sy; } else { g.sx = x; g.sy = y; }
 }
+/* waar is er plek voor een groep figuren? Steden en vliegtuigen staan vast; een leger zoekt daar en om de andere legers heen de dichtstbijzijnde vrije plek,
+   het liefst in zijn eigen provincie. Waar hij stond telt mee: hij verhuist pas als het echt beter kan. Is het overal vol, dan laat hij minder figuren zien (krap) */
+const RUIMTE = (() => { const L = [[0, 0, 0]]; for(let j = -5; j <= 6; j++) for(let i = -7; i <= 7; i++) if(i || j){ const x = i*11, y = j*9, d = Math.hypot(x, y*(j < 0 ? 1.7 : 1.35)); if(d < 84) L.push([x, y, d]); } return L.sort((a, b) => a[2] - b[2]); })();
+function vrijMaat(g, e, u1){   // breedte en hoogte van de groep; in een gevecht staan de figuren naast elkaar in een linie
+  let w = g.types.some(t => !(t in BWLAAG)) ? 38 : 30, h = 26; if(g.n > 1 && !g.krap && V.k < .42){ if(g.vecht){ w += 46*Math.abs(Math.sin(g.st.a)); h += 28*Math.abs(Math.cos(g.st.a)); } else if(g.n > 3 && V.k < .17) w *= 1.6; } g.w = w*e/u1; g.hh = h*e;
+}
+let VSTAD = [];
+function vrijStad(place, e, u1, lucht){
+  VSTAD = []; if(kz(V.k) > O3BK) return; for(const p of STARP){ const h = o3top(p, V.k); if(!h) continue; const [x, y] = toScreen(P[p].a[0], P[p].a[1]); if(x < -200 || x > CW + 200 || y < -200 || y > CH + 200) continue; const b = h/O3BH[o3city(p)], q = {sx:x, sy:y - h/2 + b*.05 + 8*e, w:b*.84/u1, hh:h + b*.1, p}; place(q); VSTAD.push(q); }   // 8e: een figuur steekt vooral boven zijn voeten uit
+  for(const g of lucht){ luchtPlek(g, null, bwE(), u1); if(g.fig3) place({sx:g.sx, sy:g.sy + 6*e, w:34*bwE()/u1, hh:16*e}); }
+}
+function vrijPlek(g, overlap, e, u1){
+  const s = g.st, x = g.sx, y = g.sy, kant = fxjHash(g.key) < .5 ? -1 : 1, ligt = p => { const q = bwPlek(g.sx, g.sy); return hitCtx.isPointInPath(PATH[p], q[0], q[1], 'evenodd'); }, thuis = g.att && !ligt(g.loc) ? g.att : g.loc, in_ = () => ligt(thuis), zet = c => { g.sx = x + c[0]*e*kant; g.sy = y + c[1]*e; };
+  const kan = c => { zet(c); return !overlap(g) && (c[2] < 1 || !!g.sea || in_()); }, zoek = () => { const c = RUIMTE.find(kan), v = s.vrij; return v && v !== c && (!c || v[2] < c[2] + 16) && kan(v) ? v : c; };
+  let c = zoek(); if(!c){ g.krap = true; vrijMaat(g, e, u1); c = zoek(); } zet(s.vrij = c || s.vrij || RUIMTE[0]);
+}
+// wie onderweg is, loopt met een boogje om de stad waar hij vertrekt of aankomt
+function vrijOm(g, e, u1){
+  const a = g.st.a, c = Math.cos(a), n = Math.sin(a), kant = Math.abs(c) > .35 ? Math.sign(c) : fxjHash(g.key) < .5 ? -1 : 1;
+  for(const q of VSTAD) if(q.p === g.loc || q.p === g.mars){ const w = (q.w*u1 + 30*e)/2, h = (q.hh + 26*e)/2, L = w*Math.abs(c) + h*Math.abs(n), ver = (g.sx - q.sx)*c + (g.sy - q.sy)*n, f = clamp((L + 45*e - Math.abs(ver))/(45*e), 0, 1), R = Math.min(w/Math.max(.01, Math.abs(n)), h/Math.max(.01, Math.abs(c)))*f*f*(3 - 2*f); const x = g.sx, y = g.sy; for(const k of [kant, -kant]){ g.sx = x - n*k*R; g.sy = y + c*k*R; const z = bwPlek(g.sx, g.sy); if([g.loc, g.mars].some(p => hitCtx.isPointInPath(PATH[p], z[0], z[1], 'evenodd'))) return; } g.sx = x; g.sy = y; return; }   // niet de zee of een ander land in
+}
 function renderOver(){
   overDirty = false;
   let ctx = octx;
@@ -161,7 +182,7 @@ function renderOver(){
     else if(u.path.length){ const b = P[u.path[0]].a, s = o3on() && seaPos(u.loc, u.path[0], u.prog) || landPos(u.loc, u.path[0], u.prog); key = u.loc + '>' + u.path[0]; if(s){ x = s[0]; y = s[1]; if(s[2]) sea = 'kon'; } else { x += (b[0]-a[0])*u.prog; y += (b[1]-a[1])*u.prog; } }
     else key = u.loc;
     key = u.c + ':' + key; const mars = !u.att && u.path.length ? u.path[0] : null;
-    if(mars) while(groups[key] && Math.abs(groups[key].pr - u.prog) > 0.22) key += '#';   // zelfde weg, maar ver achter elkaar: twee colonnes
+    if(mars) while(groups[key] && Math.abs(groups[key].pr - u.prog) > Math.max(.22, 80*bwG()*V.k/Math.hypot(P[mars].a[0] - a[0], P[mars].a[1] - a[1]))) key += '#';   // zelfde weg, maar ver achter elkaar: twee colonnes
     const g = groups[key] ||= {key, c:u.c, loc:u.loc, n:0, ty:{}, hp:0, x:0, y:0, ids:[], sel:false, path:null, drop:u.air ? u.att : null, att:u.att || null, mars, pr:u.prog};
     g.n++; g.hp += u.hp; g.x += x; g.y += y; g.ps = (g.ps || 0) + u.prog; g.ids.push(u.id); if(sea) g.sea = sea;
     g.ty[u.t] = (g.ty[u.t]||0) + 1;
@@ -199,7 +220,7 @@ function renderOver(){
   // --- plaatsing zonder overlap (in schermpixels) ---
   const list = Object.values(groups).sort((a,b) => (a.sel - b.sel) || (a.c === me) - (b.c === me));
   // rooster: zoekt dezelfde (eerst geplaatste) overlapper als een lijst doorlopen, maar zonder alles met alles te vergelijken. w en hh = breedte en hoogte
-  const be = bwE(), GWc = 64, GHc = Math.max(25*u1, 40*be), grid = new Map(); let maxW = 34, nPl = 0;
+  const be = bwE(), bg = bw ? bwG() : be, GWc = 64, GHc = Math.max(25*u1, 60*bg, 64*REM/16), grid = new Map(); let maxW = 34, nPl = 0;
   const gk = (x, y) => x * 65536 + y;
   const place = o => { o._pi = nPl++; const k = gk(Math.floor(o.sx / GWc), Math.floor(o.sy / GHc)); let a = grid.get(k); if(!a) grid.set(k, a = []); a.push(o); if(o.w > maxW) maxW = o.w; };
   const overlap = g => {
@@ -211,23 +232,25 @@ function renderOver(){
     }
     return hit;
   };
+  if(bw) vrijStad(place, bg, u1, alist);
   if(!o3) for(const g of alist) place({sx:g.sx + 6*u1, sy:g.sy, w:34, hh:25*u1});
   const stap = {}, naam = !SET.easy && V.k < 0.3, schuif = o3 && V.k > 1.5 ? 2 : 6;   // ver weg niet te ver opzij: dan staat een leger in een ander land
   for(const g of list){
     g.types = UTYPES.filter(t => g.ty[t]);
     g.px = g.x/g.n; g.py = g.y/g.n; if(bw) bwStap(g, BT);
     const fig = bw && g.st.vis > .5;
-    g.w = !o3 ? 4 + SEG * g.types.length : fig ? 40*be/u1 : o3plw(g, true) + 3; g.hh = !o3 ? 25*u1 : fig ? 32*be : 17.5*u1;
-    const stad = o3 && !g.att && !g.mars && !g.sea && o3top(g.loc, V.k); g.oy = !o3 || g.att || g.mars || g.sea ? 0 : fig ? (stad ? 20*be : naam ? 11*be : 2*be) : stad ? o3bld(V.k)*.24 + 8*u1 : 0;   // het figuur staat vóór de stad, een los plaatje eronder, en de naam van de provincie blijft leesbaar
+    g.w = !o3 ? 4 + SEG * g.types.length : o3plw(g, true) + 3; g.hh = !o3 ? 25*u1 : 17.5*u1; g.krap = false; if(fig) vrijMaat(g, bg, u1);
+    const stad = o3 && !g.att && !g.mars && !g.sea && o3top(g.loc, V.k); g.oy = !o3 || g.att || g.mars || g.sea ? 0 : fig ? (!stad && naam ? 11*be : 2*be) : stad ? o3bld(V.k)*.24 + 8*u1 : 0;   // het figuur staat naast de stad (vrijPlek), een los plaatje eronder, en de naam van de provincie blijft leesbaar
     [g.sx, g.sy] = toScreen(g.px, g.py);
     if(!onScreen(g.sx, g.sy, 80)) continue;
     const door = bw && g.mars && !g.att;   // wie onderweg is, rijdt gewoon door: ze duwen elkaar (en wie stilstaat) niet opzij, anders stuiteren ze de hele reis
-    if(!door) for(let k = 0; k < schuif; k++){
+    if(fig && !door) vrijPlek(g, overlap, bg, u1); else if(!door) for(let k = 0; k < schuif; k++){
       const hit = overlap(g);
       if(!hit) break;
       g.sy = hit.sy + (hit.hh + g.hh)/2;
     }
-    if(!door) place(g); if(bw){ g.dv = g.sy - toScreen(g.px, g.py)[1]; g.doy = g.oy; bwSchuif(g); } if(!g.mars && !g.att) (stap[g.loc] ||= g);
+    if(fig && door && !g.sea) vrijOm(g, bg, u1);
+    if(!door) place(g); if(bw){ const q = toScreen(g.px, g.py); g.dh = g.sx - q[0]; g.dv = g.sy - q[1]; g.doy = g.oy; bwSchuif(g); } if(!g.mars && !g.att) (stap[g.loc] ||= g);
   }
   if(o3) for(const g of alist) luchtPlek(g, stap[g.loc], be, u1);
   // --- luchtzones ---

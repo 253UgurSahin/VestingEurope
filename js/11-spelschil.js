@@ -287,6 +287,7 @@ function settingsH(){
   return '<div class="setrow">' + chk('data-set', 'sound', SET.sound, 'Geluid') + chk('data-set', 'music', SET.music, 'Muziek')
     + '<label class="vol">' + ic('steun') + '<input type="range" min="0" max="1" step="0.05" value="' + SET.vol + '" data-set="vol" aria-label="Volume"></label>'
     + chk('data-set', 'cb', SET.cb, 'Kleurenblind', 'Dikke grenzen en patronen op de kaart')
+    + chk('data-set2', 'land', SET.land !== false, 'Landschap', 'Akkers, bossen en bergen als je inzoomt')
     + chk('data-set2', 'o3', SET.o3 !== false, '3D-figuren', 'Steden, troepen en schepen als figuren op de kaart')
     + chk('data-set2', 'nato', SET.nato !== false, 'NAVO-tekens', 'Kaders met een kruis in plaats van plaatjes, zoals op een stafkaart')
     + chk('data-set2', 'fx', SET.fx !== false, 'Effecten', 'Rijden, vechten en explosies op de kaart, confetti en schudden')
@@ -298,7 +299,7 @@ function settingsH(){
 }
 // wijzigingen in de instellingen; all = ook de bestaande sleutels (in het paneel doet de eigen luisteraar van het vel die al)
 function setChange(i, all){
-  if(i.dataset.set2){ SET[i.dataset.set2] = i.checked; saveSettings(); if(SET.tips === false) $('tip2').hidden = true; if(i.dataset.set2 === 'nato' || i.dataset.set2 === 'o3'){ overDirty = true; baseDirty = true; sheetSig = ''; stripSig = null; } return true; }
+  if(i.dataset.set2){ SET[i.dataset.set2] = i.checked; saveSettings(); if(SET.tips === false) $('tip2').hidden = true; if(i.dataset.set2 === 'nato' || i.dataset.set2 === 'o3' || i.dataset.set2 === 'land'){ overDirty = true; baseDirty = true; sheetSig = ''; stripSig = null; } return true; }
   const k = i.dataset.set; if(!k || !all) return false;
   if(k === 'sound'){ setSound(i.checked); if(i.checked){ audioInit(); sfx('tap'); } }
   else if(k === 'music'){ audioInit(); setMusic(i.checked); }

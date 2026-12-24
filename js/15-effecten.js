@@ -251,7 +251,7 @@ function fxjFrame(t){
     const a = (now - e.t0)/e.d/0.8, bb = BBOX[e.p]; if(a >= 1 || !PATH[e.p] || !bb) continue;
     const k = V.k; if(bb[2] < V.cx - CW/2*k || bb[0] > V.cx + CW/2*k || bb[3] < V.cy - CH/2*k || bb[1] > V.cy + CH/2*k) continue;
     if(!nf++) ctx.setTransform(Q2/k, 0, 0, Q2/k, (CW/2 - V.cx/k)*Q2, (CH/2 - V.cy/k)*Q2);
-    ctx.globalAlpha = 0.85*(1 - a)*(calm ? 1 : 0.75 + 0.25*Math.cos(a*19)); ctx.fillStyle = e.hi; ctx.fill(PATH[e.p], 'evenodd');
+    ctx.globalAlpha = (CV && CV.J ? .55 : .85)*(1 - a)*(calm ? 1 : 0.75 + 0.25*Math.cos(a*19)); ctx.fillStyle = e.hi; ctx.fill(PATH[e.p], 'evenodd');
     if(!fxjLite){ ctx.globalAlpha = 1 - a; ctx.lineWidth = 2.2*k; ctx.strokeStyle = '#fff'; ctx.lineJoin = 'round'; ctx.stroke(PATH[e.p]); }
   }
   if(nf){ ctx.globalAlpha = 1; ctx.setTransform(Q2, 0, 0, Q2, 0, 0); }

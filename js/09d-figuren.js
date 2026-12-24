@@ -59,7 +59,7 @@ const FG_ZON = `uniform mediump sampler2DShadow uK2; uniform float uZt;
 float zon(vec3 z, float r){ vec2 p = vec2(uZ.w)/uZ.xy*r; if(uZt < .5) return texture(uK2, z); float s = 0.; for(int j = -1; j <= 1; j++) for(int i = -1; i <= 1; i++) s += texture(uK2, z + vec3(vec2(i, j)*p, 0.)); return s/9.; }
 `;
 // verf, vlekken, stof en licht: dezelfde sommen als in tools/objecten/teken.js, met de ruis uit een klein 3D-plaatje
-const FG_FS = FG_KOP + FG_ZON + `uniform sampler3D uN; uniform float uT; uniform int uGl;
+const FG_FS = FG_KOP + FG_ZON + `uniform sampler3D uN; uniform float uT; uniform int uGl, uK;
 in vec3 vN, vM, vZ, vG; in vec4 vC; flat in vec4 vA, vB, vD, vE; flat in float vW; out vec4 o;
 const vec3 L = vec3(-.41322, .85399, .31680), H = vec3(-.24010, .85247, .64312), STOF = vec3(.26920, .20065, .10685);
 float w2(vec3 p){ return texture(uN, p/8.).r; } float w3(vec3 p){ return texture(uN, p/8.).g; }
@@ -70,6 +70,7 @@ void main(){
     float r = length(vC.zw), h = atan(vC.w, vC.z), a; if(r > 1.) discard; float bl = pow(abs(cos(1.5*(h - uT*vC.y*.021))), vC.y > .5 ? 5. : 90.); a = vC.y > .5 ? .13 + .3*bl : bl*.9; a *= smoothstep(1., .93, r)*smoothstep(.02, .1, r); o = vec4(vec3(.2, .2, .21)*a, a)*vE.a; return; }
   vec3 N = normalize(vN); float nv = N.y*SP + N.z*CP; if(nv < 0.){ N = -N; nv = -nv; }
   vec3 c = vA.rgb, m = vM; float k = vA.a, f = 1., ao = vC.x;
+  if(uK == 5){ if(k > .05){ c = mix(c*1.25, (vE.rgb*.8 + .035)*(k > .15 ? 1. : k > .13 ? .55 : .66), .84); k = 0.; } else c *= 1.35; } else if(uK < 4) k *= 2.4;   // het uniform helemaal in de landskleur, voertuigen een stevige zweem: zo zie je in één keer wie wie is
   if(t < .5){}
   else if(t < 1.5 || t > 6.5){ if(vD.a > 0.) c = mix(c, vD.rgb, zacht(.5, .57, w2(m*1.9 + vec3(11., 0., 4.)))*vD.a); f = .8 + .4*w3(m*9.); if(t < 2.){ float s = zacht(.5, .02, m.y)*(.3 + .7*w2(m*vec3(5., 8., 5.)))*.6; c = mix(c, STOF, s); k *= 1. - s; } }
   else if(t < 2.5){ f = .7 + .6*w2(m*13.); c = mix(c, STOF, .5*zacht(.42, 0., m.y)*w2(m*6. + vec3(3., 0., 0.))); }
@@ -246,27 +247,28 @@ function fgVeer(q, dt, kick){   // de bak op zijn veren: knikt bij optrekken, re
   for(let t = Math.min(dt, .12); t > 0; t -= .016){ const s = Math.min(t, .016); q.pv += (-190*(q.p - dp) - 11*q.pv)*s; q.p += q.pv*s; q.rv += (-170*(q.rl - dq) - 10*q.rv)*s; q.rl += q.rv*s; } q.ac = 0;
 }
 // [figuur, op hun plek [x, y], in de colonne [afstand, opzij, achterstevoren], in de linie [vooruit, opzij, wat hij schiet]]; 0 = dan niet te zien (de soldaten zitten in de wagen)
+// een groep laat één of twee vakken zien, met daarin een voertuig en een paar soldaten: weinig figuren, maar groot genoeg om te herkennen
 const FGV = {
   tank:[['tank', [0, 0], [0, 0], [3, 0, 'tank']]],
-  mot:[['truck', [0, -2], [0, 0], [-24, -3, '']], ['man', [-13, 7], 0, [3, -10, 'man']], ['man', [-6, 8.5], 0, [6, -3, 'man']], ['man', 0, 0, [2, 4, 'man']], ['man', 0, 0, [5, 11, 'man']]],
-  art:[['kanon', [3, 0], [29, 0, 1], [-7, 0, 'kanon']], ['truck', 0, [0, 0], 0], ['man', [-13, 6], 0, [-14, 8, '']], ['man', [-15, -4], 0, [-19, -7, '']], ['man', 0, 0, [-6, 13, '']]],
-  aa:[['aa', [3, 0], [28, 0, 1], [-5, 0, 'aa']], ['truck', 0, [0, 0], 0], ['man', [-13, 6], 0, [-14, 8, '']], ['man', 0, 0, [-17, -6, '']]],
-  inf:[['man', [-10, 1], [0, -3.4], [3, -15, 'man']], ['man', [-4.5, -3.6], [1.2, 3.4], [0, -9, 'man']], ['man', [1, 2.6], [8, -3.4], [4, -3, 'man']], ['man', [7, -2.2], [9.2, 3.4], [1, 3.5, 'man']], ['man', [11.5, 2], [16, -3.4], [3, 9.5, 'man']], ['man', [-7, 6], [17.2, 3.4], [-1, 15, 'man']]]};
+  mot:[['truck', [0, -2], [0, 0], [-24, -3, '']], ['man', [-19, 10], 0, [4, -14, 'man']], ['man', [-8, 12.5], 0, [9, -4, 'man']], ['man', 0, 0, [3, 6, 'man']], ['man', 0, 0, [7, 16, 'man']]],
+  art:[['kanon', [3, 0], [29, 0, 1], [-7, 0, 'kanon']], ['truck', 0, [0, 0], 0], ['man', [-19, 9], 0, [-20, 11.5, '']], ['man', [-22, -6], 0, [-27, -10, '']]],
+  aa:[['aa', [3, 0], [28, 0, 1], [-5, 0, 'aa']], ['truck', 0, [0, 0], 0], ['man', [-19, 9], 0, [-20, 11.5, '']], ['man', 0, 0, [-25, -9, '']]],
+  inf:[['man', [-13.5, 1.5], [0, -5], [4, -20, 'man']], ['man', [-5.5, -5.5], [2, 5], [0, -11, 'man']], ['man', [2, 4.5], [12, -5], [6, -2, 'man']], ['man', [10.5, -3], [13.5, 5], [1.5, 7.5, 'man']]]};
 FGV.para = FGV.mar = FGV.inf;
 const FGDR = {tank:1.1, kanon:.3, aa:.8, truck:1};   // hoe snel hij op de plaats draait
-const FGMOND = {schiet:[.52, .82], kniel:[.49, .63], lig:[.78, .2]}, FGM = .86;   // waar de kogel uit het geweer komt, en hoe groot een soldaat is naast een voertuig
+const FGMOND = {schiet:[.52, .82], kniel:[.49, .63], lig:[.78, .2]}, FGM = 1.41;   // waar de kogel uit het geweer komt, en hoe groot een soldaat is naast een voertuig
 function fgGroep(g){
-  g.T ||= o3rij(g); const s = g.st, w = s.w, e = bwE(), U = bwU(), kl = fgLin(o3col(g.c)), dt = bwDt/1000, vis = s.vis, ox = g.sx, oy = g.sy + g.oy, zaad = fxjHash(g.key), klok = bwKlok, [hx, hy] = toScreen(s.x, s.y); let bezig = false;
+  g.T ||= o3rij(g); const s = g.st, w = s.w, e = bwG(), U = bwU()*FGS, kl = fgLin(o3col(g.c)), dt = bwDt/1000, vis = s.vis, ox = g.sx, oy = g.sy + g.oy, zaad = fxjHash(g.key), klok = bwKlok, [hx, hy] = toScreen(s.x, s.y); let bezig = false;
   // hoe de groep zelf bewoog sinds het vorige beeld, in e: daarin zit ook het opschuiven voor de stad of een ander leger
-  const oh = (s.sv + s.oh)/e, gx = s.gx == null ? 0 : (s.x - s.gx)/V.k/e, gy = s.gx == null ? 0 : (s.y - s.gy)/V.k/e + oh - s.go; s.gx = s.x; s.gy = s.y; s.go = oh; const sprong = Math.hypot(gx, gy) > 60, m = dt > 0 && !sprong ? [gx/dt, gy/dt, Math.hypot(gx, gy/BWSP)/dt] : [0, 0, 0];
+  const oh = (s.sv + s.oh)/e, ow = s.sh/e, gx = s.gx == null ? 0 : (s.x - s.gx)/V.k/e + ow - s.gw, gy = s.gx == null ? 0 : (s.y - s.gy)/V.k/e + oh - s.go; s.gx = s.x; s.gy = s.y; s.go = oh; s.gw = ow; const sprong = Math.hypot(gx, gy) > 60, m = dt > 0 && !sprong ? [gx/dt, gy/dt, Math.hypot(gx, gy/BWSP)/dt] : [0, 0, 0];
   g.fig = null; const F = g.vecht && w.l + w.b > .5 ? g.fig = [] : null, L = s.fg ||= {}, S = F && SJ.get(g.vecht.t);
   if(w.z + w.b > .02){   // op zee: een vrachtschip, of landingsboten vlak voor de kust
     fgKielzog(s, ox - hx, oy - hy, 5*e, 70*e, Math.min(1, w.z + w.b)); const golf = (z, a) => [Math.sin(klok/640 + z)*a, Math.sin(klok/530 + z*2.1)*a*1.3], yaw = fgYaw(s.a);
-    if(w.z > .02){ const [p, r] = golf(zaad*9, .035); fgZet('kon', ox, oy, Math.sin(klok/700 + zaad*5)*.05*U, U*1.12, fgDraaiing(yaw, p, r), kl, w.z*vis); }
+    if(w.z > .02){ const [p, r] = golf(zaad*9, .035); fgZet('kon', ox, oy, Math.sin(klok/700 + zaad*5)*.05*U, U*1.12/FGS, fgDraaiing(yaw, p, r), kl, w.z*vis); }
     if(w.b > .02){ const n = V.k < .4 && g.n > 1 ? g.n > 3 ? 3 : 2 : 1, c = Math.cos(yaw), q = -Math.sin(yaw); for(let j = 0; j < n; j++){ const v = (j % 2 ? -9 : 4)*e, z = (j - (n - 1)/2)*32*e, x = ox + c*v - q*z, y = oy + (q*v + c*z)*BWSP, [p, r] = golf(zaad*9 + j*2, .06), zd = zaad + j*3.7; fgZet('boot', x, y, Math.sin(klok/480 + j*2)*.05*U, U, fgDraaiing(yaw, p, r), kl, w.b*vis); if(F){ const M = bwMond(x, y, U, s.a, .6, .6); F.push({x, y, k:'boot', v:'boot', nat:true, z:zd, mx:M[0], my:M[1], mh:M[2], a:s.a}); } } } bezig = true;
   }
   const land = w.r + w.c + w.l; if(land > .02){
-    const W = bwVakken(g, V.k < .2 ? 4 : V.k < .42 ? 3 : V.k < .6 ? 2 : 1), n = W.length, nr = Math.min(3, V.k < .17 ? g.n > 8 ? 3 : g.n > 3 ? 2 : 1 : V.k < .25 && g.n > 5 ? 2 : 1), br = W.some(t => t === 'tank' || t === 'mot') ? 36 : 40, sp = Math.cos(s.a) < 0 ? -1 : 1, nu = w.c > .5 ? 'c' : w.l > .5 ? 'l' : 'r', yw = fgYaw(s.a), c = Math.cos(yw), q0 = -Math.sin(yw); let D = 0, i = 0;
+    const W = bwVakken(g, g.krap || V.k >= .42 ? 1 : 2), n = W.length, nr = V.k < .17 && g.n > 3 ? 2 : 1, br = W.some(t => t === 'tank' || t === 'mot') ? 48 : 44, sp = Math.cos(s.a) < 0 ? -1 : 1, nu = w.c > .5 ? 'c' : w.l > .5 ? 'l' : 'r', yw = fgYaw(s.a), c = Math.cos(yw), q0 = -Math.sin(yw); let D = 0, i = 0;
     if(w.c > .3 && !(W[0] in BWLAAG)) fgStof(s, ox - hx, oy - hy, e, 10*e, vis, W[0] === 'tank');
     W.forEach((t, j) => {
       const T = FGV[t], z0 = (j - (n - 1)/2)*br + (fxjRnd(zaad, j) - .5)*4, v0 = (fxjRnd(zaad, j + 9) - .5)*8 - Math.abs(j - (n - 1)/2)*3, pl = BWPLEK[Math.min(j, 2)], mee = j < nr, D0 = D; if(mee){ D += t in BWLAAG ? 27 : BWLEN[t]; s.st = bwStaart(D, t); }
@@ -340,7 +342,7 @@ function fgStap(t, vers){   // t = tijd van dit beeld, vers = de bovenlaag is ne
   fgTempo(t); const C = FG.cam, beweegt = !C || C.cx !== V.cx || C.cy !== V.cy || C.k !== V.k, ms = FG.vuil ? 0 : beweegt || FG.actief && !G.paused ? clamp(FG.duur*3 - 4, 10, 40) : G.paused ? vers ? 0 : 1e9 : 70;   // op een traag apparaat nooit meer dan een derde van de tijd
   if(t - FG.t < ms){ if(beweegt && C){ camTransform(FG.c, C); FG.scheef = true; } return; } if(FG.scheef){ FG.scheef = false; FG.c.style.transform = ''; }   // tussendoor schuift het vorige beeld gewoon met de kaart mee
   const T0 = performance.now(); FG.t = t; FG.cam = {cx:V.cx, cy:V.cy, k:V.k}; FG.vuil = false; FG.leeg = false; FG.actief = false;
-  const now = performance.now(); if(!vers){ const BT = {}; for(const b of G.battles) BT[b.t] = b; bwBegin(now); for(const g of FG.lijst){ if(!g.st) continue; bwStap(g, BT); const p = toScreen(g.px, g.py); g.sx = p[0]; g.sy = p[1] + g.dv; g.oy = g.doy; bwSchuif(g); } }
+  const now = performance.now(); if(!vers){ const BT = {}; for(const b of G.battles) BT[b.t] = b; bwBegin(now); for(const g of FG.lijst){ if(!g.st) continue; bwStap(g, BT); const p = toScreen(g.px, g.py); g.sx = p[0] + g.dh; g.sy = p[1] + g.dv; g.oy = g.doy; bwSchuif(g); } }
   for(const S of SJ.values()){ S.A = []; S.D = []; } fgWis(); const VL = bwVluchten(); strijdVliegerKwijt(VL); strijdGrond(GLP);
   for(const w of FG.lucht){ const [x, y] = toScreen(w.x, w.y); GLP.figuur(w.k, {x, y, h:0, a:w.a, col:w.col, u:bwU()*.78, spin:0}); }
   for(const r of FG.vloot){ const P2 = r.S.map(q => fgSchip({...q, mik:r.vij ? FG.vp && FG.vp[r.z] : null})); if(r.vij){ const v = fgSchip({...r.vij, mik:P2[0]}); (FG.vp ||= {})[r.z] = v; strijdZee(GLP, r.z, P2, [v], r.r); } }

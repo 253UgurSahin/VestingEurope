@@ -47,6 +47,7 @@ const bwPlek = (x, y) => [V.cx + (x - CW/2)*V.k, V.cy + (y - CH/2)*V.k];   // sc
 /* ---- waar is een groep in beeld? ---- */
 // alle maten: beeldpunten per modeleenheid voor voertuigen (een tank is 2 lang), en e = hoeveel groter of kleiner dat is dan 17,3
 const bwU = () => clamp(11*Math.pow(V.k, -.62), 17, 29)*Math.min(1, Math.sqrt(.8/V.k))*REM/16, bwE = () => bwU()/17.3;
+const FGS = 1.45, bwG = () => bwE()*(fgAan() ? FGS : 1);   // in 3D zijn de legers groter getekend dan de plaatjes, de schepen en de vliegtuigen
 // figuren zie je pas als je echt inzoomt (BWRIJ); daarboven is een leger een plaatje, en dat houdt de kaart rustig. Alleen wie vecht, en wat je zelf gekozen
 // hebt, blijft langer een figuur (tot BWVER). In de stand Eenvoudig, waar de generaal alles doet, zie je daarboven alleen nog wie aan het front staat (09-tekenen.js)
 const BWRIJ = .19, BWVER = .42, bwGrens = k => k < .13 ? 1 : k < .16 ? 2 : k < BWRIJ ? 4 : 1e9;
@@ -61,11 +62,11 @@ function bwBegin(now){   // bij elk beeld van de bovenlaag; waar = de figuren ku
   if(!FG.stand && o3on()) fgLaad(); return o3on() && (fgAan() || FG.stand !== 1 && bwLaad(BWA));   // tekent de grafische kaart ze (of is dat nog aan het laden), dan zijn de plaatjes niet nodig
 }
 function bwStap(g, BT){
-  const k = V.k, e = bwE(); let tx = g.x/g.n, ty = g.y/g.n, s = null, best = 1e18, hk = null, bocht = false;
+  const k = V.k, e = bwG(); let tx = g.x/g.n, ty = g.y/g.n, s = null, best = 1e18, hk = null, bocht = false;
   for(const id of g.ids){ const q = BWS.get(id); if(!q || q.mg && !g.mg) continue; const d = (q.x - tx)*(q.x - tx) + (q.y - ty)*(q.y - ty); if(d < best){ best = d; s = q; } }   // wie net nog met een ander samen één plaatje was, begint op haar eigen plek
   const b = BT[g.att || g.loc]; g.vecht = g.att ? b || {t:g.att, r:.5, from:g.loc} : b && !g.mars && atWar(b.att, g.c) ? b : null;
   if(g.vecht){   // tegenover elkaar: de aanvallers op hun eigen helft (verder naar voren als ze winnen), de verdedigers voor de stad
-    const van = g.att ? g.loc : g.vecht.from, wg = !g.sea && !g.drop && van && P[van] && landWeg(van, g.att || g.loc), B = P[g.att || g.loc].a, A = wg && !g.att ? wg.p[wg.p.length-2] : P[van].a, dx = (B[0] - A[0])/k, dy = (B[1] - A[1])/k, L = Math.hypot(dx, dy) || 1, vd = Math.max(4*e, L*.14); hk = Math.atan2(dy, dx);
+    const van = g.att ? g.loc : g.vecht.from, wg = !g.sea && !g.drop && van && P[van] && landWeg(van, g.att || g.loc), B = P[g.att || g.loc].a, A = wg && !g.att ? wg.p[wg.p.length-2] : P[van].a, dx = (B[0] - A[0])/k, dy = (B[1] - A[1])/k, L = Math.hypot(dx, dy) || 1, vd = Math.max((fgAan() ? 9 : 4)*e, L*.14); hk = Math.atan2(dy, dx);
     if(g.drop){ tx = B[0] - 30*e*k; ty = B[1] - 4*e*k; hk = 0; }
     else if(g.att){ if(!g.sea){ const f = clamp(.26 + .24*g.vecht.r, -.2, 1 - (vd + 50*e)/L); const q = wg && f > 0 && landPos(van, g.att, f); if(q){ tx = q[0]; ty = q[1]; hk = Math.atan2(q[4], q[3]); } else { tx = A[0] + dx*f*k; ty = A[1] + dy*f*k; } } }
     else if(g.vecht.air){ tx += 10*e*k; hk = Math.PI; }
@@ -95,8 +96,8 @@ function bwStap(g, BT){
 }
 // na het plaatsen: opzij schuiven voor een andere groep gaat vloeiend, anders springen ze
 function bwSchuif(g){
-  const s = g.st, y = toScreen(s.x, s.y)[1], v = g.sy - y, f = s.sv == null ? 1 : bwZacht(G.paused ? 60 : 130, bwDr);
-  s.sv = (s.sv || 0) + (v - (s.sv || 0))*f; s.oh = (s.oh || 0) + (g.oy - (s.oh || 0))*f; g.sy = y + s.sv; g.oy = s.oh;
+  const s = g.st, [x, y] = toScreen(s.x, s.y), v = g.sy - y, h = g.sx - x, f = s.sv == null ? 1 : bwZacht(G.paused ? 60 : 130, bwDr);
+  s.sv = (s.sv || 0) + (v - (s.sv || 0))*f; s.sh = (s.sh || 0) + (h - (s.sh || 0))*f; s.oh = (s.oh || 0) + (g.oy - (s.oh || 0))*f; g.sy = y + s.sv; g.sx = x + s.sh; g.oy = s.oh;
 }
 // D schermpixels terug over het spoor (de volgers van een colonne): [x, y, richting]
 function bwAchter(s, D){
