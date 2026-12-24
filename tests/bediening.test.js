@@ -37,7 +37,7 @@ test('waarschuwingen openen altijd wat ze beloven, ook als er een scherm of doel
   // offensief: het kaartje komt in beeld, ook vanuit een open scherm terwijl je een doel aan het kiezen was
   await ev(`(()=>{ declare('de', 'pl'); G.off = [{id:9, c:'pl', goal:CN.de.cap, rt:[CN.de.cap], A:[], ids:G.units.filter(u => u.c === 'pl').slice(0, 4).map(u => u.id), st:'prep', t:G.day + 8, see:G.day}]; UI.sheet = 'prod'; UI.target = 'aim:att'; UI.army = G.armies[0].id; renderAll(); })()`);
   assert.ok(await ev(`UI.alerts.some(a => a.cmd === 'off:9')`)); await ev(`document.querySelector('#alerts [data-al="' + UI.alerts.findIndex(a => a.cmd === 'off:9') + '"]').click()`);
-  assert.deepEqual(await ev(`[UI.off, UI.sheet, UI.target, !$('strip').hidden && /offensief/.test($('strip').textContent)]`), [9, null, null, true]);
+  assert.deepEqual(await ev(`[UI.off, UI.sheet, UI.target, !$('strip').hidden && /offensive/.test($('strip').textContent)]`), [9, null, null, true]);
   // twee keer tikken op dezelfde waarschuwing klapt niets dicht
   const twee = await ev(`(()=>{ const a = G.armies[0]; act('plan', a.id, 'att', CN.pl.cap); a.plan.pr = 1; a.plan.wait = 1; a.plan.why = ''; UI.off = null; UI.army = null; const tik = c => { renderAll(); const i = UI.alerts.findIndex(q => q.cmd === c); document.querySelector('#alerts [data-al="' + i + '"]').click(); }; tik('kies:' + a.id); tik('kies:' + a.id); const x = UI.army === a.id; G.rq = []; tik('open:prod'); tik('open:prod'); return [x, UI.sheet]; })()`); assert.deepEqual(twee, [true, 'prod']);
   // een melding ligt niet over de knoppen van een open scherm en houdt geen tik tegen

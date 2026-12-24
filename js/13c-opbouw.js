@@ -6,18 +6,18 @@
    · G.bank : wat overblijft (hooguit een maand inkomen), wordt vanzelf uitgegeven zodra er iets in de rij staat.
    Elk ding heeft een minimale bouwtijd, dus een groot land maakt meer tegelijk in plaats van alles sneller. Is de rij leeg, dan vult
    de generaal hem aan (uit te zetten). ecoDay draait vanuit economy(), de schermen staan in 13d. */
-const ECO = {leger:[0.8, 0.12, 0.08, 'leger', 'Leger'], mix:[0.6, 0.25, 0.15, 'balk', 'Gemengd'], bouw:[0.35, 0.5, 0.15, 'fab', 'Opbouw'], lab:[0.45, 0.2, 0.35, 'tech', 'Onderzoek']};
+const ECO = {leger:[0.8, 0.12, 0.08, 'leger', 'Army'], mix:[0.6, 0.25, 0.15, 'balk', 'Mixed'], bouw:[0.35, 0.5, 0.15, 'fab', 'Growth'], lab:[0.45, 0.2, 0.35, 'tech', 'Research']};
 const RQ_D = {inf:10, art:14, mot:14, tank:18, mar:16, para:16, aa:12, fi:14, cas:16, bo:20, dd:12, sub:12, cr:22, bb:45, rocket:14, nuke:60};
 const rqDur = k => (RQ_D[k] || 12)/(BAT[k] ? DIVF : 1);   // minstens zoveel dagen per stuk
-const RQ_KOP = {leger:'Land', fi:'Lucht', vloot:'Zee', rocket:'Raketten'};
+const RQ_KOP = {leger:'Land', fi:'Air', vloot:'Sea', rocket:'Rockets'};
 const RQ_G = [['leger', ['inf', 'art', 'tank', 'mot', 'mar', 'para', 'aa']], ['fi', ['fi', 'cas', 'bo']], ['vloot', ['dd', 'sub', 'cr', 'bb']], ['rocket', ['rocket', 'nuke']]];
 const RQ_MAX = 120, BQ_MAX = 40;
-const BLD = {fab:{nm:'Fabriek', d:22, ic:'fab', o3:'fabriek', tip:'+0,9 productie per dag'}, weg:{nm:'Wegen', d:8, ic:'prov', o3:'weg', tip:'Sneller rijden en meer aanvoer'},
-  bun:{nm:'Bunker', d:10, ic:'bunker', o3:'bunker2', tip:'+20% verdediging per niveau'}, rad:{nm:'Radar', d:14, ic:'aa', o3:'radar', tip:'Ziet offensieven eerder, jagers in de buurt +15%'},
-  veld:{nm:'Vliegveld', d:16, ic:'fi', o3:'vliegveld', tip:'Plaats voor 3 eskaders extra'}};
+const BLD = {fab:{nm:'Factory', d:22, ic:'fab', o3:'fabriek', tip:'+0.9 production per day'}, weg:{nm:'Roads', d:8, ic:'prov', o3:'weg', tip:'Faster movement and more supply'},
+  bun:{nm:'Bunker', d:10, ic:'bunker', o3:'bunker2', tip:'+20% defence per level'}, rad:{nm:'Radar', d:14, ic:'aa', o3:'radar', tip:'Sees offensives sooner, fighters nearby +15%'},
+  veld:{nm:'Airfield', d:16, ic:'fi', o3:'vliegveld', tip:'Room for 3 extra wings'}};
 const rqKind = k => SHIPC[k] ? 'ship' : ITEMS[k] ? ITEMS[k].kind : null;
 const rqCost = k => SHIPC[k] || itemCost(G.player, k);
-const rqName = k => NSHIP[k] ? NSHIP[k][0] : AIR[k] ? AIR[k].name : BAT[k] ? BAT[k].name : k === 'rocket' ? 'Raket' : k === 'nuke' ? 'Kernbom' : ITEMS[k] ? ITEMS[k].name : k;
+const rqName = k => NSHIP[k] ? NSHIP[k][0] : AIR[k] ? AIR[k].name : BAT[k] ? BAT[k].name : k === 'rocket' ? 'Rocket' : k === 'nuke' ? 'Nuclear bomb' : ITEMS[k] ? ITEMS[k].name : k;
 const facCount = () => Math.max(1, Math.round(slotTot(G.player)[0]));
 // spel van een oudere versie of net een andere speelstijl gespeeld: wat er in de maak was, blijft in de maak (onderzoek loopt hier anders: dat werk gaat naar de spaarpot)
 function ecoUitRij(n){
@@ -34,8 +34,8 @@ function ecoInit(){
 /* ---- troepen ---- */
 // kan dit nu besteld worden? '' of de reden (kort, voor op de knop)
 function rqWhy(k){
-  const me = G.player, kd = rqKind(k); if(G.rq.length >= RQ_MAX) return 'rij vol';
-  if(kd === 'ship' && !navCoast(me).length) return 'geen kust';
+  const me = G.player, kd = rqKind(k); if(G.rq.length >= RQ_MAX) return 'queue full';
+  if(kd === 'ship' && !navCoast(me).length) return 'no coast';
   if(kd === 'nuke' && !(nat(me).atom && nat(me).atom.done)) return 'atoomproject';
   return '';
 }
@@ -48,13 +48,13 @@ const bankMax = () => 30 * Math.max(1, nat(G.player).ppd);
 function rqArmy(it){ let a = it.a && armyBy(it.a); if(!a) for(const x of G.armies) if(!a || x.ids.length < a.ids.length) a = x; return a; }
 function rqDone(it){
   const me = G.player, n = nat(me), kd = rqKind(it.k);
-  if(kd === 'unit'){ const loc = spawnLoc(me, 'unit'); if(!loc) return; const u = spawn(me, it.k, loc), a = rqArmy(it); if(a){ a.ids.push(u.id); ARMYOF.set(u.id, a); } fx(loc, 'spawn'); UCNT[me] = (UCNT[me] || 0) + 1; sfx('build'); toast(rqName(it.k) + ' klaar' + (a ? ' → ' + a.nm : ''), 'good', 'rq' + it.k); }
-  else if(kd === 'ship'){ navAddShip(it.k); sfx('build'); toast(NSHIP[it.k][0] + ' klaar', 'good', 'rq' + it.k); }
+  if(kd === 'unit'){ const loc = spawnLoc(me, 'unit'); if(!loc) return; if(it.v && (UCNT[me] || 0) >= armyCap(me)){ const o = ruilUit(); if(o){ G.units = G.units.filter(q => q !== o); UBY[me] = (UBY[me] || []).filter(q => q !== o); UCNT[me]--; } } const u = spawn(me, it.k, loc), a = rqArmy(it); if(a){ a.ids.push(u.id); ARMYOF.set(u.id, a); } fx(loc, 'spawn'); UCNT[me] = (UCNT[me] || 0) + 1; sfx('build'); toast(rqName(it.k) + ' ready' + (a ? ' → ' + a.nm : ''), 'good', 'rq' + it.k); }
+  else if(kd === 'ship'){ navAddShip(it.k); sfx('build'); toast(NSHIP[it.k][0] + ' ready', 'good', 'rq' + it.k); }
   else { complete(me, it.k); if(kd === 'air') ACNT[me] = (ACNT[me] || 0) + 1; }
 }
 // waarom wacht dit item? 'cap' legerlimiet, 'air' vliegvelden vol, anders ''
 function rqWait(it, ex){
-  const me = G.player, kd = rqKind(it.k); if(kd === 'unit') return (UCNT[me] || 0) + (ex || 0) >= armyCap(me) ? 'cap' : ''; if(kd === 'air') return (ACNT[me] || 0) + (ex || 0) >= airCap(me) ? 'air' : ''; return '';
+  const me = G.player, kd = rqKind(it.k); if(it.v && ruilUit()) return ''; if(kd === 'unit') return (UCNT[me] || 0) + (ex || 0) >= armyCap(me) ? 'cap' : ''; if(kd === 'air') return (ACNT[me] || 0) + (ex || 0) >= airCap(me) ? 'air' : ''; return '';
 }
 /* ---- per dag: het inkomen verdelen ---- */
 function ecoDay(n){
@@ -78,24 +78,31 @@ const stratEconomy = n => { ecoDay(n); return 0; };
 const stratHeal = (u, amt) => { if(!stratOn() || u.c !== G.player) return amt; const a = ARMYOF.get(u.id); return amt * (1 + 0.2*resLv('log')) * (a && a.gen.tr === 'log' ? 1.5 : 1); };
 // hoeveel dagen nog, met het huidige inkomen (ruwe schatting voor de ring op de knop)
 function rqDays(it){ const c = rqCost(it.k), inc = Math.max(0.1, (G.incN || nat(G.player).ppd) * (ECO[G.eco] || ECO.mix)[0]); let before = 0; for(const x of G.rq){ if(x === it) break; if(!x.w) before += rqCost(x.k) - x.p; } return Math.max(1, Math.ceil(Math.max((c - it.p)/c*rqDur(it.k), (before + c - it.p - (G.bank || 0))/inc))); }
-// de generaal vult aan: land, lucht en zee krijgen elk hun deel (deelKies, 05-ai.js)
+/* De generaal vult de rij aan: land, lucht, zee en raketten krijgen elk hun deel van de productie (deelKies, 05-ai.js), en er staat altijd genoeg in de
+   maak om het hele inkomen (en wat er gespaard is) te gebruiken. Is het leger vol, dan groeien luchtmacht, vloot en raketten door, en wordt
+   gewone infanterie vervangen door pantser, artillerie, mariniers en parachutisten (x.v). */
+const landMix = (rijk, kust, overzee, eAir, krap) => ({inf:krap ? .46 : .34, art:.2, tank:rijk >= 5 ? .19 : .06, mot:rijk >= 5 ? .1 : .04, aa:eAir > 2 ? .07 : rijk >= 5 ? .03 : 0, mar:!kust ? 0 : overzee ? .17 : rijk >= 5 ? .05 : 0, para:rijk >= 5 ? .06 : .03});
+// de zwakste gewone infanteriedivisie die niets te doen heeft: die maakt plaats voor iets beters
+const ruilUit = () => { let b = null; for(const u of UBY[G.player] || []) if(u.t === 'inf' && !u.att && !u.path.length && !u.man && !u.hold && !u.home && !ADJ[u.loc].some(n => atWar(G.player, G.ctrl[n])) && (!b || u.hp + (u.ent || 0) < b.hp + (b.ent || 0))) b = u; return b; };
 function rqAuto(){
-  const me = G.player, war = enemiesOf(me), f = CN[me].f || 1; if(G.rq.filter(x => !x.w).length >= 2) return;
-  const cnt = Object.assign({}, UT[me] || {}), w = Object.assign({fi:0, cas:0, bo:0}, AT[me] || {}); let nu = UCNT[me] || 0, na = ACNT[me] || 0;
-  for(const x of G.rq){ const kd = rqKind(x.k); if(kd === 'unit'){ cnt[x.k] = (cnt[x.k] || 0) + 1; nu++; } else if(kd === 'air'){ w[x.k]++; na++; } }
+  const me = G.player, n = nat(me), war = enemiesOf(me), inc = Math.max(.1, G.incN || n.ppd), pot = inc*(ECO[G.eco] || ECO.mix)[0] + (G.bank || 0)/15, tempo = k => rqCost(k)/rqDur(k);
+  let bezig = 0, m = 0; for(const x of G.rq) if(!x.w){ bezig += tempo(x.k); m++; } if(m >= 2 && bezig >= pot || G.rq.length >= RQ_MAX - 30) return;
+  const cnt = Object.assign({}, UT[me] || {}), w = Object.assign({fi:0, cas:0, bo:0}, AT[me] || {}); let nu = UCNT[me] || 0, na = ACNT[me] || 0, ro = n.ro || 0, ruil = 0;
+  for(const x of G.rq){ const kd = rqKind(x.k); if(kd === 'unit'){ cnt[x.k] = (cnt[x.k] || 0) + 1; if(x.v){ cnt.inf--; ruil++; } else nu++; } else if(kd === 'air'){ w[x.k]++; na++; } else if(kd === 'rocket') ro++; }
   let eAir = 0; for(const e of war) eAir += ACNT[e] || 0;
-  const sea = war.length > 0 && owned(me).some(p => ADJ[p].some(n => SEA.has(ek(p, n)) && atWar(me, G.ctrl[n])));
-  const S = nat(me).deel ||= {}, V0 = vlootNu(G.rq), krap = deelKrap(me), zee = G.navy && !krap ? navDoel() : null;
-  for(let i = 0; i < 2 && G.rq.filter(x => !x.w).length < 2; i++){
-    let k = null; const T = airTarget(me, nu, war, eAir, f), wantAir = na < airCap(me) ? w.fi < T.fi ? 'fi' : w.cas < T.cas ? 'cas' : w.bo < T.bo ? 'bo' : null : null;
-    const L = nu < armyCap(me) ? ['land'] : []; if(!L.length || nu >= deelMin(armyCap(me))){ if(wantAir) L.push('lucht'); if(zee && shipPow(V0) < zee.d) L.push('zee'); } if(!L.length) break;
-    const wat = deelKies(S, L);
-    if(wat === 'land'){
-      const want = {inf:0.42, art:0.2, tank:f >= 3 ? 0.16 : 0.04, mot:f >= 4 ? 0.09 : 0.03, aa:eAir > 2 ? 0.06 : 0.02, mar:sea ? 0.12 : 0, para:f >= 5 ? 0.05 : 0}; let bd = -1; for(const t in want){ const d = want[t] - (cnt[t] || 0)/Math.max(1, nu); if(d > bd){ bd = d; k = t; } }
-      cnt[k] = (cnt[k] || 0) + 1; nu++;
-    } else if(wat === 'lucht'){ k = wantAir; w[k]++; na++; }
-    else { k = schipKies(V0); V0[k]++; }
-    deelGeef(S, wat, rqCost(k), wat === 'zee' && zee.slag ? DEEL.slag : wat === 'lucht' && krap ? DEEL.krap : wat === 'lucht' && w.fi*2 < T.fi ? DEEL.nood : 0); G.rq.push({k, a:null, p:0, x:1});
+  const cap = armyCap(me), acap = airCap(me), kust = navCoast(me).length > 0, overzee = zeeDoelen().some(expLos) || war.length > 0 && owned(me).some(p => ADJ[p].some(q => SEA.has(ek(p, q)) && atWar(me, G.ctrl[q])));
+  const S = n.deel ||= {}, V0 = vlootNu(G.rq), krap = deelKrap(me), zee = G.navy && kust && !krap ? navDoel() : null, vol = nu >= .85*cap, ruim = !krap && (vol || (G.bank || 0) > 8*inc), want = landMix(n.ppd, kust, overzee, eAir, krap);
+  const roMax = n.ppd < 5 || nu < .5*cap ? 0 : clamp(Math.round(n.ppd/(war.length ? 5 : 9)), 1, 15), zeeMax = zee ? Math.max(zee.d, ruim ? 1.4*zee.d + 1.2*n.ppd : 0) : 0;
+  for(let i = 0; i < 14 && (m < 2 || bezig < pot); i++){
+    const T = airTarget(me, nu, war, eAir, Math.max(CN[me].f || 1, n.ppd >= 7 ? 4 : n.ppd >= 5 ? 3 : 1)); if(ruim){ T.fi = Math.max(T.fi, Math.round(.5*acap)); if(n.ppd >= 4){ T.cas = Math.max(T.cas, Math.round(.28*acap)); T.bo = Math.max(T.bo, Math.round(.22*acap)); } }
+    let lucht = null, kort = 0; if(na < acap) for(const k in T){ const v = (T[k] - w[k])/Math.max(1, T[k]); if(v > kort + (k === 'fi' ? 0 : .15)){ kort = v; lucht = k; } }
+    let land = null, bd = -1; for(const k in want){ const d = want[k] ? (want[k] - (cnt[k] || 0)/Math.max(1, nu))/Math.sqrt(want[k]) : -1; if(d > bd){ bd = d; land = k; } }
+    const wissel = nu >= cap && ruim && ruil < Math.max(3, inc/25) && land !== 'inf' && bd > .02 && !!ruilUit();
+    const L = nu < cap || wissel ? ['land'] : []; if(!L.length || nu >= deelMin(cap)){ if(lucht) L.push('lucht'); if(zee && shipPow(V0) < zeeMax) L.push('zee'); if(ro < roMax){ L.push('raket'); S.raket ??= -1; } } if(!L.length) break;
+    const wat = deelKies(S, L); let k;
+    if(wat === 'land'){ k = land; cnt[k] = (cnt[k] || 0) + 1; if(nu >= cap){ ruil++; cnt.inf--; } else nu++; } else if(wat === 'lucht'){ k = lucht; w[k]++; na++; } else if(wat === 'raket'){ k = 'rocket'; ro++; } else { k = schipKies(V0); V0[k]++; }
+    deelGeef(S, wat, rqCost(k), wat === 'zee' && zee.slag ? DEEL.slag : wat === 'lucht' && krap ? DEEL.krap : wat === 'lucht' && w.fi*2 < T.fi ? DEEL.nood : 0);
+    const it = {k, a:null, p:0, x:1}; if(wat === 'land' && wissel && nu >= cap) it.v = 1; G.rq.push(it); bezig += tempo(k); m++;
   }
 }
 /* ---- bouwen ---- */
@@ -114,7 +121,7 @@ function bldDone(b){
   if(b.k === 'weg'){ G.infra[p] = Math.min(5, infLv(p) + 1); if(mapMode() === 'inf'){ FILL[p] = modeFill('inf', p, G.ctrl[p]); DIRTYP.add(p); } }
   else if(b.k === 'bun'){ G.forts[p] = Math.min(3, (G.forts[p] || 0) + 1); fx(p, 'bunker'); }
   else (G.bld[p] ||= {})[b.k] = 1;
-  sfx('build'); if(!(b.x && b.k === 'weg')) toast(BLD[b.k].nm + ' klaar: ' + plek(p) + (b.k === 'weg' || b.k === 'bun' ? ' niveau ' + (b.k === 'weg' ? infLv(p) : G.forts[p]) : ''), 'good', 'bld' + b.k);
+  sfx('build'); if(!(b.x && b.k === 'weg')) toast(BLD[b.k].nm + ' ready: ' + plek(p) + (b.k === 'weg' || b.k === 'bun' ? ' level ' + (b.k === 'weg' ? infLv(p) : G.forts[p]) : ''), 'good', 'bld' + b.k);
 }
 const bldBest = k => {   // de beste plek voor dit gebouw (knop 'zoek zelf een plek')
   const me = G.player; if(k === 'fab'){ let b = null, bs = -1e9; for(const p of owned(me)) if(bldOk('fab', p)){ const s = yieldOf(p)*10 - (ADJ[p].some(n => atWar(me, G.ctrl[n])) ? 6 : 0) + Math.min(3, slotFree(p))*0.3; if(s > bs){ bs = s; b = p; } } return b; }
@@ -124,10 +131,20 @@ const bldBest = k => {   // de beste plek voor dit gebouw (knop 'zoek zelf een p
     else if(k === 'rad') s = radarAt(p) ? -9 : edge*2 + starOf(p); else s = (SLOTS[p] || 0) - edge*2; if(s > bs){ bs = s; b = p; } }
   return b;
 };
-function bqAuto(){   // de generaal: om en om een fabriek en wegen naar het front
-  if(G.bq.length >= 2) return; const me = G.player;
-  if(!G.bq.some(b => b.k === 'fab')){ const p = bldBest('fab'); if(p) G.bq.push({k:'fab', p, pr:0, x:1}); }
-  if(!G.bq.some(b => b.k === 'weg')){ const p = bldBest('weg'); if(p && infLv(p) < 4) G.bq.push({k:'weg', p, pr:0, x:1}); }
+/* De generaal bouwt: fabrieken en wegen, bunkers waar gevaar is, radar langs de grens en een vliegveld als de luchtmacht vol is. Ook hier staat er
+   genoeg in de rij om het bouwgeld op te maken. */
+const BQ_D = {fab:1, weg:.35, bun:.3, rad:.15, veld:.25};
+const gevaar = p => ADJ[p].reduce((s, q) => { const o = G.ctrl[q], me = G.player; return o === me || !G.nations[o] || friendly(me, o) ? s : s + (atWar(me, o) ? 2 : G.aiJust && G.aiJust[o] != null ? 2 : dipNoAttack(o, me) ? 0 : armyPow(o) > .6*armyPow(me) ? 1 : 0); }, 0);
+function bqAuto(){
+  const me = G.player, n = nat(me), inc = Math.max(.1, G.incN || n.ppd), pot = inc*(ECO[G.eco] || ECO.mix)[1] + (G.bank || 0)/30, S = n.deelB ||= {}, tempo = b => bldCost(b.k, b.p)/BLD[b.k].d;
+  let bezig = 0; for(const b of G.bq) bezig += tempo(b); if(G.bq.length >= 2 && bezig >= pot || G.bq.length >= BQ_MAX - 10) return;
+  const nee = new Set(), af = {}; for(const k in S) if(!BQ_D[k]) delete S[k];
+  for(let i = 0; i < 16 && (G.bq.length < 2 || bezig < pot); i++){
+    const L = Object.keys(BQ_D).filter(k => !nee.has(k)); if(!L.length) break; const k = L.reduce((a, b) => (S[b] || 0) < (S[a] || 0) ? b : a), p = bldBest(k);
+    const ok = p && (af[k] || 0) < 4 && (k === 'fab' || (k === 'weg' ? infLv(p) < (n.ppd > 25 ? 5 : 4) : k === 'veld' ? (ACNT[me] || 0) >= airCap(me) - 2 && !G.bq.some(b => b.k === 'veld') : k === 'rad' ? !radarAt(p) && !G.bq.some(b => b.k === 'rad' && distKm(b.p, p) < 450) && gevaar(p) > 0 : gevaar(p) > 0));
+    if(!ok){ nee.add(k); continue; } const b = {k, p, pr:0, x:1}; G.bq.push(b); af[k] = (af[k] || 0) + 1; bezig += tempo(b); S[k] = (S[k] || 0) + bldCost(k, p)/BQ_D[k];
+  }
+  const m = Math.min(...Object.keys(BQ_D).filter(k => !nee.has(k)).map(k => S[k] || 0)); if(Number.isFinite(m)) for(const k in S) S[k] = nee.has(k) ? 0 : S[k] - m;   // wat nu niet nodig is, spaart geen achterstand op
 }
 // staat p onder een eigen radarpost (450 km)?
 function radarAt(p){ if(!G.bld) return false; for(const q in G.bld) if(G.bld[q].rad && G.ctrl[q] === G.player && distKm(p, q) <= 450) return true; return false; }
@@ -135,8 +152,8 @@ const veldN = c => { if(!G.bld || c !== G.player) return 0; let n = 0; for(const
 
 /* ---- onderzoek: acht richtingen met elk drie niveaus, twee plaatsen (drie vanaf 20 fabrieken) ----
    De verdeling (ECO) bepaalt de snelheid. De generaal kiest het volgende onderwerp, tenzij je dat uitzet. */
-const RES = {inf:['Wapens', 'Infanterie en artillerie +12%', 'inf'], arm:['Pantser', 'Pantser en gemotoriseerd +15%', 'tank'], air:['Luchtvaart', 'Vliegtuigen +15%', 'fi'], nav:['Vloot', 'Vloten +10%', 'bb'],
-  ind:['Industrie', 'Productie +5%', 'fabriek'], log:['Logistiek', 'Herstel +20%', 'mot'], rad:['Radar', 'Offensieven 2 dagen eerder in beeld, vliegtuigen boven zee +15%', 'radar'], doc:['Doctrine', 'Alle legers +3%, voorbereiden 10% sneller', 'hoofdstad']};
+const RES = {inf:['Weapons', 'Infantry and artillery +12%', 'inf'], arm:['Armour', 'Armour and motorised +15%', 'tank'], air:['Aviation', 'Aircraft +15%', 'fi'], nav:['Fleet', 'Fleets +10%', 'bb'],
+  ind:['Industry', 'Production +5%', 'fabriek'], log:['Logistics', 'Recovery +20%', 'mot'], rad:['Radar', 'Offensives visible 2 days sooner, aircraft over sea +15%', 'radar'], doc:['Doctrine', 'All armies +3%, preparation 10% faster', 'hoofdstad']};
 const RES_D = 70, RES_R = ['', 'I', 'II', 'III'];   // dagen voor niveau 1; daarna langer
 const resLv = k => !G || !G.res ? 0 : (k === 'inf' || k === 'arm' || k === 'air') ? (nat(G.player).tech[k] || 0) : (G.res.lv[k] || 0);
 const resSlots = () => facCount() >= 20 ? 3 : 2;
@@ -157,7 +174,7 @@ function resTick(){
   const me = G.player, sp = resSp(); for(const x of G.res.slots) x.d -= sp;
   for(const x of G.res.slots.filter(x => x.d <= 0)){
     if(x.k === 'inf' || x.k === 'arm' || x.k === 'air'){ const n = nat(me); n.tech[x.k] = Math.min(3, (n.tech[x.k] || 0) + 1); TPC[me] = null; } else G.res.lv[x.k] = (G.res.lv[x.k] || 0) + 1;
-    toast('Onderzoek klaar: ' + RES[x.k][0] + ' ' + RES_R[resLv(x.k)], 'good', 'res' + x.k);
+    toast('Research complete: ' + RES[x.k][0] + ' ' + RES_R[resLv(x.k)], 'good', 'res' + x.k);
   }
   G.res.slots = G.res.slots.filter(x => x.d > 0);
   if(G.resAuto !== false && G.res.slots.length < resSlots()){   // de generaal kiest: wat nu het meest helpt

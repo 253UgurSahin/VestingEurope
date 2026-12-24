@@ -57,7 +57,8 @@ const isDef = u => { if(!ARMYOF.size || u.c !== G.player || !stratOn()) return n
 const fallAt = u => isDef(u) ? 40 : 20;
 function entUp(u){ const a = isDef(u); u.ent = a ? Math.max(u.ent || 0, Math.min(a.gen.tr === 'def' ? 45 : 35, (u.ent || 0) + 2)) : Math.max(Math.min(u.ent || 0, 45), Math.min(20, (u.ent || 0) + 1)); }
 // een leger met een opdracht reist per spoor door eigen gebied
-const opMove = (u, nx) => { if(u.c !== G.player || !ARMYOF.size || !stratOn()) return 1; const a = ARMYOF.get(u.id), o = a && a.plan; if(!o || o.k === 'vrij' || o.k === 'zelf' || SEA.has(ek(u.loc, nx))) return 1; const v = o.st === 'go' && o.bz === 2 ? OP_BZV : 1; return G.ctrl[nx] === u.c && G.ctrl[u.loc] === u.c ? Math.max(OP_RAIL, v) : v; };
+const opMove = (u, nx) => { if(u.c !== G.player || !ARMYOF.size || !stratOn()) return 1; const lg = u.path.length, vlot = G.ctrl[nx] === u.c && G.ctrl[u.loc] === u.c && !u.man ? lg > 14 ? 6 : lg > 8 ? 3 : 1 : 1; if(EXPS.has(u.id)) return Math.max(3, vlot); if(vlot > 1) return vlot;   // verre verplaatsingen door eigen land gaan per trein en schip
+  const a = ARMYOF.get(u.id), o = a && a.plan; if(!o || o.k === 'vrij' || o.k === 'zelf' || SEA.has(ek(u.loc, nx))) return 1; const v = o.st === 'go' && o.bz === 2 ? OP_BZV : 1; return G.ctrl[nx] === u.c && G.ctrl[u.loc] === u.c ? Math.max(OP_RAIL, v) : v; };
 function opIndex(){
   OPOF = new Map(); if(!stratOn()) return;
   for(const a of G.armies) if(a.plan && a.plan.k === 'att'){ a.plan.c = G.player; for(const id of a.ids) OPOF.set(id, a.plan); }
@@ -233,11 +234,12 @@ const saneH = (() => {
   const uniq = L => { const s = new Set(); return L.filter(x => isO(x) && Number.isFinite(x.id) && !s.has(x.id) && s.add(x.id)); };
   return {num, arr, isO, obj, hex, boss, uniq};
 })();
+const engNaam = n => String(n).slice(0, 40).replace(/^(\d+)e (Leger|Vloot)$/, (_, k, w) => rangNr(+k) + (w === 'Vloot' ? ' Fleet' : ' Army')).replace(/^Onderzeedienst$/, 'Submarine Force');   // namen uit een spel van vóór de Engelse versie
 function navSane(){   // alleen de marine: in elke speelstijl
   const {num, arr, isO, obj, hex, boss, uniq} = saneH;
   if(G.fleets != null){
     const nz = navZones().length; G.fleets = uniq(arr(G.fleets)); G.fid = G.fleets.reduce((m, f) => Math.max(m, f.id), num(G.fid, 0, 0, 1e9));
-    for(const f of G.fleets){ f.nm = String(f.nm || f.id + 'e Vloot').slice(0, 40); f.adm = boss(f.adm, ADM_TR); f.col = hex(f.col, '#8FB0C8'); const s = obj(f.ships); f.ships = {}; for(const t in NSHIP) f.ships[t] = num(s[t], 0, 0, 999); if(!hasK(NMODE, f.mode)) f.mode = 'auto'; if(!hasK(NMODE, f.task)) delete f.task; if(!Number.isInteger(f.zone) || f.zone < 0 || f.zone >= nz) f.zone = null; }
+    for(const f of G.fleets){ f.nm = engNaam(f.nm || rangNr(f.id) + ' Fleet'); f.adm = boss(f.adm, ADM_TR); f.col = hex(f.col, '#8FB0C8'); const s = obj(f.ships); f.ships = {}; for(const t in NSHIP) f.ships[t] = num(s[t], 0, 0, 999); if(!hasK(NMODE, f.mode)) f.mode = 'auto'; if(!hasK(NMODE, f.task)) delete f.task; if(!Number.isInteger(f.zone) || f.zone < 0 || f.zone >= nz) f.zone = null; }
   }
   if(G.navy != null){ const o = obj(G.navy); G.navy = {}; for(const c in o) if(hasK(CN, c)){ const s = obj(o[c]); G.navy[c] = {}; for(const t in NSHIP) G.navy[c][t] = num(s[t], 0, 0, 999); } G.fleets ||= []; const r = obj(G.raid); G.raid = {}; for(const c in r) if(hasK(CN, c)) G.raid[c] = num(r[c], 0, 0, 1); }
   if(G.navS != null) G.navS = [0, 1].map(i => num(arr(G.navS)[i], 0, 0, 1e6)); if(G.navR != null){ const o = obj(G.navR); G.navR = {}; for(const k in o) if(Array.isArray(o[k])) G.navR[k] = [0, 1].map(i => num(o[k][i], 0, 0, 1e6)); }
@@ -248,7 +250,7 @@ function cmdSane(){
   const ids = v => arr(v).filter(Number.isFinite);
   G.armies = uniq(arr(G.armies)); G.aid = G.armies.reduce((m, a) => Math.max(m, a.id), num(G.aid, 0, 0, 1e9)); if(G.gk != null) G.gk = num(G.gk, 0, 0, 1e9);
   G.armies.forEach((a, i) => {
-    a.nm = String(a.nm || a.id + 'e Leger').slice(0, 40); a.gen = boss(a.gen, GEN_TR); a.ids = ids(a.ids); a.col = hex(a.col, ARMY_COL[i % ARMY_COL.length]); if(a.mom != null) a.mom = num(a.mom, 0, 0, 1e6);
+    a.nm = engNaam(a.nm || rangNr(a.id) + ' Army'); a.gen = boss(a.gen, GEN_TR); a.ids = ids(a.ids); a.col = hex(a.col, ARMY_COL[i % ARMY_COL.length]); if(a.mom != null) a.mom = num(a.mom, 0, 0, 1e6);
     if(a.sec != null){ const s = {}; for(const p in obj(a.sec)) if(prov(p)) s[p] = num(a.sec[p], 1, 0, 99); a.sec = s; }
     const o = a.plan; if(o == null) return;
     if(!isO(o) || !hasK(ORD, o.k) || o.k === 'att' && !prov(o.goal)) a.plan = {k:'vrij'};
@@ -256,6 +258,10 @@ function cmdSane(){
     else if(o.k === 'att'){ o.st = o.st === 'go' ? 'go' : 'prep'; o.pr = num(o.pr, 0, 0, 1); if(o.st === 'go'){ o.m = num(o.m, 0.5, 0, 1); o.pr0 = num(o.pr0, o.pr, 0, 1); } o.A = provs(o.A); o.rt = provs(o.rt); if(!o.rt.length){ o.rt = null; o.st = 'prep'; } }
   });
   navSane();
+  G.zee = arr(G.zee).filter(r => Array.isArray(r) && prov(r[0]) && prov(r[1]) && r[0] !== r[1]).slice(0, 60).map(r => [r[0], r[1]]);   // zeeroutes en landingen (05d)
+  const E = obj(G.exp); G.exp = {};
+  for(const x in E) if(hasK(CN, x) && isO(E[x])){ const o = E[x]; G.exp[x] = {c:G.player, k:'att', goal:prov(o.goal) ? o.goal : null, st:'prep', pr:0, m:0, ids:ids(o.ids), n:num(o.n, 0, 0, 4), d0:num(o.d0, G.day, 0, 1e7), ...(o.twee ? {twee:1} : {}), ...(o.told ? {told:1} : {})}; }
+  const dd = obj(G.dipDoel); G.dipDoel = {}; for(const c in dd) if(hasK(CN, c) && ['pact', 'access', 'ally'].includes(dd[c])) G.dipDoel[c] = dd[c];
   if(G.rq != null){
     G.rq = arr(G.rq).filter(x => isO(x) && hasK(RQ_D, x.k)).slice(0, RQ_MAX); for(const x of G.rq){ x.p = num(x.p, 0, 0, 1e5); if(!Number.isFinite(x.a)) x.a = null; }
     G.bq = arr(G.bq).filter(b => isO(b) && hasK(BLD, b.k) && prov(b.p)).slice(0, BQ_MAX); for(const b of G.bq) b.pr = num(b.pr, 0, 0, 1e5);
@@ -284,15 +290,17 @@ function cmdDay(){
     else if(a.plan.k !== 'zelf') for(const u of us) if(!(u.gst && dipGuest(u))) (a.plan.k === 'def' ? def : vrij).push(u);
   }
   if(def.length){ if(G.day % 2) genRun(def, DEF_GEN); secAll(); }
-  if(vrij.length && G.day % 2 === 0) genRun(vrij, VRIJ[G.diff] || VRIJ[1]);
+  if(vrij.length){ const X = expDag(vrij); EXPX = new Set(X.doel); EXPA = X.alle; try{ if(X.los.length && G.day % 2 === 0) genRun(X.los, VRIJ[G.diff] || VRIJ[1]); } finally { EXPX = null; EXPA = false; } }   // landingen overzee eerst, dan het gewone front
   if(G.day % 4 === 0) armyTidy();
   armyXp();
 }
+let EXPX = null, EXPA = false;   // landen die een landingsleger voor zijn rekening neemt; EXPA: dat zijn ze allemaal
 // een groep legers samen onder de generaal van altijd, met het front dat niet al door een ander leger met een opdracht gehouden wordt
 function genRun(us, cfg){
   us.sort((a, b) => a.id - b.id);   // vaste volgorde: anders krijgen divisies na het herschikken van de legers steeds een andere plek en lopen ze heen en weer
   const me = G.player, saveU = UBY[me], saveG = G.gen, ids = new Set(us.map(u => u.id));
   const skip = new Set(); for(const a of G.armies){ if(!a.ids.length || ids.has(a.ids[0])) continue; if(a.plan.k === 'def') for(const p in a.sec || {}) if(a.sec[p] >= 0.7) skip.add(p); if(a.plan.k === 'att') for(const p of a.plan.A || []) if((IDX[p] || []).filter(u => ARMYOF.get(u.id) === a).length >= 3) skip.add(p); if(a.plan.k === 'zelf') for(const u of armyU(a)) if((IDX[u.loc] || []).filter(x => ARMYOF.get(x.id) === a).length >= 3) skip.add(u.loc); }
+  if(EXPX && EXPX.size) for(const p of owned(me)){ let v = false, a = false; for(const n of ADJ[p]) if(atWar(me, G.ctrl[n])) EXPX.has(G.ctrl[n]) ? v = true : a = true; if(v && !a) skip.add(p); }   // daar is het landingsleger mee bezig
   try{
     UFULL = {c:me, l:saveU || []}; UBY[me] = us; GRP = ids; FRONT_SKIP = skip.size ? skip : null;
     G.gen = Object.assign({}, genCfg(), {goal:null}, cfg);
@@ -300,7 +308,25 @@ function genRun(us, cfg){
   } finally { UBY[me] = saveU; G.gen = saveG; GRP = null; FRONT_SKIP = null; UFULL = null; }
 }
 // legers blijven bij elkaar: gelijke divisies van twee legers met dezelfde opdracht wisselen van leger als dat voor allebei dichterbij is (niemand hoeft te lopen)
-function armyTidy(){ tidyGrp(G.armies.filter(a => a.plan.k === 'vrij' && a.ids.length > 1)); tidyGrp(G.armies.filter(a => a.plan.k === 'def' && !a.plan.at && a.ids.length > 1)); stratSync(); }
+/* legers indelen: hooguit zo'n 26 divisies per leger. Wordt een leger van de generaal te groot, dan gaat de helft (naar ligging) in een nieuw leger; een leger
+   dat hij zelf oprichtte en dat bijna leeg is gaat op in het dichtstbijzijnde. Legers die jij maakte of een opdracht gaf, laat hij met rust */
+const LEG_VOL = 26;
+function armyOrg(){
+  if(NET.rol === 'gast') return; const vrij = () => G.armies.filter(a => a.plan.k === 'vrij');
+  for(let i = 0; i < 4 && G.armies.length < LEGERS_MAX; i++){
+    const g = vrij().sort((a, b) => b.ids.length - a.ids.length)[0]; if(!g || g.ids.length <= LEG_VOL*1.5) break;
+    const us = armyU(g).filter(u => P[u.loc]); let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for(const u of us){ const q = P[u.loc].a; x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); }
+    const as = x1 - x0 >= y1 - y0 ? 0 : 1, soort = {}; us.sort((a, b) => P[a.loc].a[as] - P[b.loc].a[as] || a.id - b.id); for(const u of us) (soort[u.t] ||= []).push(u);
+    const mee = []; for(const t in soort) mee.push(...soort[t].slice(Math.ceil(soort[t].length/2)));   // van elke soort de helft: elk leger houdt een goede mix
+    const ids = new Set(mee.map(u => u.id)), n = stratNewArmy([...ids]); n.x = 1; g.ids = g.ids.filter(id => !ids.has(id)); G.armies.push(n); for(const id of ids) ARMYOF.set(id, n);
+  }
+  const L = vrij(), k = L.filter(a => a.x && a.ids.length < 5).sort((a, b) => a.ids.length - b.ids.length)[0];
+  if(k && L.length > 1 && L.some(a => a !== k && a.ids.length <= LEG_VOL)){
+    const at = opAt(armyU(k)); let b = null, bd = Infinity; for(const a of L){ if(a === k || a.ids.length > LEG_VOL) continue; const q = opAt(armyU(a)), d = at && q ? Math.hypot(at[0] - q[0], at[1] - q[1]) : a.ids.length; if(d < bd){ bd = d; b = a; } }
+    if(b){ b.ids.push(...k.ids); for(const id of k.ids) ARMYOF.set(id, b); G.armies = G.armies.filter(a => a !== k); if(UI.army === k.id) UI.army = b.id; }
+  }
+}
+function armyTidy(){ armyOrg();  tidyGrp(G.armies.filter(a => a.plan.k === 'vrij' && a.ids.length > 1)); tidyGrp(G.armies.filter(a => a.plan.k === 'def' && !a.plan.at && a.ids.length > 1)); stratSync(); }
 function tidyGrp(L){
   if(L.length < 2) return;
   const at = new Map(L.map(a => [a, opAt(armyU(a))])), far = (u, a) => { const q = at.get(a), p = P[u.loc].a; return Math.hypot(p[0] - q[0], p[1] - q[1])*KM; };
@@ -318,7 +344,7 @@ function armyXp(){   // wie vecht, leert; bij genoeg ervaring een bevordering
   for(const b of G.battles){ if(b.def === me) for(const u of IDX[b.t] || []) if(u.c === me && ARMYOF.has(u.id)) fought.add(ARMYOF.get(u.id)); if(b.att === me) for(const u of UBY[me] || []) if(u.att === b.t && ARMYOF.has(u.id)) fought.add(ARMYOF.get(u.id)); }
   for(const a of fought) genXp(a, 2);
 }
-function genXp(a, v){ const g = a.gen; g.xp += v; if(g.sk < 5 && g.xp >= 40*g.sk){ g.xp = 0; g.sk++; toast(a.nm + ': ' + g.nm + ' bevorderd tot ' + GEN_RK[g.sk - 1], 'good', 'promo' + a.id); } }
+function genXp(a, v){ const g = a.gen; g.xp += v; if(g.sk < 5 && g.xp >= 40*g.sk){ g.xp = 0; g.sk++; toast(a.nm + ': ' + g.nm + ' promoted to ' + GEN_RK[g.sk - 1], 'good', 'promo' + a.id); } }
 
 /* ---- verdedigen: een stuk van de grens, verdeeld naar dreiging ---- */
 const defK = n => clamp(Math.round(n/2.5*FFAC/DIVF), 1, stap(12));   // zoveel provincies houdt een leger van n divisies
@@ -406,16 +432,16 @@ function attNu(a){
 function attRun(a, us, all){
   const me = G.player, o = a.plan, own = G.ctrl[o.goal];
   if(own === me){ opWon(a); return; }
-  if(friendly(me, own)){ planSet(a, {k:'def', at:null}); toast(a.nm + ': het doel is van een vriend, het leger verdedigt', '', 'plan' + a.id); return; }
+  if(friendly(me, own)){ planSet(a, {k:'def', at:null}); toast(a.nm + ': the target belongs to a friend, the army defends', '', 'plan' + a.id); return; }
   if(atWar(me, own)){ o.w = 1; o.e = own; }
-  else if(o.w){ const g = o.goal, x = o.e; planSet(a, {k:'def', at:null}); if(own !== x) toast(a.nm + ': ' + plek(g) + ' is nu van ' + cname(own) + '. Het leger verdedigt', '', 'plan' + a.id); return; }   // de oorlog om dit doel is voorbij: niet eindeloos blijven voorbereiden (een plan van vóór een oorlog blijft wel staan)
+  else if(o.w){ const g = o.goal, x = o.e; planSet(a, {k:'def', at:null}); if(own !== x) toast(a.nm + ': ' + plek(g) + ' now belongs to ' + cname(own) + '. The army defends', '', 'plan' + a.id); return; }   // de oorlog om dit doel is voorbij: niet eindeloos blijven voorbereiden (een plan van vóór een oorlog blijft wel staan)
   let fit = opFit(us); if(!fit.length){ o.why = 'para'; return; }
   if(all && fit.length >= 6) fit = homeGuard(a, fit);   // geen ander leger om het front te houden: een kwart blijft thuis
   if(o.st === 'go'){
     const r = opStep(o, fit); if(!r) return;
     if(r === 'win'){ opWon(a); return; }
     o.st = 'prep'; o.m = 0; o.bz = 0; o.pr = r === 'vast' ? 0.15 : 0.25; o.last = r;
-    toast(a.nm + (r === 'vast' ? ': aanval vastgelopen. Opnieuw voorbereiden, of kies een ander doel' : r === 'weg' ? ': geen weg meer naar het doel' : ': de vaart is eruit. Het leger verzamelt voor de volgende stoot'), 'war', 'plan' + a.id);
+    toast(a.nm + (r === 'vast' ? ': attack stalled. Prepare again, or choose another target' : r === 'weg' ? ': no route to the target any more' : ': the attack lost its momentum. The army gathers for the next push'), 'war', 'plan' + a.id);
     return;
   }
   const S = attWeg(a, fit); if(!S) return; const T = o.rt[0];
@@ -437,7 +463,7 @@ function opGo(a){   // de aanval begint: eerst de extra's die de speler erbij he
   if(o.ro){ o.ro = 0; if(n.ro > 0 && ready(me, 'rocket') && validTarget(me, 'rocket', T)) doSpecial(me, 'rocket', T); }
   if(o.pa){ o.pa = 0; paraGo(a); }
   o.st = 'go'; o.m = 1; o.d = 0; o.sk = 0; o.pr0 = o.pr; o.pt = null;
-  sfx('attack'); toast(a.nm + ' valt aan: ' + plek(o.goal), 'good', 'plan' + a.id); opIndex();
+  sfx('attack'); toast(a.nm + ' attacks: ' + plek(o.goal), 'good', 'plan' + a.id); opIndex();
 }
 // parachutisten: verrassen de verdedigers van het eerste doel, of pakken een lege provincie erachter
 const paraOk = () => (UBY[G.player] || G.units.filter(u => u.c === G.player)).filter(u => u.t === 'para' && u.hp > 50 && !u.att && !u.path.length && (u.dropCd || 0) <= G.day);
@@ -447,7 +473,7 @@ function paraGo(a){
   for(const u of ps) if(u !== back && canDrop(u, T)) doDrop(u, T);
 }
 function opWon(a){
-  const g = a.plan.goal; planSet(a, {k:'def', at:g}); a.mom = G.day + OP_MOM; genXp(a, 12); toast(a.nm + ': ' + plek(g) + ' bereikt! Kies het volgende doel: het leger is al half klaar', 'good', 'goal' + a.id);
+  const g = a.plan.goal; planSet(a, {k:'def', at:g}); a.mom = G.day + OP_MOM; genXp(a, 12); toast(a.nm + ': ' + plek(g) + ' reached! Choose the next target: the army is already half ready', 'good', 'goal' + a.id);
 }
 // r = verhouding bij de eerste provincie zoals het nu is · k = kans om het doel te halen als je nu gaat (of verder gaat), met wat er al staat · kv = met het hele leger en volle voorbereiding
 function opOdds(a){
@@ -474,8 +500,8 @@ function offDay(){
     if(o.st === 'prep'){
       const R = opRoute(o.c, o.goal, us, o.rt); if(!R || !atWar(o.c, G.ctrl[R.path[0]])){ offEnd(o, 'stil'); continue; }
       o.rt = R.path; const S = opStage(o.c, R.path[0], us); o.A = S.A; o.at = opGather(o.c, us, S); o.pr = Math.min(1, o.pr + o.at*OP_R*1.1);
-      if(offSeen(o) && !o.told){ o.told = 1; toast(cname(o.c) + ' bereidt een offensief voor richting ' + plek(o.goal), 'war', 'off' + o.id); sfx('attack'); }
-      if(G.day >= o.dgo && (o.pr >= 0.45 || G.day >= o.dgo + 6)){ if(o.pr < 0.2){ offEnd(o, 'stil'); continue; } o.st = 'go'; o.m = 1; o.d = 0; o.sk = 0; o.see = Math.min(o.see, G.day); toast(cname(o.c) + ' begint het offensief naar ' + plek(o.goal), 'war', 'off' + o.id); sfx('attack'); }
+      if(offSeen(o) && !o.told){ o.told = 1; toast(cname(o.c) + ' is preparing an offensive towards ' + plek(o.goal), 'war', 'off' + o.id); sfx('attack'); }
+      if(G.day >= o.dgo && (o.pr >= 0.45 || G.day >= o.dgo + 6)){ if(o.pr < 0.2){ offEnd(o, 'stil'); continue; } o.st = 'go'; o.m = 1; o.d = 0; o.sk = 0; o.see = Math.min(o.see, G.day); toast(cname(o.c) + ' starts the offensive on ' + plek(o.goal), 'war', 'off' + o.id); sfx('attack'); }
     } else { const r = opStep(o, us); if(r) offEnd(o, r === 'win' ? 'win' : 'op'); }
   }
   if(G.diff && G.day % 3 === 0) for(const c of enemiesOf(me)) offPlan(c);
@@ -489,11 +515,11 @@ function offRest(c){
 function offEnd(o, why){
   const n = nat(o.c); G.off = G.off.filter(x => x !== o); n.offT = !atWar(o.c, G.player) ? null : G.day + Math.round((OFF_EVERY[G.diff] || 60) * rnd(0.85, 1.2) * (why === 'stil' ? 0.3 : 1));
   if(!offSeen(o)){ opIndex(); return; }
-  if(why === 'win') toast(cname(o.c) + ' heeft ' + plek(o.goal) + ' bereikt', 'war', 'off' + o.id);
+  if(why === 'win') toast(cname(o.c) + ' has reached ' + plek(o.goal), 'war', 'off' + o.id);
   else if(why === 'op'){   // gebroken: de verzamelplaats is twee weken verzwakt, het moment voor een tegenaanval
     const ps = (o.A || []).filter(p => G.ctrl[p] === o.c); for(const p of ps) (G.shock ||= {})[p] = Math.max((G.shock[p] || 0), G.day + 14);
     if(ps.length) (G.weak ||= []).push({c:o.c, ps, t:G.day + 14}); G.stats.held = (G.stats.held || 0) + 1; const cp = nat(G.player); cp.cp = Math.min(100, cp.cp + 10);
-    if(!(G.cards || []).some(x => x.k === 'surr' && x.e === o.c)){ toast('Offensief van ' + cname(o.c) + ' gebroken! Ze zijn uitgeput: 14 dagen −25% verdediging', 'good', 'off' + o.id); sfx('capbig'); }   // legt het land net de wapens neer, dan is dat het nieuws
+    if(!(G.cards || []).some(x => x.k === 'surr' && x.e === o.c)){ toast('Offensive of ' + cname(o.c) + ' broken! They are exhausted: −25% defence for 14 days', 'good', 'off' + o.id); sfx('capbig'); }   // legt het land net de wapens neer, dan is dat het nieuws
   }
   opIndex();
 }

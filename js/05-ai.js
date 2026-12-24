@@ -5,10 +5,10 @@ const ROLE = {inf:'hold', aa:'hold', art:'hold', mar:'hold', tank:'shock', mot:'
    Vroeger kwamen vliegtuigen en schepen pas aan de beurt als het leger vol was, en dat is het bijna nooit: dan stond je na een jaar zonder luchtmacht
    en zonder vloot. Nu krijgt elk onderdeel dat iets nodig heeft zijn deel van de productie. S[k] = wat k al kreeg, gedeeld door zijn gewicht: wie het
    minst heeft is aan de beurt. Wie even niets nodig had, haalt dat later niet in */
-const DEEL = {land:1, lucht:0.35, zee:0.12, nood:0.55, slag:0.35, krap:0.2};   // gewichten. nood = de lucht met minder dan de helft van de nodige jagers, slag = de zee zolang je een vijand (of een doelwit) met een vloot hebt
+const DEEL = {land:1, lucht:0.35, zee:0.14, raket:0.07, nood:0.55, slag:0.35, krap:0.2};   // gewichten. nood = de lucht met minder dan de helft van de nodige jagers, slag = de zee zolang je een vijand (of een doelwit) met een vloot hebt
 function deelKies(S, L){
   let b = L[0]; for(const k of L) if((S[k] || 0) < (S[b] || 0)) b = k;
-  for(const k of ['land', 'lucht', 'zee']) if(!L.includes(k)) S[k] = Math.max(S[k] || 0, S[b] || 0); return b;
+  for(const k of ['land', 'lucht', 'zee']) if(!L.includes(k)) S[k] = Math.max(S[k] || 0, S[b] || 0); if(S.raket != null && !L.includes('raket')) S.raket = Math.max(S.raket, S[b] || 0); return b;
 }
 function deelGeef(S, k, kosten, w){ S[k] = (S[k] || 0) + kosten/(w || DEEL[k]); const m = Math.min(S.land || 0, S.lucht || 0, S.zee || 0); for(const q in S) S[q] -= m; }
 // onder dit aantal divisies gaat alles naar het leger: eerst moet er iemand aan de grens staan
@@ -106,7 +106,7 @@ function aiArmy(c){
   const own = owned(c);
   const auto = c === G.player;
   const ens = enemiesOf(c);
-  if(!ens.length){ aiGarrison(c, mine, own); return; }
+  if(!ens.length || auto && EXPA){ aiGarrison(c, mine, own); return; }
   // bondgenoten: het land van een bevriend land dat tegen dezelfde vijand vecht hoort bij het front (van daaruit mag je aanvallen)
   const {front, hosts} = frontOf(c);
   const mineL = n => { const o = G.ctrl[n]; return o === c || hosts.has(o); };
@@ -314,7 +314,7 @@ function aiArmy(c){
     const pl = siege.pl; let wu = 0, got = 0;
     for(const [x, v] of siege.cs.sort((a,b) => b[1] - a[1])){ if(wu >= 2*pl.ti.W) break; x.att = pl.n; x.path = []; x.prog = 0; used.add(x); got += v; wu++; }
     engaged[pl.n] = got; hit.push(pl); hitSet.add(pl.n); N.stall = 0; N.siege = G.day;
-    if(auto && (G.sgT || 0) <= G.day){ G.sgT = G.day + 60; toast('Generaal: belegering van ' + plek(pl.n) + '. De stelling is te sterk voor een gewone aanval; we slijten haar uit. Artillerie en bommenwerpers helpen', 'war', 'siege'); }
+    if(auto && (G.sgT || 0) <= G.day){ G.sgT = G.day + 60; toast('General: siege of ' + plek(pl.n) + '. The position is too strong for a normal attack; we wear it down. Artillery and bombers help', 'war', 'siege'); }
   }
   // wat over is steunt de lopende aanvallen tot 2:1 (de zwakste aanval eerst); de rest blijft als reserve
   if(hit.length && !defensive){
@@ -444,7 +444,7 @@ function aiArmy(c){
   let budget = Math.max(0, room - inFlight);
   if(auto && land.length > 40 && (G.bigT || 0) <= G.day){
     let fcap = 0; for(const f of front) fcap += Math.floor(supCap(f, c) * FRONT_MUL);
-    if(land.length > 2.5 * fcap + 10){ G.bigT = G.day + 120; toast('Generaal: het front (' + front.length + ' provincie' + (front.length === 1 ? '' : 's') + ') voedt hooguit ~' + fcap + ' divisies; de rest staat in reserve. Meer front = een tweede oorlog of een aanval over zee', 'war', 'bigarmy'); }
+    if(land.length > 2.5 * fcap + 10){ G.bigT = G.day + 120; toast('General: the front (' + front.length + ' province' + (front.length === 1 ? '' : 's') + ') can supply about ' + fcap + ' divisions at most; the rest is in reserve. More front = a second war or an attack over sea', 'war', 'bigarmy'); }
   }
   if(movers.length && budget > 0){
     // afstanden over eigen gebied vanaf elk frontstuk dat troepen nodig heeft (stopt zodra alle wachtenden gevonden zijn)
@@ -670,7 +670,7 @@ function aiGarrison(c, mine, own){
 function noFront(ens){
   if((G.nfT || 0) > G.day) return;
   G.nfT = G.day + 90;
-  toast('Generaal: geen front met ' + ens.slice(0, 2).map(cname).join(' en ') + '. Jullie grenzen nergens aan elkaar, ook niet over zee.', 'war', 'nofront');
+  toast('General: no front with ' + ens.slice(0, 2).map(cname).join(' and ') + '. You share no border, not even over sea.', 'war', 'nofront');
 }
 // parachutisten: lege waardevolle provincies of bijspringen in een krappe aanval
 function aiParas(c){

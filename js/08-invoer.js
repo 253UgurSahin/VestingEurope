@@ -37,7 +37,7 @@ overC.addEventListener('pointerdown', e => {
           lpDone = true; UI.selAir = new Set(); UI.info = null; UI.gaf = false; UI.army = null;
           st.g.ids.forEach(id => UI.sel.add(id));
           try{ navigator.vibrate && navigator.vibrate(12); }catch(_){}
-          toast(UI.sel.size + ' divisies geselecteerd', 'good', 'sel'); renderAll();
+          toast(UI.sel.size + ' divisions selected', 'good', 'sel'); renderAll();
         }, 430);
       }
     }
@@ -153,7 +153,7 @@ function boxSelect(b){
     if(g.sx >= x0 && g.sx <= x1 && g.sy >= y0 && g.sy <= y1) ids.push(...g.ids);
   }
   selArmy(null); UI.sel = new Set(ids);
-  if(ids.length) (G.fs ||= {}).kies = 1; else toast('Geen troepen van jou in dit vak', '', 'sel');
+  if(ids.length) (G.fs ||= {}).kies = 1; else toast('None of your troops in this area', '', 'sel');
   stripSig = null; AB.sig = ''; renderAll();
 }
 function onSea(e){
@@ -196,12 +196,12 @@ function onProvince(p, e){
   if(UI.target){
     if(UI.target === 'drop'){
       const ps = [...UI.sel].filter(id => { const u = unitById(id); return u && u.t === 'para' && canDrop(u, p); }), n = act('spring', ps, p) && ps.length;
-      if(n){ toast(n + (n === 1 ? ' divisie parachutisten' : ' divisies parachutisten') + ' landen in ' + plek(p), 'good'); UI.target = null; renderAll(); }
-      else toast(stratOn() && atWar(G.player, G.ctrl[p]) && !paraAir(G.player, p) ? 'Geen luchtoverwicht boven ' + plek(p) + ': je jagers moeten daar sterker zijn dan die van de vijand' : 'Kies een gemarkeerde vijandelijke provincie binnen ' + PARA_KM + ' km', 'war', 'bad');
+      if(n){ toast(n + (n === 1 ? ' paratrooper division' : ' paratrooper divisions') + ' land in ' + plek(p), 'good'); UI.target = null; renderAll(); }
+      else toast(stratOn() && atWar(G.player, G.ctrl[p]) && !paraAir(G.player, p) ? 'No air superiority over ' + plek(p) + ': your fighters there must be stronger than the enemy’s' : 'Choose a marked enemy province within ' + PARA_KM + ' km', 'war', 'bad');
       return;
     }
     if(validTarget(G.player, UI.target, p)){ act('spec', UI.target, p); UI.target = null; renderAll(); }
-    else toast(UI.target === 'bunker' ? 'Kies een eigen provincie' : 'Geen geldig doel binnen bereik', 'war', 'bad');
+    else toast(UI.target === 'bunker' ? 'Choose one of your own provinces' : 'No valid target in range', 'war', 'bad');
     return;
   }
   if(UI.selAir.size){ orderAir(p); return; }
@@ -218,18 +218,18 @@ function orderMove(p){
   const tc = G.ctrl[p];
   if(goers.length && tc !== G.player && atWar(G.player, tc)){
     const o = battleOdds(goers, p);
-    toast((o.n ? 'Aanval ' : 'Opmars naar ') + plek(p) + ': ' + oddsTxt(o), !o.n || o.r >= 1 ? 'good' : 'war', 'odds');
+    toast((o.n ? 'Attack on ' : 'Advance to ') + plek(p) + ': ' + oddsTxt(o), !o.n || o.r >= 1 ? 'good' : 'war', 'odds');
   }
   if(G.navy) outer: for(const u of goers){ let pr = u.loc; for(const q of u.path){ if(SEA.has(ek(pr, q)) && G.ctrl[q] !== G.player && atWar(G.player, G.ctrl[q])){ const b = navBlock(G.player, pr, q); if(b){ toast(b, 'war', 'seablk'); break outer; } } pr = q; } }
   if(!ok && fail){
     const c = G.ctrl[p];
-    toast(c !== G.player && !atWar(G.player, c) ? 'Je bent niet in oorlog met ' + cname(c) + '. Verklaar oorlog, of vraag doorgang bij Diplomatie' : dipWhyNot(p) || 'Daar kunnen je divisies niet komen', 'war', 'bad');
+    toast(c !== G.player && !atWar(G.player, c) ? 'You are not at war with ' + cname(c) + '. Declare war, or ask for military access in Diplomacy' : dipWhyNot(p) || 'Your divisions cannot get there', 'war', 'bad');
     if(c !== G.player && !atWar(G.player, c)){ UI.info = p; clearSel(); }
   } else UI.gaf = true;
   renderAll();
 }
 function clearSel(){ UI.sel = new Set(); UI.selAir = new Set(); UI.gaf = false; }
-function togglePause(){ if(!G || G.over) return; if(cardBlock()){ toast('Neem eerst een beslissing', '', 'beslis'); return; } act('pauze', !G.paused); if(!G.paused) UI.winShown = false; renderBar(); }
+function togglePause(){ if(!G || G.over) return; if(cardBlock()){ toast('Make your decision first', '', 'beslis'); return; } act('pauze', !G.paused); if(!G.paused) UI.winShown = false; renderBar(); }
 
 /* ================= tooltip ================= */
 let tipT = 0, HOVER = null;
@@ -241,9 +241,9 @@ function hover(e, kp){
   const c = ownerNow(p);
   const tip = $('tip');
   const nm = plek(p), doe = G && !G.over && !isTouch ? doeTip(p) : null; let h = (doe ? '<span class="doe ' + doe[1] + '">' + esc(doe[0]) + '</span>' : '') + '<b>' + esc(nm) + '</b> <span class="mut">· ' + (nm.startsWith(P[p].n.slice(0, 5)) ? '' : esc(P[p].n) + ' · ') + esc(cname(c));
-  if(G && P[p].c !== c) h += ' (bezet)';
+  if(G && P[p].c !== c) h += ' (occupied)';
   h += '</span>';
-  if(G && c !== G.player && atWar(G.player, c)) h += ' <span class="warc">oorlog</span>';
+  if(G && c !== G.player && atWar(G.player, c)) h += ' <span class="warc">war</span>';
   else if(G && c !== G.player) h += dipTipH(c);
   if(G && UI.selAir.size){
     const ws = [...UI.selAir].map(airById).filter(Boolean);

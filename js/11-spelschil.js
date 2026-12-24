@@ -30,26 +30,26 @@ const phead = (icon, t, close) => '<div class="tabs ptl"><span class="tab on">' 
 /* ---- logboek: elke melding met dag en soort; bewaard in G.log (begrensd), dus ook in het opgeslagen spel ---- */
 const LOG_MAX = 200;
 const LOG_SKIP = new Set(['sel', 'bad', 'mute', 'beslis', 'pts', 'odds', 'lag', 'err', 'save', 'fs', 'hud']);   // bedieningsfeedback: geen nieuws
-const LOG_KEEP = /oorlog|vrede|wapenstilstand|capitul|verdrag|coalitie|landen in|luchtlanding|raket|sabotage|blitz|mobilisatie|bunker|bondgeno|doorgang|lend-lease|geschonken|kern/i;
-const LOG_CAT = {dip:['Oorlog en vrede', 'oorlog'], front:['Front', 'zwaard'], prod:['Productie', 'fab'], info:['Overig', 'info']};
+const LOG_KEEP = /\bwar\b|peace|ceasefire|truce|capitul|surrender|treaty|\bpact\b|coalition|landing in|air drop|rocket|sabotage|blitz|mobilis|bunker|alliance|\bally\b|access|support for|given to|nuclear/i;
+const LOG_CAT = {dip:['War and peace', 'oorlog'], front:['Front', 'zwaard'], prod:['Production', 'fab'], info:['Other', 'info']};
 // grote gebeurtenissen: een banier midden in beeld in plaats van een gewone melding
 const BIG = [
-  [/verklaart jou de oorlog|sluit zich aan tegen jou|^Je bent in oorlog met/, 'Oorlog', 'war'],
-  [/^(Coalitie tegen jou|De coalitie valt aan)|vormen een coalitie tegen jou$/, 'Coalitie', 'war'],
-  [/capituleert: beslis/, 'Overgave', 'good'],
-  [/^(Vrede getekend|Vrede met|Witte vrede|Wapenstilstand met)/, 'Vrede', 'good'],
-  [/is volledig veroverd door jou/, 'Veroverd', 'good'],
-  [/^Je capituleert/, 'Capitulatie', 'war'],
-  [/^Onderscheiding:/, 'Onderscheiding', 'good'],
-  [/^Doel behaald:/, 'Doel behaald', 'good']
+  [/declares war on you$|joins the war against you$|^You are at war with/, 'War', 'war'],
+  [/^(Coalition against you|The coalition attacks)|forms? a coalition against you$/, 'Coalition', 'war'],
+  [/capitulates: decide/, 'Surrender', 'good'],
+  [/^(Peace signed|Peace with|White peace|Ceasefire with)/, 'Peace', 'good'],
+  [/is fully conquered by you/, 'Conquered', 'good'],
+  [/^You capitulate/, 'Capitulation', 'war'],
+  [/^Achievement:/, 'Achievement', 'good'],
+  [/^Goal reached:/, 'Goal reached', 'good']
 ];
 function logCat(msg, key){
   if(key && /^(cap|lost|kia|airloss|rebase|ls)/.test(key) && key !== 'cap-me') return 'front';
-  if(/geïntegreerd|gereed|ontwikkeld/i.test(msg)) return 'prod';
-  if(/oorlog|vrede|wapenstilstand|capitul|coalitie|rechtvaardigt|verdrag|veroverd|overgave/i.test(msg)) return 'dip';
-  if((key && /^(nuke|nkw)/.test(key)) || /werpt een kernbom|kernaanval|sabotage|raket/i.test(msg)) return 'front';   // vóór 'fabriek': de schade aan de industrie maakt er geen productienieuws van
-  if(/fabriek/i.test(msg)) return 'prod';
-  if(/ingenomen|verloren|gesneuveld|omsingeld|neergeschoten|landing|landen in|bunkerlinie|generaal|troepen|afgesneden|noodtoestand|raket|sabotage/i.test(msg)) return 'front';
+  if(/integrated|\bready\b|developed|Research complete/i.test(msg)) return 'prod';
+  if(/\bwar\b|peace|ceasefire|truce|capitul|coalition|justifying|treaty|\bpact\b|alliance|fully conquered/i.test(msg)) return 'dip';
+  if((key && /^(nuke|nkw)/.test(key)) || /nuclear (bomb|strike)|sabotage|rocket/i.test(msg)) return 'front';   // vóór 'fabriek': de schade aan de industrie maakt er geen productienieuws van
+  if(/factory|factories/i.test(msg)) return 'prod';
+  if(/captured|\blost\b|destroyed|encircled|shot down|landing|air drop|bunker line|general|troops|surrender|cut off|state of emergency|offensive|rocket|sabotage/i.test(msg)) return 'front';
   return 'info';
 }
 // waar gaat de melding over? Bij oorlog en vrede het eerst genoemde (andere) land, anders de eerst genoemde provincie: daar springt het logboek heen
@@ -91,15 +91,15 @@ function logJump(e){
   if(cw() < 900) UI.sheet = null;   // op een smal scherm ligt het paneel over de kaart
   stripSig = null;
 }
-const logRowH = (e, i, same) => '<button class="lrow ' + (e.k || '') + (e.p || e.c ? ' go' : '') + '" data-li="' + i + '"' + (e.p || e.c ? ' title="Toon op de kaart"' : ' tabindex="-1"') + '><i' + (same ? ' class="same"' : '') + '>dag ' + e.d + '</i>'
+const logRowH = (e, i, same) => '<button class="lrow ' + (e.k || '') + (e.p || e.c ? ' go' : '') + '" data-li="' + i + '"' + (e.p || e.c ? ' title="Show on the map"' : ' tabindex="-1"') + '><i' + (same ? ' class="same"' : '') + '>day ' + e.d + '</i>'
   + ic((LOG_CAT[e.t] || LOG_CAT.info)[1]) + '<span>' + esc(e.m) + '</span>' + (e.p || e.c ? '<em>' + ic('doel') + '</em>' : '<em></em>') + '</button>';
 function renderNews(){
   const L = G.log || [], e = L[L.length - 1], el = $('news');
-  const h = e ? ic((LOG_CAT[e.t] || LOG_CAT.info)[1]) + '<i>dag ' + e.d + '</i><span>' + esc(e.m) + '</span>' : '<i>Logboek</i><span>Nog geen nieuws van het front</span>';
+  const h = e ? ic((LOG_CAT[e.t] || LOG_CAT.info)[1]) + '<i>day ' + e.d + '</i><span>' + esc(e.m) + '</span>' : '<i>Log</i><span>No news from the front yet</span>';
   if(h === newsSig || drukt(el)) return;
   const fresh = newsSig !== '' && !!e;
   newsSig = h; el.innerHTML = h; el.className = (e ? e.k : '') + (fresh ? ' fresh' : '');
-  el.title = 'Laatste melding · klik voor het logboek (L)';
+  el.title = 'Latest message · click for the log (L)';
 }
 let bannerT = 0;
 function showBanner(head, msg, kind){ fxjMoment(head, msg, kind); }   // groot moment in plaats van de oude banier (blok effecten en spelgevoel)
@@ -119,16 +119,16 @@ function trendH(i, v, eps){ const s = TREND[0]; if(!s || !G || G.day - s[0] < 10
 /* ---- waarschuwingen (rechtsboven onder de wachtrij) en legergroepen ---- */
 function alertsOf(){
   const me = G.player, n = nat(me), out = olKnop();
-  const D = dreiging(); if(D.l.length) out.push({ic:'verbond', cls:'war', n:D.go != null ? D.go : null, dots:D.l.map(colorOf), c:D.l[0], t:vbTip(D) + '\nKlik: toon het eerste land'});
-  for(const [x, d] of D.los) out.push({ic:'oorlog', cls:'war', n:d || null, dot:colorOf(x), c:x, t:cname(x) + ' bereidt een oorlog tegen je voor' + (d ? ' (nog ' + d + ' dagen)' : '') + '\nKlik: toon het land'});
-  if(rustNog()) out.push({ic:'schild', cls:'ok', n:rustNog(), t:'Hersteltijd: nog ' + rustNog() + ' dagen valt niemand je aan\nVal je zelf aan, dan vervalt dat'});
-  for(const x in G.wg || {}) if(G.wg[x] >= G.day && CN[x] && alive(x) && !atWar(me, x)) out.push({ic:'vrede', cls:'ok', dot:colorOf(x), c:x, t:'Oorlogsdoel tegen ' + cname(x) + ' is klaar: nog ' + Math.ceil(G.wg[x] - G.day) + ' dagen geldig\nKlik: toon het land'});
-  const mM = meterOf(me); if(mM >= 0.5) out.push({ic:'vlag', cls:'war', go:'info', t:'Je overgavemeter staat op ' + pct(mM) + '%: bij 100% moet je capituleren of doorvechten'});
+  const D = dreiging(); if(D.l.length) out.push({ic:'verbond', cls:'war', n:D.go != null ? D.go : null, dots:D.l.map(colorOf), c:D.l[0], t:vbTip(D) + '\nClick: show the first country'});
+  for(const [x, d] of D.los) out.push({ic:'oorlog', cls:'war', n:d || null, dot:colorOf(x), c:x, t:cname(x) + ' is preparing a war against you' + (d ? ' (' + d + ' days left)' : '') + '\nClick: show the country'});
+  if(rustNog()) out.push({ic:'schild', cls:'ok', n:rustNog(), t:'Recovery time: for ' + rustNog() + ' more days nobody attacks you\nIf you attack, that ends'});
+  for(const x in G.wg || {}) if(G.wg[x] >= G.day && CN[x] && alive(x) && !atWar(me, x)) out.push({ic:'vrede', cls:'ok', dot:colorOf(x), c:x, t:'War goal against ' + cname(x) + ' is ready: valid for ' + Math.ceil(G.wg[x] - G.day) + ' more days\nClick: show the country'});
+  const mM = meterOf(me); if(mM >= 0.5) out.push({ic:'vlag', cls:'war', go:'info', t:'Your surrender meter is at ' + pct(mM) + '%: at 100% you must capitulate or fight on'});
   const oos = (UBY[me] || []).filter(u => SUP[u.loc] === 0);
-  if(oos.length) out.push({ic:'prov', cls:'warn', n:oos.length, ids:oos.map(u => u.id), t:oos.length + (oos.length === 1 ? ' divisie is' : ' divisies zijn') + ' afgesneden van de aanvoer: ze vechten op 65% en slijten\nKlik: selecteer ze'});
+  if(oos.length) out.push({ic:'prov', cls:'warn', n:oos.length, ids:oos.map(u => u.id), t:oos.length + (oos.length === 1 ? ' division is' : ' divisions are') + ' cut off from supply: fighting at 65% and wearing down\nClick: select them'});
   let crowd = 0, cp = null; for(const p in G.over2 || {}) if(G.over2[p] && G.ctrl[p] === me){ crowd++; cp ||= p; }
-  if(crowd) out.push({ic:'leger', cls:'warn', n:crowd, p:cp, t:'Te veel troepen in ' + crowd + (crowd === 1 ? ' provincie' : ' provincies') + ': meer dan de aanvoer aankan, ze slijten en herstellen niet\nKlik: toon de provincie'});
-  if(n.cp >= 95) out.push({ic:'bevel', cls:'ok', go:'spec', t:'Bevelpunten vol: gebruik een speciale actie (A)'});
+  if(crowd) out.push({ic:'leger', cls:'warn', n:crowd, p:cp, t:'Too many troops in ' + crowd + (crowd === 1 ? ' province' : ' provinces') + ': more than supply can handle, they wear down and don’t recover\nClick: show the province'});
+  if(n.cp >= 95) out.push({ic:'bevel', cls:'ok', go:'spec', t:'Command points full: use a special action (A)'});
   if(stratOn()) out.push(...stratAlerts());
   return out;
 }
@@ -180,18 +180,18 @@ function armyAct(a){
     if(s.length > 1) UI.sel = new Set(s.filter((_, i) => i % 2 === 0).map(u => u.id));
     return true;
   }
-  if(a === 'hold'){ const on = !us.every(u => u.hold); for(const u of us){ if(u.air) continue; u.hold = on; if(on){ u.path = []; u.att = null; u.prog = 0; u.g = null; u.man = false; } } toast(on ? 'Positie houden: de generaal laat deze divisies staan' : 'Deze divisies vallen weer onder de generaal', 'good', 'hud'); return true; }
+  if(a === 'hold'){ const on = !us.every(u => u.hold); for(const u of us){ if(u.air) continue; u.hold = on; if(on){ u.path = []; u.att = null; u.prog = 0; u.g = null; u.man = false; } } toast(on ? 'Hold position: the general leaves these divisions where they are' : 'These divisions are back under the general', 'good', 'hud'); return true; }
   if(a === 'center'){ fitSel(); return true; }
   if(a === 'selview'){
     const ids = []; for(const g of Object.values(GROUPS)) if(g.c === me && g.sx >= 0 && g.sx <= cw() && g.sy >= 0 && g.sy <= chh()) ids.push(...g.ids);
-    if(ids.length){ UI.sel = new Set(ids); UI.selAir = new Set(); UI.info = null; UI.target = null; toast(ids.length + (ids.length === 1 ? ' divisie' : ' divisies') + ' in beeld geselecteerd', 'good', 'sel'); }
-    else toast('Geen eigen divisies in beeld', '', 'hud');
+    if(ids.length){ UI.sel = new Set(ids); UI.selAir = new Set(); UI.info = null; UI.target = null; toast(ids.length + (ids.length === 1 ? ' division' : ' divisions') + ' on screen selected', 'good', 'sel'); }
+    else toast('None of your divisions on screen', '', 'hud');
     return true;
   }
   if(a === 'disband'){
     if(disbOk(us)){
       let n = act('weg', us.map(u => u.id)); if(n === 'net') n = us.length; clearSel(); UI.disb = null; overDirty = true;   // 'net': als gast online, de gastheer voert het zo uit
-      toast(n + (n === 1 ? ' divisie ontbonden' : ' divisies ontbonden'), '', 'hud');
+      toast(n + (n === 1 ? ' division disbanded' : ' divisions disbanded'), '', 'hud');
     } else if(us.length) UI.disb = {n:us.length, id:us[0].id, t:performance.now()};
     return true;
   }
@@ -206,18 +206,18 @@ function applyUiScale(){
 }
 function settingsH(){
   const sc = SET.ui || 1, chk = (attr, k, on, l, tip) => '<label' + (tip ? ' title="' + tip + '"' : '') + '><input type="checkbox" ' + attr + '="' + k + '"' + (on ? ' checked' : '') + '> ' + l + '</label>';
-  return '<div class="setrow">' + chk('data-set', 'sound', SET.sound, 'Geluid') + chk('data-set', 'music', SET.music, 'Muziek')
+  return '<div class="setrow">' + chk('data-set', 'sound', SET.sound, 'Sound') + chk('data-set', 'music', SET.music, 'Music')
     + '<label class="vol">Volume <input type="range" min="0" max="1" step="0.05" value="' + SET.vol + '" data-set="vol" aria-label="Volume"></label>'
-    + '</div><div class="gord"><span class="gl">Grootte van knoppen en tekst</span><span class="gsegs">' + [[0.9, 'Klein'], [1, 'Normaal'], [1.12, 'Groot']].map(([v, l]) => '<button class="gseg' + (sc === v ? ' on' : '') + '" data-ui="' + v + '">' + l + '</button>').join('') + '</span></div>'
-    + det('beeld', ic('oog') + 'Beeld', '<div class="setrow">' + chk('data-set', 'cb', SET.cb, 'Kleurenblind', 'Dikke grenzen en patronen op de kaart')
-    + chk('data-set2', 'land', SET.land !== false, 'Landschap', 'Akkers, bossen en bergen als je inzoomt')
-    + chk('data-set2', 'o3', SET.o3 !== false, '3D-figuren', 'Steden, troepen en schepen als figuren op de kaart')
-    + chk('data-set2', 'nato', SET.nato !== false, 'NAVO-tekens', 'Kaders met een kruis in plaats van plaatjes, zoals op een stafkaart')
-    + chk('data-set2', 'fx', SET.fx !== false, 'Effecten', 'Rijden, vechten en explosies op de kaart, confetti en schudden')
-    + chk('data-set2', 'fxmore', SET.fxmore === true, 'Extra effecten', 'Ook bij andere landen: golven, rook en sporen. Kost meer rekenkracht.')
-    + chk('data-set2', 'banner', SET.banner === true, 'Grote meldingen', 'Midden in beeld bij oorlog en verovering')
-    + chk('data-set2', 'tips', SET.tips !== false, 'Uitleg bij knoppen', 'Tekstballon bij aanwijzen of vasthouden') + '</div>')
-    + '<p class="help bron">Kaart: <a href="https://www.naturalearthdata.com" target="_blank" rel="noopener">Natural Earth</a> · steden: <a href="https://www.geonames.org" target="_blank" rel="noopener">GeoNames</a> (CC BY 4.0)</p>';   // de licentie van GeoNames vraagt om de naam
+    + '</div><div class="gord"><span class="gl">Size of buttons and text</span><span class="gsegs">' + [[0.9, 'Small'], [1, 'Normal'], [1.12, 'Large']].map(([v, l]) => '<button class="gseg' + (sc === v ? ' on' : '') + '" data-ui="' + v + '">' + l + '</button>').join('') + '</span></div>'
+    + det('beeld', ic('oog') + 'Display', '<div class="setrow">' + chk('data-set', 'cb', SET.cb, 'Colour blind', 'Thick borders and patterns on the map')
+    + chk('data-set2', 'land', SET.land !== false, 'Landscape', 'Fields, forests and mountains when you zoom in')
+    + chk('data-set2', 'o3', SET.o3 !== false, '3D figures', 'Cities, troops and ships as figures on the map')
+    + chk('data-set2', 'nato', SET.nato !== false, 'NATO symbols', 'Boxes with a cross instead of pictures, like on a staff map')
+    + chk('data-set2', 'fx', SET.fx !== false, 'Effects', 'Driving, fighting and explosions on the map, confetti and shaking')
+    + chk('data-set2', 'fxmore', SET.fxmore === true, 'Extra effects', 'Also in other countries: waves, smoke and trails. Uses more power.')
+    + chk('data-set2', 'banner', SET.banner === true, 'Big messages', 'Centre of the screen for war and conquest')
+    + chk('data-set2', 'tips', SET.tips !== false, 'Help on buttons', 'Tooltip on hover or long press') + '</div>')
+    + '<p class="help bron">Map: <a href="https://www.naturalearthdata.com" target="_blank" rel="noopener">Natural Earth</a> · cities: <a href="https://www.geonames.org" target="_blank" rel="noopener">GeoNames</a> (CC BY 4.0)</p>';   // de licentie van GeoNames vraagt om de naam
 }
 // wijzigingen in de instellingen; all = ook de bestaande sleutels (in het paneel doet de eigen luisteraar van het vel die al)
 function setChange(i, all){
@@ -230,17 +230,17 @@ function setChange(i, all){
   return true;
 }
 const KEYS = [
-  ['Spatie', 'Pauze / verder'], ['1 – 4', 'Snelheid'], ['Shift+1 … 9', 'Leger kiezen'], ['Klik op troepen', 'Die groep; nog een keer: het hele leger'], ['Klik op de kaart', 'Gekozen troepen gaan erheen of vallen aan'], ['Slepen', 'Een figuur naar zijn doel (rechtsklik kan ook)'], ['Shift+klik', 'Groep erbij kiezen'], ['Shift+slepen', 'Rechthoek om je troepen'],
-  ['T', 'Leger: aanval, kies het doel'], ['Enter', 'Leger: aanval nu starten'], ['F', 'Leger: verdedigen'], ['G', 'Generaal: wat doet hij voor je? Met een leger gekozen: hij neemt het over'], ['H', 'Leger: stop'], ['C', 'Kaart naar het leger'], ['N', 'Volgend gevecht'],
-  ['P', 'Troepen'], ['B', 'Opbouw'], ['A', 'Acties'], ['D', 'Diplomatie'], ['O', 'Overzicht'], ['L', 'Logboek'],
-  ['Home', 'Naar je eigen land'], ['Pijltjes', 'Kaart schuiven'], ['5 – 9', 'Kaartmodus'], ['M', 'Geluid aan / uit'], ['Esc', 'Sluiten, of het menu'], ['?', 'Dit overzicht']
+  ['Space', 'Pause / resume'], ['1 – 4', 'Speed'], ['Shift+1 … 9', 'Choose an army'], ['Click on troops', 'That group; once more: the whole army'], ['Click on the map', 'Selected troops move there or attack'], ['Drag', 'A figure to its target (right-click works too)'], ['Shift+click', 'Add a group'], ['Shift+drag', 'Box around your troops'],
+  ['T', 'Army: attack, choose the target'], ['Enter', 'Army: start the attack now'], ['F', 'Army: defend'], ['G', 'General: what does he do for you? With an army selected: he takes over'], ['H', 'Army: stop'], ['C', 'Map to the army'], ['N', 'Next battle'],
+  ['P', 'Troops'], ['B', 'Build'], ['A', 'Actions'], ['D', 'Diplomacy'], ['O', 'Overview'], ['L', 'Log'],
+  ['Home', 'To your own country'], ['Arrows', 'Move the map'], ['5 – 9', 'Map mode'], ['M', 'Sound on / off'], ['Esc', 'Close, or the menu'], ['?', 'This overview']
 ];
 const keysH = () => '<div class="kcols">' + [0, 1].map(col => '<div class="khelp">' + KEYS.filter(k => k[0] !== 'D' || document.querySelector('[data-sheet="dip"]')).filter((_, i, a) => (i < Math.ceil(a.length / 2)) === (col === 0)).map(([k, t]) => '<kbd>' + k + '</kbd><span>' + t + '</span>').join('') + '</div>').join('') + '</div>';
 function renderKeys(){
   const el = $('keys');
   if(!UI.keys){ el.hidden = true; el.innerHTML = ''; return; }
-  const how = UI.keys === 'how', X = '<button class="xclose" data-k="x" aria-label="Sluiten">×</button>';
-  el.innerHTML = '<div class="kpanel glass' + (how ? ' how' : '') + '">' + phead(how ? 'info' : 'toets', how ? 'Uitleg' : 'Sneltoetsen', X) + (how ? howH() + (isTouch ? '' : '<div class="foot"><button type="button" class="btn" data-k="keys">' + ic('toets') + 'Sneltoetsen</button></div>') : keysH()) + '</div>';
+  const how = UI.keys === 'how', X = '<button class="xclose" data-k="x" aria-label="Close">×</button>';
+  el.innerHTML = '<div class="kpanel glass' + (how ? ' how' : '') + '">' + phead(how ? 'info' : 'toets', how ? 'How to play' : 'Shortcuts', X) + (how ? howH() + (isTouch ? '' : '<div class="foot"><button type="button" class="btn" data-k="keys">' + ic('toets') + 'Shortcuts</button></div>') : keysH()) + '</div>';
   el.hidden = false;
 }
 $('keys').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if(e.target === $('keys') || b){ sfx('tap'); UI.keys = !!b && b.dataset.k === 'keys'; renderKeys(); } });
@@ -254,22 +254,22 @@ function hudSheet(el){
   let h;
   if(k === 'log'){
     const L = G.log || [], f = UI.logF || 'all', cnt = {all:L.length}; for(const e of L) cnt[e.t] = (cnt[e.t] || 0) + 1;
-    h = kop('boek', 'Logboek') + '<div class="gsegs logf">' + [['all', 'Alles']].concat(Object.keys(LOG_CAT).map(c => [c, LOG_CAT[c][0]])).map(([c, l]) => '<button class="gseg' + (f === c ? ' on' : '') + '" data-lf="' + c + '">' + l + '<i>' + (cnt[c] || 0) + '</i></button>').join('') + '</div>';
+    h = kop('boek', 'Log') + '<div class="gsegs logf">' + [['all', 'All']].concat(Object.keys(LOG_CAT).map(c => [c, LOG_CAT[c][0]])).map(([c, l]) => '<button class="gseg' + (f === c ? ' on' : '') + '" data-lf="' + c + '">' + l + '<i>' + (cnt[c] || 0) + '</i></button>').join('') + '</div>';
     const rows = []; let pd = -1;
     for(let i = L.length - 1; i >= 0 && rows.length < 120; i--){ const e = L[i]; if(f !== 'all' && e.t !== f) continue; rows.push(logRowH(e, i, e.d === pd)); pd = e.d; }
-    h += rows.length ? '<div class="logl">' + rows.join('') + '</div>' : '<div class="blk empty">' + ic('boek') + '<span>' + (L.length ? 'Geen meldingen van deze soort.' : 'Nog niets te melden. Oorlog en vrede, veroveringen, verliezen en productie komen hier te staan.') + '</span></div>';
-    h += '<div class="foot" style="align-items:center"><span class="mut" style="font-size:.78rem;flex:1 1 12rem">Klik een regel om er op de kaart heen te gaan.</span>' + (L.length ? '<button class="btn sm" data-h="logclr">' + ic('prul') + 'Wissen</button>' : '') + '</div>';
+    h += rows.length ? '<div class="logl">' + rows.join('') + '</div>' : '<div class="blk empty">' + ic('boek') + '<span>' + (L.length ? 'No messages of this kind.' : 'Nothing to report yet. War and peace, conquests, losses and production will appear here.') + '</span></div>';
+    h += '<div class="foot" style="align-items:center"><span class="mut" style="font-size:.78rem;flex:1 1 12rem">Click a line to go there on the map.</span>' + (L.length ? '<button class="btn sm" data-h="logclr">' + ic('prul') + 'Clear</button>' : '') + '</div>';
   } else {
     const hb = (a, icon, t, cls) => '<button class="btn' + (cls ? ' ' + cls : '') + '" data-h="' + a + '">' + ic(icon) + t + '</button>';
     h = kop('wiel', 'Menu') + '<div class="mgrid">'
-      + hb('resume', 'speel', 'Verder') + (stratOn() ? hb('ol', 'duo', 'Samen spelen', NET.rol ? 'pri' : '') : '') + (NET.rol === 'gast' ? '' : hb('save', 'schijf', 'Opslaan') + hb('export', 'pijl', 'Als bestand'))
-      + hb('keys', 'toets', 'Toetsen') + hb('intro', 'info', 'Uitleg')
-      + hb('home', 'huis', 'Mijn land') + hb('full', 'scherm', 'Schermvullend')
-      + (NET.rol === 'gast' ? '' : UI.confirm === 'new' ? hb('new', 'vlag', NET.rol ? 'Zeker? Je vriend valt weg' : 'Zeker?', 'war') : hb('new', 'vlag', 'Nieuw spel'))
-      + (UI.confirm === 'menu' ? hb('menu', 'deur', NET.rol === 'gast' ? 'Zeker?' : NET.rol ? 'Zeker? Je vriend valt weg' : 'Zeker? Spel is weg', 'war') : hb('menu', 'deur', 'Hoofdmenu')) + '</div>'
-      + (saveFailed ? '<p class="help warc" style="margin:.2rem 0 0">Opslaan lukt niet (opslag vol of geblokkeerd in privémodus). Ga je naar het hoofdmenu of sluit je dit venster, dan is dit spel weg.</p>'
-        : '<p class="help" style="margin:.2rem 0 0">' + (NET.rol === 'gast' ? 'Het spel wordt bij ' + esc(netNaam(1)) + ' opgeslagen.' : 'Je spel wordt vanzelf opgeslagen.') + '</p>')
-      + '<div class="sec">' + ic('wiel') + 'Instellingen</div>' + settingsH();
+      + hb('resume', 'speel', 'Resume') + (stratOn() ? hb('ol', 'duo', 'Play together', NET.rol ? 'pri' : '') : '') + (NET.rol === 'gast' ? '' : hb('save', 'schijf', 'Save') + hb('export', 'pijl', 'As a file'))
+      + hb('keys', 'toets', 'Keys') + hb('intro', 'info', 'How to play')
+      + hb('home', 'huis', 'My country') + hb('full', 'scherm', 'Full screen')
+      + (NET.rol === 'gast' ? '' : UI.confirm === 'new' ? hb('new', 'vlag', NET.rol ? 'Sure? Your friend drops out' : 'Sure?', 'war') : hb('new', 'vlag', 'New game'))
+      + (UI.confirm === 'menu' ? hb('menu', 'deur', NET.rol === 'gast' ? 'Sure?' : NET.rol ? 'Sure? Your friend drops out' : 'Sure? Game is lost', 'war') : hb('menu', 'deur', 'Main menu')) + '</div>'
+      + (saveFailed ? '<p class="help warc" style="margin:.2rem 0 0">Saving fails (storage full or blocked in private mode). If you go to the main menu or close this window, this game is lost.</p>'
+        : '<p class="help" style="margin:.2rem 0 0">' + (NET.rol === 'gast' ? 'The game is saved with ' + esc(netNaam(1)) + '.' : 'Your game is saved automatically.') + '</p>')
+      + '<div class="sec">' + ic('wiel') + 'Settings</div>' + settingsH();
   }
   if(h === sheetSig || drukt(el)) return true;
   sheetSig = h;
@@ -280,7 +280,7 @@ function hudSheet(el){
 function hudAct(a){
   if(a === 'logclr'){ G.log = []; newsSig = null; }
   else if(a === 'resume'){ UI.sheet = null; } else if(a === 'ol'){ UI.sheet = 'ol'; if(!NET.rol) netKan(); }
-  else if(a === 'save'){ if(autosave(true)) toast('Spel opgeslagen', 'good', 'hud'); }
+  else if(a === 'save'){ if(autosave(true)) toast('Game saved', 'good', 'hud'); }
   else if(a === 'export'){ exportGame(); }   // mislukt: autosave meldt het zelf, elke keer
   else if(a === 'keys'){ UI.keys = true; renderKeys(); }
   else if(a === 'intro'){ UI.keys = 'how'; renderKeys(); }
@@ -310,7 +310,7 @@ let menuSig = null, menuSave;   // menuSave: samenvatting van het opgeslagen spe
 function saveInfo(){
   if(menuSave !== undefined) return menuSave;
   const s = readSave(), g = s && s.G;
-  menuSave = g && g.v === 5 && g.player && !g.over && MAPS[s.map] ? {c:g.player, day:g.day, map:s.map, diff:g.diff, name:((CACHE[s.map] && CACHE[s.map].countries[g.player]) || {}).name || s.name || fxeNames()[s.map + ':' + g.player] || g.player.toUpperCase()} : null;
+  menuSave = g && g.v === 5 && g.player && !g.over && MAPS[s.map] ? {c:g.player, day:g.day, map:s.map, diff:g.diff, name:((CACHE[s.map] && CACHE[s.map].countries[g.player]) || {}).name || g.en && s.name || fxeNames()[s.map + ':' + g.player] || g.player.toUpperCase()} : null;
   return menuSave;
 }
 function bestList(){
@@ -319,38 +319,38 @@ function bestList(){
 }
 const mbig = (k, pic, t, sub, cls) => '<button type="button" class="mb' + (cls ? ' ' + cls : '') + '" data-m="' + k + '">' + pic + '<span><b>' + t + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</span></button>';
 const mtil = (k, icon, t, tip, n, cls) => '<button type="button" class="mti' + (cls ? ' ' + cls : '') + '" data-m="' + k + '" title="' + esc(tip) + '">' + ic(icon) + '<small>' + t + '</small>' + (n ? '<em>' + n + '</em>' : '') + '</button>';
-const HOW_ALL = [['vrede', '<b>Oorlog</b>: rechtvaardig hem eerst (30 dagen), dan zijn je buren half zo boos.'], ['verbond', '<b>Coalitie</b>: wie hard groeit maakt buren bang. Samen vormen ze een coalitie: val je er één aan, dan helpen de anderen. Een verdrag met een lid haalt dat land eruit.']];
+const HOW_ALL = [['vrede', '<b>War</b>: justify it first (30 days), then your neighbours are half as angry.'], ['verbond', '<b>Coalition</b>: growing fast scares your neighbours. Together they form a coalition: attack one and the others help. A treaty with a member takes that country out.']];
 const howH = () => '<div class="rules">' + CMD_HOW.concat(HOW_ALL).map(([i, t]) => '<p>' + ic(i) + '<span>' + t + '</span></p>').join('') + '</div>';
 function renderMenu(mode){
   const el = $('menu');
   if(mode !== 'menu'){ if(!el.hidden){ el.hidden = true; menuSig = null; menuSave = undefined; } return; }
-  const pg = UI.menuPage || 'main', back = '<div class="foot"><button class="btn" data-m="main">' + ic('deur') + 'Terug</button></div>';
-  const X = '<button class="xclose" data-m="main" aria-label="Terug naar het hoofdmenu" title="Terug (Esc)">×</button>';
-  let h = '<div class="mhead">' + LOGO('mlg') + '<div class="mt"><b>Vesting Europa</b><span>Grand strategy · 1936</span><small class="mpromise" title="Geen aankopen. Je spel blijft op dit apparaat">Gratis · geen account · geen advertenties</small></div></div><div class="mpanel glass">';
+  const pg = UI.menuPage || 'main', back = '<div class="foot"><button class="btn" data-m="main">' + ic('deur') + 'Back</button></div>';
+  const X = '<button class="xclose" data-m="main" aria-label="Back to the main menu" title="Back (Esc)">×</button>';
+  let h = '<div class="mhead">' + LOGO('mlg') + '<div class="mt"><b>Iron Meridian</b><span>Grand strategy · 1936</span><small class="mpromise" title="No purchases. Your game stays on this device">Free · no account · no ads</small></div></div><div class="mpanel glass">';
   if(pg === 'rec'){
     const bests = bestList(), a = achGet(), got = ACH.filter(z => a[z.id]).length;
     let nd = 0; try{ nd = Object.keys(JSON.parse(localStorage.getItem('ve_daily') || '{}')).length; }catch(e){}
-    h += phead('beker', 'Records', X) + '<div class="mpage"><div class="sec">' + ic('medaille') + 'Beste scores<span class="sr">' + bests.length + (bests.length === 1 ? ' land' : ' landen') + '</span></div>'
+    h += phead('beker', 'Records', X) + '<div class="mpage"><div class="sec">' + ic('medaille') + 'Best scores<span class="sr">' + bests.length + (bests.length === 1 ? ' country' : ' countries') + '</span></div>'
       + (bests.length ? bests.slice(0, 8).map((b, i) => '<div class="rrow"><span class="num">' + (i + 1) + '</span><span class="wn">' + esc(b.name) + ' <span class="mut">· ' + MAPS[b.m].name + '</span></span><span class="medal m-' + rankOf(b.s).split(' ')[0].toLowerCase() + '" title="' + rankOf(b.s) + '">' + ic('medaille') + '<b>' + b.s + '</b></span></div>').join('')
-        : '<div class="empty">' + ic('info') + '<span>Nog geen scores. Na een overwinning of capitulatie staat je beste score per land hier.</span></div>')
-      + '<div class="sec">' + ic('tijd') + 'Uitdagingen van de dag<span class="sr">' + nd + ' voltooid</span></div>'
-      + '<div class="sec">' + ic('ster') + 'Onderscheidingen<span class="sr">' + got + '/' + ACH.length + '</span></div><div class="achs">'
+        : '<div class="empty">' + ic('info') + '<span>No scores yet. After a victory or capitulation your best score per country appears here.</span></div>')
+      + '<div class="sec">' + ic('tijd') + 'Daily challenges<span class="sr">' + nd + ' completed</span></div><div class="sec">'
+      + '<div class="sec">' + ic('ster') + 'Achievements<span class="sr">' + got + '/' + ACH.length + '</span></div><div class="achs">'
       + ACH.map(z => '<div class="arow2' + (a[z.id] ? ' got' : '') + '">' + ic(z.ic) + '<span><b>' + z.t + '</b><small>' + z.d + (a[z.id] ? ' · ' + a[z.id] : '') + '</small></span></div>').join('') + '</div></div>' + back;
   } else if(pg === 'set'){
-    h += phead('wiel', 'Instellingen', X) + settingsH() + '<div class="foot"><button class="btn" data-m="main">' + ic('deur') + 'Terug</button><button class="btn" data-m="full">' + ic('scherm') + 'Volledig scherm</button></div>';
+    h += phead('wiel', 'Settings', X) + settingsH() + '<div class="foot"><button class="btn" data-m="main">' + ic('deur') + 'Back</button><button class="btn" data-m="full">' + ic('scherm') + 'Full screen</button></div>';
   } else if(pg === 'how'){
-    h += phead('info', 'Uitleg', X) + howH()
-      + '<div class="foot"><button class="btn" data-m="main">' + ic('deur') + 'Terug</button><button class="btn" data-m="keys">' + ic('toets') + 'Sneltoetsen</button></div>';
+    h += phead('info', 'How to play', X) + howH()
+      + '<div class="foot"><button class="btn" data-m="main">' + ic('deur') + 'Back</button><button class="btn" data-m="keys">' + ic('toets') + 'Shortcuts</button></div>';
   } else if(pg === 'online'){ h += olMenuH(X, back);
   } else {
     const sv = saveInfo(), dl = dailyOf(), dd = dailyDone(), a = achGet(), got = ACH.filter(z => a[z.id]).length, bests = bestList();
     figInit();
-    h += '<nav class="mbtns" aria-label="Hoofdmenu">'
-      + (sv ? mbig('resume', '<span class="hflag big" style="--c:' + (sv.map === MAPNAME && CN[sv.c] ? colorOf(sv.c) : 'var(--accent)') + '"></span>', 'Doorgaan', esc(sv.name) + ' · ' + fmtDate(sv.day) + ' · ' + (DIFF[sv.diff] || DIFF[1]).name, 'pri') : '')
-      + mbig('new', figH('tank'), 'Nieuw spel', '', sv ? '' : 'pri') + mbig('online', figH('wereld'), 'Online', 'Samen spelen met een code')
-      + '</nav><div class="mtis">' + mtil('daily', dd ? 'check' : 'tijd', 'Uitdaging', 'Uitdaging van vandaag: ' + dl.name + ' · ' + MAPS[dl.map].name + ' · ' + DIFF[dl.diff].name + (dd ? ' · voltooid' : ''), '', dd ? 'done' : '')
-      + mtil('rec', 'beker', 'Records', got + ' van ' + ACH.length + ' onderscheidingen' + (bests.length ? ' · beste score ' + bests[0].s : ''), got || '')
-      + mtil('file', 'schijf', 'Laden', 'Een spel laden dat je als bestand hebt bewaard') + mtil('set', 'wiel', 'Opties', 'Geluid, muziek, weergave en speelstijl') + mtil('how', 'info', 'Uitleg', 'De regels in het kort en alle sneltoetsen') + '</div>';
+    h += '<nav class="mbtns" aria-label="Main menu">'
+      + (sv ? mbig('resume', '<span class="hflag big" style="--c:' + (sv.map === MAPNAME && CN[sv.c] ? colorOf(sv.c) : 'var(--accent)') + '"></span>', 'Continue', esc(sv.name) + ' · ' + fmtDate(sv.day) + ' · ' + (DIFF[sv.diff] || DIFF[1]).name, 'pri') : '')
+      + mbig('new', figH('tank'), 'New game', '', sv ? '' : 'pri') + mbig('online', figH('wereld'), 'Online', 'Play together with a code')
+      + '</nav><div class="mtis">' + mtil('daily', dd ? 'check' : 'tijd', 'Challenge', 'Today’s challenge: ' + dl.name + ' · ' + MAPS[dl.map].name + ' · ' + DIFF[dl.diff].name + (dd ? ' · completed' : ''), '', dd ? 'done' : '')
+      + mtil('rec', 'beker', 'Records', got + ' of ' + ACH.length + ' achievements' + (bests.length ? ' · best score ' + bests[0].s : ''), got || '')
+      + mtil('file', 'schijf', 'Load', 'Load a game you saved as a file') + mtil('set', 'wiel', 'Options', 'Sound, music and display') + mtil('how', 'info', 'How to play', 'The rules in short and all shortcuts') + '</div>';
   }
   h += '</div>';
   if(h === menuSig || drukt(el)) return;
@@ -386,8 +386,8 @@ $('menu').addEventListener('change', e => { const i = e.target.closest('[data-se
 function pickExtraH(){
   if(UI.dailyKey) return '';
   const R = (t, tip, k, L) => '<div class="gord"><span class="gl" title="' + tip + '">' + t + '</span><span class="gsegs">' + [-1, 0, 1].map(v => '<button type="button" class="gseg' + (UI.opt[k] === v ? ' on' : '') + '" data-po="' + k + ':' + v + '">' + L[v] + '</button>').join('') + '</span></div>';
-  return R('Voordeel', 'Bovenop het niveau: jouw productie, legerlimiet en gevechtskracht', 'help', OPT_HELP) + R('Tegenstand', 'Productie van de computerlanden', 'ai', OPT_AI)
-    + (UI.opt.help > 0 || UI.opt.ai < 0 ? '<p class="help mut">Zo telt je score niet voor de records.</p>' : '');
+  return R('Advantage', 'On top of the level: your production, army limit and combat strength', 'help', OPT_HELP) + R('Opposition', 'Production of the computer countries', 'ai', OPT_AI)
+    + (UI.opt.help > 0 || UI.opt.ai < 0 ? '<p class="help mut">Like this your score does not count for the records.</p>' : '');
 }
 let pickSig = null, RANKC = null, pickFitted = null;
 function powRank(){
@@ -403,7 +403,7 @@ const startWings = c => { const f = CN[c].f; return Math.min(6, Math.floor(f/3))
 function pickNbrs(c){ const s = new Set(); for(const p of PIDS) if(ownerNow(p) === c) for(const n of ADJ[p]){ const o = ownerNow(n); if(o !== c && !LONG.has(ek(p, n))) s.add(o); } return [...s].sort((a, b) => CN[b].f - CN[a].f); }
 // rangstrepen: niveau 1 tot 4
 const CHV = n => '<svg class="chv" viewBox="0 0 24 24" aria-hidden="true">' + Array.from({length:n}, (_, i) => '<path d="M4.5 ' + (12 + 2.6 + (n - 1)*2.6 - i*5.2) + 'l7.5-5 7.5 5"/>').join('') + '</svg>';
-const LV_CMD = ['De generaal wint bijna alles zelf', 'Kleine oorlogen wint de generaal, grote win jij', 'Sterkere vijanden: jouw plannen maken het verschil', 'De generaal houdt alleen stand: aanvallen doe jij'];
+const LV_CMD = ['The general wins almost everything on his own', 'The general wins small wars, you win the big ones', 'Stronger enemies: your plans make the difference', 'The general only holds the line: attacking is up to you'];
 // drie aanraders: het sterkste land dat op dit niveau makkelijk, gemiddeld en moeilijk is
 let AANR = null;
 function aanraders(){
@@ -424,25 +424,25 @@ function renderPick(mode){
   const S = (icon, v, tip) => '<span title="' + tip + '">' + ic(icon) + '<b>' + v + '</b></span>', sg = (on, attr, t, tip) => '<button type="button" class="gseg' + (on ? ' on' : '') + '" aria-pressed="' + on + '" ' + attr + (tip ? ' title="' + tip + '"' : '') + '>' + t + '</button>';
   let h;
   if(!c){
-    h = '<div class="pkh">' + ic('vlag') + '<span class="hn"><b>Kies je land</b><small>Tik op de kaart, of kies er een</small></span>' + X('back', 'Terug naar het hoofdmenu') + '</div><div class="recs">'
-      + aanraders().map((x, i) => x ? '<button type="button" class="rec" data-pc="' + x + '"><span class="hflag big" style="--c:' + colorOf(x) + '"></span><b>' + esc(cname(x)) + '</b><small>' + dot(i) + ['Makkelijk', 'Gemiddeld', 'Uitdaging'][i] + '</small></button>' : '').join('') + '</div>';
+    h = '<div class="pkh">' + ic('vlag') + '<span class="hn"><b>Choose your country</b><small>Tap the map, or pick one</small></span>' + X('back', 'Back to the main menu') + '</div><div class="recs">'
+      + aanraders().map((x, i) => x ? '<button type="button" class="rec" data-pc="' + x + '"><span class="hflag big" style="--c:' + colorOf(x) + '"></span><b>' + esc(cname(x)) + '</b><small>' + dot(i) + ['Easy', 'Medium', 'Challenge'][i] + '</small></button>' : '').join('') + '</div>';
   } else {
-    const rk = R.i[c] + 1, N = CIDS.length, chn = chanceOf(c, UI.diff), best = bestOf(MAPNAME, c, UI.dailyKey ? 1936 : UI.year), tier = rk <= Math.max(5, Math.round(N * 0.12)) ? 'Grootmacht' : rk <= Math.round(N * 0.4) ? 'Middelgroot' : 'Klein land';
-    h = '<div class="pkh"><span class="hflag big" style="--c:' + colorOf(c) + '"></span><span class="hn"><b>' + esc(cname(c)) + '</b><small title="' + esc('Kans: ' + chn.lab + '. ' + chn.why) + '">' + dot(chn.k) + chn.lab + ' · ' + tier + '</small></span>' + X('none', 'Ander land kiezen') + '</div>'
-      + '<div class="pst">' + S('prov', CPROV[c].length, 'Provincies') + S('fab', fabs(c), 'Fabrieken') + S('leger', startDivs(c), 'Divisies') + S('fi', startWings(c), 'Eskaders') + (best ? S('medaille', best, 'Je record met dit land: ' + rankOf(best)) : '') + '</div>'
-      + (daily ? '<div class="alert own">' + ic('tijd') + '<span><b>Uitdaging van vandaag</b> · ' + DIFF[dl.diff].name + '</span></div>' : '');
+    const rk = R.i[c] + 1, N = CIDS.length, chn = chanceOf(c, UI.diff), best = bestOf(MAPNAME, c, UI.dailyKey ? 1936 : UI.year), tier = rk <= Math.max(5, Math.round(N * 0.12)) ? 'Great power' : rk <= Math.round(N * 0.4) ? 'Medium power' : 'Small country';
+    h = '<div class="pkh"><span class="hflag big" style="--c:' + colorOf(c) + '"></span><span class="hn"><b>' + esc(cname(c)) + '</b><small title="' + esc('Odds: ' + chn.lab + '. ' + chn.why) + '">' + dot(chn.k) + chn.lab + ' · ' + tier + '</small></span>' + X('none', 'Choose another country') + '</div>'
+      + '<div class="pst">' + S('prov', CPROV[c].length, 'Provinces') + S('fab', fabs(c), 'Factories') + S('leger', startDivs(c), 'Divisions') + S('fi', startWings(c), 'Wings') + (best ? S('medaille', best, 'Your record with this country: ' + rankOf(best)) : '') + '</div>'
+      + (daily ? '<div class="alert own">' + ic('tijd') + '<span><b>Today’s challenge</b> · ' + DIFF[dl.diff].name + '</span></div>' : '');
   }
-  h += (OL.straks ? '<div class="alert own">' + ic('duo') + '<span><b>Samen spelen</b> · je krijgt een code zodra het spel begint</span></div>' : '')
-    + '<div class="nvs" role="group" aria-label="Niveau">' + DIFF.map((d, i) => '<button type="button" class="nv l' + i + (UI.diff === i ? ' on' : '') + '" data-pd="' + i + '" aria-pressed="' + (UI.diff === i) + '" title="' + esc(d.desc) + '">' + CHV(i + 1) + '<small>' + d.name + '</small></button>').join('') + '</div>'
+  h += (OL.straks ? '<div class="alert own">' + ic('duo') + '<span><b>Play together</b> · you get a code as soon as the game starts</span></div>' : '')
+    + '<div class="nvs" role="group" aria-label="Level">' + DIFF.map((d, i) => '<button type="button" class="nv l' + i + (UI.diff === i ? ' on' : '') + '" data-pd="' + i + '" aria-pressed="' + (UI.diff === i) + '" title="' + esc(d.desc) + '">' + CHV(i + 1) + '<small>' + d.name + '</small></button>').join('') + '</div>'
     + '<p class="nvt">' + LV_CMD[UI.diff] + '</p>'
-    + '<div class="pmap"><span class="gsegs">' + Object.keys(MAPS).map(m => sg(MAPNAME === m, 'data-pm="' + m + '"', MAPS[m].name)).join('') + '</span>' + (MAPNAME === 'europe' && !UI.dailyKey ? '<span class="gsegs">' + [1936, 1939].map(y => sg(UI.year === y, 'data-py="' + y + '"', y, y === 1939 ? 'Na de Anschluss, München en de inname van Albanië (grenzen bij benadering)' : '')).join('') + '</span>' : '')
-    + '<button type="button" class="gseg more' + (UI.pkMore ? ' on' : '') + '" data-pk="meer" aria-expanded="' + !!UI.pkMore + '">' + ic('wiel') + 'Meer</button></div>';
+    + '<div class="pmap"><span class="gsegs">' + Object.keys(MAPS).map(m => sg(MAPNAME === m, 'data-pm="' + m + '"', MAPS[m].name)).join('') + '</span>' + (MAPNAME === 'europe' && !UI.dailyKey ? '<span class="gsegs">' + [1936, 1939].map(y => sg(UI.year === y, 'data-py="' + y + '"', y, y === 1939 ? 'After the Anschluss, Munich and the annexation of Albania (approximate borders)' : '')).join('') + '</span>' : '')
+    + '<button type="button" class="gseg more' + (UI.pkMore ? ' on' : '') + '" data-pk="meer" aria-expanded="' + !!UI.pkMore + '">' + ic('wiel') + 'More</button></div>';
   if(UI.pkMore){
     const nb = c ? pickNbrs(c) : [], f0 = c ? CN[c].f : 0, rel = x => CN[x].f > f0 * 1.25 ? 2 : CN[x].f < f0 * 0.8 ? 0 : 1;
     h += '<div class="pmo">' + pickExtraH() + ''
-      + (nb.length ? '<div class="pnb" title="Groen: zwakker dan jij. Rood: sterker">' + nb.slice(0, 12).map(x => '<button type="button" class="pkc" data-pc="' + x + '">' + dot(rel(x)) + '<span class="wn">' + esc(cname(x)) + '</span></button>').join('') + '</div>' : '') + (c ? '<div class="pkinfo">' + pickInfoH(c, UI.diff) + '</div>' : '') + '<p class="help pdesc">' + esc(DIFF[UI.diff].name + ': ' + DIFF[UI.diff].desc) + '</p></div>';
+      + (nb.length ? '<div class="pnb" title="Green: weaker than you. Red: stronger">' + nb.slice(0, 12).map(x => '<button type="button" class="pkc" data-pc="' + x + '">' + dot(rel(x)) + '<span class="wn">' + esc(cname(x)) + '</span></button>').join('') + '</div>' : '') + (c ? '<div class="pkinfo">' + pickInfoH(c, UI.diff) + '</div>' : '') + '<p class="help pdesc">' + esc(DIFF[UI.diff].name + ': ' + DIFF[UI.diff].desc) + '</p></div>';
   }
-  h += c ? '<button type="button" class="btn pri wide pgo" data-pk="start">' + ic('speel') + 'Speel</button>' : '<div class="foot"><button type="button" class="btn sm" data-pk="rnd" title="Een willekeurig land">' + ic('doel') + 'Verras me</button><button type="button" class="btn sm" data-pk="daily" title="Elke dag hetzelfde land en niveau voor iedereen">' + ic('tijd') + 'Uitdaging</button></div>';
+  h += c ? '<button type="button" class="btn pri wide pgo" data-pk="start">' + ic('speel') + 'Play</button>' : '<div class="foot"><button type="button" class="btn sm" data-pk="rnd" title="A random country">' + ic('doel') + 'Surprise me</button><button type="button" class="btn sm" data-pk="daily" title="Every day the same country and level for everyone">' + ic('tijd') + 'Challenge</button></div>';
   if(h === pickSig || drukt(el)) return;
   const keep = pickSig !== null && el.dataset.c === (c || '');
   pickSig = h; const top = el.scrollTop; el.innerHTML = h; el.hidden = false; el.dataset.c = c || ''; el.scrollTop = keep ? top : 0;
@@ -507,7 +507,7 @@ function renderHud(){
   const mode = hudMode(), b = document.body, v = $('veil');
   if(b.dataset.mode !== mode) b.dataset.mode = mode;
   if(mode !== lastMode){ if((mode === 'menu' || mode === 'pick') && !UI.pick) homeFit(mode, lastMode === 'load' || lastMode === undefined); lastMode = mode; }
-  if(mode === 'load'){ if(!v.classList.contains('on') || v.classList.contains('thru')){ v.querySelector('b').textContent = 'Vesting Europa'; $('veilT').textContent = 'Kaart laden…'; v.classList.remove('thru'); v.classList.add('on'); } }
+  if(mode === 'load'){ if(!v.classList.contains('on') || v.classList.contains('thru')){ v.querySelector('b').textContent = 'Iron Meridian'; $('veilT').textContent = 'Loading map…'; v.classList.remove('thru'); v.classList.add('on'); } }
   else if(performance.now() >= veilHold) v.classList.remove('on');
   const paused = !!(G && G.paused && !G.over), ptag = paused && !cardBlock() && !UI.winShown;
   b.classList.toggle('paused', paused); b.classList.toggle('ptag', ptag); b.classList.toggle('has-sheet', !!(G && UI.sheet && !G.over));
@@ -522,12 +522,13 @@ function renderHud(){
   }
   if(G){
     if(G !== hudG){ hudG = G; TREND = []; UI.logSeen = G.logN || 0; UI.logF = 'all'; UI.tabI = -1; natSig = ''; newsSig = ''; alSig = null; }
-    const me = G.player, h = '<span class="hflag" style="--c:' + colorOf(me) + '"></span><span class="hn"><b>' + esc(cname(me)) + '</b><small>' + DIFF[G.diff].name + (G.assisted ? ' (eigen spel)' : '') + ' · ' + MAPS[MAPNAME].name + '</small></span>';
-    if(h !== natSig){ natSig = h; $('hudNat').innerHTML = h; $('hudNat').title = 'Overzicht van ' + cname(me) + ' (O)'; }
+    const me = G.player, h = '<span class="hflag" style="--c:' + colorOf(me) + '"></span><span class="hn"><b>' + esc(cname(me)) + '</b><small>' + DIFF[G.diff].name + (G.assisted ? ' (own game)' : '') + ' · ' + MAPS[MAPNAME].name + '</small></span>';
+    if(h !== natSig){ natSig = h; $('hudNat').innerHTML = h; $('hudNat').title = 'Overview of ' + cname(me) + ' (O)'; }
     if(!G.over){ trendTick(); renderNews(); }
     if(UI.sheet === 'log') UI.logSeen = G.logN || 0;
     const un = (G.logN || 0) - (UI.logSeen || 0), bd = $('logBadge'), bt = un > 9 ? '9+' : '' + un;
     bd.hidden = un <= 0; if(bd.textContent !== bt) bd.textContent = bt;
+    const nd = aanbod().length, db = $('dipBadge'); db.hidden = !nd; if(db.textContent !== '' + nd) db.textContent = nd;
   } else hudG = null;
   renderAlerts(); renderMenu(mode); renderPick(mode);
 }
@@ -539,12 +540,12 @@ function stripClick(act){ const b = $('strip').querySelector('[data-act="' + act
 // Tab: naar het volgende gevecht; zijn er geen gevechten, dan langs het front
 function nextFront(dir){
   const me = G.player;
-  let ps = [...new Set((G.battles || []).filter(b => b.att === me || b.def === me).map(b => b.t))], what = 'Gevecht bij ';
+  let ps = [...new Set((G.battles || []).filter(b => b.att === me || b.def === me).map(b => b.t))], what = 'Battle at ';
   if(!ps.length){
     const fr = owned(me).filter(p => ADJ[p].some(n => G.ctrl[n] !== me && atWar(me, G.ctrl[n]))), stp = Math.max(1, Math.ceil(fr.length / 8));
-    ps = fr.filter((_, i) => i % stp === 0); what = 'Front bij ';
+    ps = fr.filter((_, i) => i % stp === 0); what = 'Front at ';
   }
-  if(!ps.length){ toast('Geen gevechten en geen front: je bent nergens in oorlog', '', 'hud'); return; }
+  if(!ps.length){ toast('No battles and no front: you are not at war anywhere', '', 'hud'); return; }
   UI.tabI = ((((UI.tabI ?? -1) + dir) % ps.length) + ps.length) % ps.length;
   const p = ps[UI.tabI]; jumpTo(p);
   toast(what + plek(p) + ' (' + (UI.tabI + 1) + '/' + ps.length + ')', '', 'hud');
@@ -582,7 +583,7 @@ function hudKey(e){
     else if(!cardBlock() && !UI.winShown) UI.sheet = 'set';
     sheetSig = ''; stripSig = null; renderAll();
   }
-  else if(lk === 'm'){ const on = !(SET.sound || SET.music); setSound(on); setMusic(on); sheetSig = ''; toast(on ? 'Geluid aan' : 'Geluid uit', '', 'mute'); }
+  else if(lk === 'm'){ const on = !(SET.sound || SET.music); setSound(on); setMusic(on); sheetSig = ''; toast(on ? 'Sound on' : 'Sound off', '', 'mute'); }
   else if(HKEY[lk] && !(lk === 'g' && UI.sel.size)){
     const s = HKEY[lk]; if(!document.querySelector('#bar [data-sheet="' + s + '"]')) return;
     sfx('tap'); UI.sheet = UI.sheet === s ? null : s; UI.target = null; UI.armAct = null; sheetSig = ''; renderAll();
@@ -644,18 +645,18 @@ if(isTouch){   // aanraakscherm: een knop even vasthouden laat de uitleg zien (e
   const hud = $('hud'), ck = $('clock'), HKL = {auto:'G', prod:'P', build:'B', spec:'A', dip:'D', info:'O', log:'L', set:'Esc'};
   hud.insertBefore($('status'), $('news')); hud.insertBefore($('warBtn'), $('news'));
   ck.prepend($('playBtn')); ck.append($('speedBtn')); ck.append($('date'));
-  $('speedBtn').insertAdjacentHTML('afterend', '<span id="spds" role="group" aria-label="Snelheid">' + [1, 2, 3, 4].map(v => '<button type="button" data-spd="' + v + '" title="Snelheid ' + v + ' (' + v + ')">' + v + '×</button>').join('') + '</span>');
+  $('speedBtn').insertAdjacentHTML('afterend', '<span id="spds" role="group" aria-label="Speed">' + [1, 2, 3, 4].map(v => '<button type="button" data-spd="' + v + '" title="Speed ' + v + ' (' + v + ')">' + v + '×</button>').join('') + '</span>');
   $('spds').addEventListener('click', e => { const b = e.target.closest('[data-spd]'); if(b) setSpeed(+b.dataset.spd); });
   $('dock').prepend($('pausetag'));
   // twee eigen knoppen achteraan in de knoppenbalk: Logboek en Menu (hier aangemaakt, zodat de HTML van de balk ongemoeid blijft)
-  $('bar').insertAdjacentHTML('beforeend', '<button class="ib wl" data-sheet="log" type="button" aria-label="Logboek"><svg class="ic" viewBox="0 0 24 24"><path fill="currentColor" d="M5 2.5h12.5A1.5 1.5 0 0 1 19 4v14.5H6.6a1.1 1.1 0 0 0 0 2.2H19V22H6.4A2.9 2.9 0 0 1 3.5 19.1V4A1.5 1.5 0 0 1 5 2.5z"/><path class="icd" d="M7.5 6h8v1.6h-8zM7.5 9.4h8V11h-8z"/></svg><span class="lbl">Logboek</span><i class="badge" id="logBadge" hidden></i></button>'
-    + '<button class="ib wl" data-sheet="set" type="button" aria-label="Menu en instellingen"><svg class="ic" viewBox="0 0 24 24"><path fill="currentColor" d="M10.4 1.6h3.2l.5 2.6 1.9.8 2.2-1.5 2.3 2.3-1.5 2.2.8 1.9 2.6.5v3.2l-2.6.5-.8 1.9 1.5 2.2-2.3 2.3-2.2-1.5-1.9.8-.5 2.6h-3.2l-.5-2.6-1.9-.8-2.2 1.5-2.3-2.3 1.5-2.2-.8-1.9-2.6-.5v-3.2l2.6-.5.8-1.9-1.5-2.2 2.3-2.3 2.2 1.5 1.9-.8z"/><path class="icd" d="M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 1 0 0-6.8z"/></svg><span class="lbl">Menu</span></button>');
+  $('bar').insertAdjacentHTML('beforeend', '<button class="ib wl" data-sheet="log" type="button" aria-label="Log"><svg class="ic" viewBox="0 0 24 24"><path fill="currentColor" d="M5 2.5h12.5A1.5 1.5 0 0 1 19 4v14.5H6.6a1.1 1.1 0 0 0 0 2.2H19V22H6.4A2.9 2.9 0 0 1 3.5 19.1V4A1.5 1.5 0 0 1 5 2.5z"/><path class="icd" d="M7.5 6h8v1.6h-8zM7.5 9.4h8V11h-8z"/></svg><span class="lbl">Log</span><i class="badge" id="logBadge" hidden></i></button>'
+    + '<button class="ib wl" data-sheet="set" type="button" aria-label="Menu and settings"><svg class="ic" viewBox="0 0 24 24"><path fill="currentColor" d="M10.4 1.6h3.2l.5 2.6 1.9.8 2.2-1.5 2.3 2.3-1.5 2.2.8 1.9 2.6.5v3.2l-2.6.5-.8 1.9 1.5 2.2-2.3 2.3-2.2-1.5-1.9.8-.5 2.6h-3.2l-.5-2.6-1.9-.8-2.2 1.5-2.3-2.3 1.5-2.2-.8-1.9-2.6-.5v-3.2l2.6-.5.8-1.9-1.5-2.2 2.3-2.3 2.2 1.5 1.9-.8z"/><path class="icd" d="M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 1 0 0-6.8z"/></svg><span class="lbl">Menu</span></button>');
   for(const k of ['log', 'set']) document.querySelector('#bar [data-sheet="' + k + '"]').addEventListener('click', () => { if(!G) return; UI.sheet = UI.sheet === k ? null : k; UI.target = null; sheetSig = ''; renderAll(); });
   for(const b of document.querySelectorAll('#bar [data-sheet]')){
     const k = HKL[b.dataset.sheet]; if(!k) continue;
     b.insertAdjacentHTML('beforeend', '<kbd class="hk">' + k + '</kbd>'); b.title = (b.getAttribute('aria-label') || '') + ' (' + k + ')';
   }
-  $('speedBtn').title = 'Snelheid: tik voor sneller';
+  $('speedBtn').title = 'Speed: tap to go faster';
   $('hudNat').addEventListener('click', () => { if(!G) return; UI.sheet = UI.sheet === 'info' ? null : 'info'; sheetSig = ''; renderAll(); });
   $('news').addEventListener('click', () => { if(!G || G.over) return; UI.sheet = UI.sheet === 'log' ? null : 'log'; sheetSig = ''; renderAll(); });
   $('pausetag').addEventListener('click', () => { sfx('tap'); togglePause(); renderAll(); });

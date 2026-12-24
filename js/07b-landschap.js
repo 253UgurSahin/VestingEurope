@@ -77,7 +77,7 @@ function lsStart(){
     LS.g = g; lsBouw(g); LS.stand = 2;
     c.addEventListener('webglcontextlost', e => { e.preventDefault(); LS.stand = -1; LS.g = null; });   // de tegels die er al zijn blijven staan
     c.addEventListener('webglcontextrestored', () => { LS.weg = (LS.weg || 0) + 1; if(LS.weg > 2) return; try{ LS.g = c.getContext('webgl2'); lsBouw(LS.g); LS.kaart = null; LS.stand = 2; baseDirty = true; }catch(e){ LS.stand = -1; } });
-  }catch(e){ LS.stand = -1; console.warn('[Vesting Europa] geen landschap:', e); }
+  }catch(e){ LS.stand = -1; console.warn('[Iron Meridian] no landscape:', e); }
 }
 function lsBouw(g){
   const vs = `#version 300 es

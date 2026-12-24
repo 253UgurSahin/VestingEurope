@@ -1,4 +1,4 @@
-# Vesting Europa: instellingen voor Apache (de meeste shared hosting). Werkt ook in een submap.
+# Iron Meridian: instellingen voor Apache (de meeste shared hosting). Werkt ook in een submap.
 # Alles is optioneel: zonder deze regels werkt het spel ook, alleen trager en zonder extra beveiliging.
 
 Options -Indexes

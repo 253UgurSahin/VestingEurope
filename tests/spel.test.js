@@ -1,4 +1,4 @@
-// Vesting Europa: browsertests. Draaien: npm test (of node --test tests/). Elke test opent de echte pagina, met CSP.
+// Iron Meridian: browsertests. Draaien: npm test (of node --test tests/). Elke test opent de echte pagina, met CSP.
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
@@ -11,7 +11,7 @@ test('de pagina laadt zonder fouten, met eigen lettertypes en zonder verzoeken n
   await page.waitForTimeout(800);
   assert.equal(await ev('PIDS.length > 200'), true);
   assert.equal(await ev('document.fonts.check("16px Oswald")'), true);
-  assert.match(await page.textContent('#menu'), /geen advertenties/i);
+  assert.match(await page.textContent('#menu'), /no ads/i);
   assert.deepEqual(other, []);
   assert.deepEqual(errors, []);
 });
@@ -64,13 +64,13 @@ test('een geladen spelbestand kan geen HTML in de pagina brengen', async t => {
 test('een duidelijke melding als de kaart niet geladen kan worden', async t => {
   const { ev } = await open(t);
   const msg = await ev(`fetchMap('bestaat-niet.json').then(() => 'geen fout', e => e.message)`);
-  assert.match(msg, /staat niet op de server/);
+  assert.match(msg, /is not on the server/);
 });
 
 test('Rusland, Turkije en Cyprus staan op de Europakaart, met buren en een oversteek naar Cyprus', async t => {
   const { errors, ev } = await open(t);
   // de Krim heet nu naar zijn steden (Sebastopol), Karelië ook (Petrozavodsk, Segezja, Kem)
-  const r = await ev(`({ru:CPROV.ru.length, tr:CPROV.tr.length, cy:CPROV.cy.length, krim:P[PIDS.find(p => P[p].n === 'Sebastopol')].c, ruFi:PIDS.filter(p => ['Petrozavodsk', 'Segezja', 'Kem'].includes(P[p].n)).some(p => ADJ[p].some(q => P[q].c === 'fi')), trBg:CPROV.tr.some(p => ADJ[p].some(q => P[q].c === 'bg')), cyZee:CPROV.cy.some(p => ADJ[p].some(q => P[q].c === 'tr' && SEA.has(ek(p, q))))})`);
+  const r = await ev(`({ru:CPROV.ru.length, tr:CPROV.tr.length, cy:CPROV.cy.length, krim:P[PIDS.find(p => P[p].n === 'Sevastopol')].c, ruFi:PIDS.filter(p => ['Petrozavodsk', 'Segezha', 'Kem'].includes(P[p].n)).some(p => ADJ[p].some(q => P[q].c === 'fi')), trBg:CPROV.tr.some(p => ADJ[p].some(q => P[q].c === 'bg')), cyZee:CPROV.cy.some(p => ADJ[p].some(q => P[q].c === 'tr' && SEA.has(ek(p, q))))})`);
   assert.deepEqual(r, { ru: 83, tr: 65, cy: 2, krim: 'ua', ruFi: true, trBg: true, cyZee: true });
   await ev(`(()=>{ newGame('ru', 1); onGameLoaded(); nat('ru').auto = true; declare('ru', 'ua'); })()`);
   await play(ev, 120);
@@ -81,7 +81,7 @@ test('snel achter elkaar provincies kwijt: één melding, en die noemt alleen ee
   const { ev, errors } = await open(t);
   const r = await ev(`(()=>{ newGame('de', 1); onGameLoaded(true); G.paused = true; const L = [], o = toast; toast = m => L.push(m); const eigen = owned('de').filter(p => p !== CN.de.cap && STAR[p] < 2).slice(0, 8);
     eigen.slice(0, 3).forEach(p => capture(p, 'fr')); const een = L.at(-1); eigen.slice(3, 5).forEach(p => capture(p, 'pl')); const twee = L.at(-1); lostToast.t = -1e9; eigen.slice(5).forEach(p => capture(p, 'pl')); toast = o; return {een, twee, later:L.at(-1)}; })()`);
-  assert.deepEqual([r.een, r.twee, r.later], ['3 provincies verloren aan Frankrijk', '5 provincies verloren', '3 provincies verloren aan Polen']); assert.deepEqual(errors, []);
+  assert.deepEqual([r.een, r.twee, r.later], ['3 provinces lost to France', '5 provinces lost', '3 provinces lost to Poland']); assert.deepEqual(errors, []);
 });
 
 test('veroverd land: hoe lang het bezet blijft ligt meteen vast, en een gast bij samen spelen schrijft niet in de spelstand', async t => {
@@ -102,7 +102,7 @@ test('landnamen staan niet onder gebouwen, en Denemarken heet op de wereldkaart 
     return {n, met:met/n, zonder:zonder/n, zelfde}; })()`);
   const eu = await meet(['nl', 'rs', 'cz', 'de', 'fr', 'pl', 'it', 'be', 'hu', 'gb', 'at', 'ro', 'ua', 'es', 'gr', 'dk'].flatMap(c => [[c, .12], [c, .18]]));   // zoomstanden waarbij er gebouwen staan
   assert.ok(eu.n > 40 && eu.zonder > 0.1, JSON.stringify(eu)); assert.ok(eu.met < eu.zonder*0.35, 'de namen wijken uit: ' + JSON.stringify(eu)); assert.equal(eu.zelfde, true);
-  await ev(`loadMap('world')`); assert.deepEqual(await ev(`[cname('grl'), cityName(CN.grl.cap)]`), ['Denemarken', 'Kopenhagen']);
+  await ev(`loadMap('world')`); assert.deepEqual(await ev(`[cname('grl'), cityName(CN.grl.cap)]`), ['Denmark', 'Copenhagen']);
   assert.deepEqual(errors, []);
 });
 

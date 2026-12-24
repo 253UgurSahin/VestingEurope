@@ -42,14 +42,14 @@ test('een spel van de oude kaart verhuist mee: land, fabrieken, legers en opdrac
     act('plan', G.armies[0].id, 'def', CN.de.cap); g.armies = JSON.parse(JSON.stringify(G.armies)); delete g.mv; g.ctrl = per(g.ctrl); const f = {}; for(const p in g.fac) f[van[p]] = (f[van[p]] || 0) + g.fac[p]; g.fac = f; for(const u of g.units){ u.loc = van[u.loc]; u.path = []; u.att = null; } for(const w of g.air){ w.base = van[w.base]; w.z = w.base; w.zone = null; }
     for(const c in g.nations) if(g.nations[c].base) g.nations[c].base = [...new Set(g.nations[c].base.map(p => van[p]))]; for(const a of g.armies){ if(a.plan.at) a.plan.at = van[a.plan.at]; } return {map:'europe', G:g}; })()`);
   assert.equal(Object.keys(oud.G.ctrl).length, 324); const voor = { u: oud.G.units.length, f: Object.values(oud.G.fac).reduce((a, b) => a + b, 0), leger: oud.G.armies.reduce((s, a) => s + a.ids.length, 0) };
-  await ev(`(()=>{ clearToasts(); loadSaved(${JSON.stringify(oud)}); })()`); await waitFor(page, `G && !UI.loading && /nieuwe kaart/.test($('toasts').textContent)`);
+  await ev(`(()=>{ clearToasts(); loadSaved(${JSON.stringify(oud)}); })()`); await waitFor(page, `G && !UI.loading && /new map/.test($('toasts').textContent)`);
   const na = await ev(`({n:PIDS.filter(p => CN[G.ctrl[p]]).length, zelfde:PIDS.filter(p => G.ctrl[p] === P[p].c).length, u:G.units.length, f:PIDS.reduce((s, p) => s + G.fac[p], 0), los:G.units.filter(u => G.ctrl[u.loc] !== u.c && !friendly(u.c, G.ctrl[u.loc])).length, leger:G.armies.reduce((s, a) => s + a.ids.length, 0), mijn:G.units.filter(u => u.c === 'de').length, plan:[G.armies[0].plan.k, !!P[G.armies[0].plan.at]]})`);
   assert.equal(na.n, 1010); assert.ok(na.zelfde > 1000, 'bijna alles ligt nog bij het eigen land: ' + na.zelfde); assert.equal(na.los, 0, 'niemand staat in vreemd land');
   assert.ok(Math.abs(na.u/voor.u - 1.5) < 0.1, 'naar verhouding meer divisies: ' + voor.u + ' → ' + na.u); assert.ok(Math.abs(na.f - voor.f) < 0.5, 'fabrieken gelijk: ' + voor.f + ' → ' + na.f);
   assert.equal(na.leger, na.mijn, 'elke nieuwe divisie hoort bij een leger'); assert.deepEqual(na.plan, ['def', true]);
   await play(ev, 20); await ev('renderAll()'); assert.deepEqual(errors, []);
   // iets wat niet bij deze kaart en ook niet bij de vorige hoort wordt netjes geweigerd
-  delete oud.G.ctrl[Object.keys(oud.G.ctrl)[5]]; await ev(`(()=>{ clearToasts(); loadSaved(${JSON.stringify(oud)}); })()`); await waitFor(page, `!UI.loading && /oude .*kaart/.test($('toasts').textContent)`); assert.deepEqual(errors, []);
+  delete oud.G.ctrl[Object.keys(oud.G.ctrl)[5]]; await ev(`(()=>{ clearToasts(); loadSaved(${JSON.stringify(oud)}); })()`); await waitFor(page, `!UI.loading && /old map/.test($('toasts').textContent)`); assert.deepEqual(errors, []);
 });
 
 test('vredesconferentie: elke stad een knop, het platteland in één', async t => {

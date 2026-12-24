@@ -60,16 +60,14 @@ function wsTick(){
 }
 const wsMul = c => 0.6 + 0.6*nat(c).ws/100;
 // doelen: geven richting en beloning; samen met gebied bepalen ze je score
+const objTxt = o => o.k === 'cap' ? {t:'Take the capital of ' + cname(o.c), r:'+2 factories'} : o.k === 'pp' ? {t:'Grow to ' + NF.format(o.v) + ' production per day', r:'Army limit +' + dvs(4)}
+  : o.k === 'share' ? {t:'Control ' + Math.round(100*o.v) + '% of the map', r:'+50 command points, +15% war support'} : o.k === 'win' ? {t:'Win a war: make a country capitulate or sign a peace with gains', r:'+20% war support'}
+  : {t:'No coalition against you for three years', r:'+1 factory'};
 function makeObjectives(){
-  const me = G.player, nb = neighbors(me).filter(alive).sort((a, b) => armyPow(b) - armyPow(a));
-  const sh = owned(me).length / PIDS.length;
-  const o = [];
-  if(nb[0]) o.push({k:'cap', c:nb[0], t:'Neem de hoofdstad van ' + cname(nb[0]) + ' in', r:'+2 fabrieken'});
-  o.push({k:'pp', v:+(Math.max(2, nat(me).ppd) * 1.6).toFixed(1), t:'Groei naar ' + NF.format(Math.max(2, nat(me).ppd) * 1.6) + ' productie per dag', r:'Legerlimiet +' + dvs(4)});
-  o.push({k:'share', v:Math.min(0.5, Math.max(sh*2.2, sh + 0.04)), t:'Beheers ' + Math.round(100*Math.min(0.5, Math.max(sh*2.2, sh + 0.04))) + '% van de kaart', r:'+50 bevelpunten, +15% oorlogssteun'});
-  o.push({k:'win', t:'Win een oorlog: laat een land capituleren of sluit vrede met winst', r:'+20% oorlogssteun'});
-  o.push({k:'calm', t:'Drie jaar lang geen coalitie tegen je', r:'+1 fabriek'});
-  return o;
+  const me = G.player, nb = neighbors(me).filter(alive).sort((a, b) => armyPow(b) - armyPow(a)), sh = owned(me).length / PIDS.length, o = [];
+  if(nb[0]) o.push({k:'cap', c:nb[0]});
+  o.push({k:'pp', v:+(Math.max(2, nat(me).ppd) * 1.6).toFixed(1)}, {k:'share', v:Math.min(0.5, Math.max(sh*2.2, sh + 0.04))}, {k:'win'}, {k:'calm'});
+  return o.map(x => Object.assign(x, objTxt(x)));
 }
 function addFac(c, n){   // n in capaciteit
   let left = n;
@@ -93,7 +91,7 @@ function objCheck(){
     else if(o.k === 'share'){ n.cp = Math.min(100, n.cp + 50); n.ws = clamp(n.ws + 15, 0, 100); }
     else if(o.k === 'win') n.ws = clamp(n.ws + 20, 0, 100);
     else if(o.k === 'calm') addFac(me, FAB_ADD);
-    toast('Doel behaald: ' + o.t + ' · ' + o.r, 'good');
+    toast('Goal reached: ' + o.t + ' · ' + o.r, 'good');
   }
 }
 function score(){
@@ -102,17 +100,17 @@ function score(){
   const done = (G.obj || []).filter(o => o.done).length;
   return Math.max(0, Math.round((sh*1500 + done*150 + G.stats.caps*60 + (G.won ? 500 : 0) - G.stats.lost*3 - (G.stats.capd || 0)*150 - (G.over === 'lost' ? 300 : 0)) * udScore(me)));   // klein begonnen = hogere score
 }
-const rankOf = s => s >= 1400 ? 'Goud' : s >= 800 ? 'Zilver' : s >= 350 ? 'Brons' : 'Geen medaille';
+const rankOf = s => s >= 1400 ? 'Gold' : s >= 800 ? 'Silver' : s >= 350 ? 'Bronze' : 'No medal';
 function saveBest(){
   if(G.assisted) return;   // een spel met extra voordeel of zwakkere computerlanden telt niet voor records
   try{
     const b = JSON.parse(localStorage.getItem('ve_best') || '{}'), k = bestKey(MAPNAME, G.player, G.year), s = score();
     if(!b[k] || s > b[k]) b[k] = s;
     localStorage.setItem('ve_best', JSON.stringify(b));
-    const nm = fxeNames(); if(nm[k] !== CN[G.player].name){ nm[k] = CN[G.player].name; localStorage.setItem('ve_names', JSON.stringify(nm)); }   // landnaam bij het record (Records toont hem ook als die kaart niet geladen is)
+    const nm = fxeNames(); if(nm[k] !== CN[G.player].name){ nm[k] = CN[G.player].name; localStorage.setItem('ve_names_en', JSON.stringify(nm)); }   // landnaam bij het record (Records toont hem ook als die kaart niet geladen is)
   }catch(e){}
 }
-const fxeNames = () => { try{ return JSON.parse(localStorage.getItem('ve_names') || '{}') || {}; }catch(e){ return {}; } };
+const fxeNames = () => { try{ return JSON.parse(localStorage.getItem('ve_names_en') || '{}') || {}; }catch(e){ return {}; } };
 const bestOf = (m, c, y) => { try{ return JSON.parse(localStorage.getItem('ve_best') || '{}')[bestKey(m, c, y)] || 0; }catch(e){ return 0; } };
 function gameOver(kind){
   G.over = kind; G.paused = true; saveBest(); shake(); flash(); sfx('lose');
@@ -135,7 +133,7 @@ function gameOver(kind){
    Vrede: bondgenoten die voor jou meevochten sluiten vrede zodra jij dat doet (ieder houdt wat hij bezet); een bondgenoot
    die zelf verslagen is of geen front meer heeft, kan eerder apart vrede sluiten. */
 const PACT_DAYS = 730, DCP = {imp:15, pact:10, access:10, ally:25, call:20};
-const RELM = {verb:'Relaties verbeterd', steun:'Steun van jou', gift:'Geschenken van jou', hulp:'Samen gevochten', breuk:'Je brak een verdrag', opz:'Verdrag opgezegd', weiger:'Hulp geweigerd', oproep:'Meegesleept in jouw oorlog', nee:'Voorstel afgewezen'};
+const RELM = {verb:'Better relations', steun:'Support from you', gift:'Gifts from you', hulp:'Fought together', breuk:'You broke a treaty', opz:'Treaty cancelled', weiger:'Help refused', oproep:'Dragged into your war', nee:'Proposal declined'};
 let DIPV = 0, RELC = {day:-1, m:{}};
 const isAlly = c => !!(G.ally && G.ally[c]);
 const hasPact = c => !!(G.pact && G.pact[c] > G.day);
@@ -184,16 +182,16 @@ function relOf(c){
 function relOf0(c){
   const me = G.player, why = [];
   const add = (t, v) => { v = Math.round(v); if(v) why.push([t, v]); };
-  const b = G.relB[c] || 0; add(b >= 0 ? 'Langdurige vrede' : 'Recente oorlog', b);
-  add('Bang voor jouw agressie', -Math.min(60, 0.8 * (G.ae[c] || 0)));
+  const b = G.relB[c] || 0; add(b >= 0 ? 'Long peace' : 'Recent war', b);
+  add('Fears your aggression', -Math.min(60, 0.8 * (G.ae[c] || 0)));
   let je = 0, jn = null; for(const e of enemiesOf(me)) if(atWar(c, e)){ je++; if(!jn || armyPow(e) > armyPow(jn)) jn = e; }
-  if(je) add('Gezamenlijke vijand ' + cname(jn) + (je > 1 ? ' e.a.' : ''), je > 1 ? 25 : 15);
-  const g = G.prot[c]; if(g && atWar(me, g)) add('Je vecht tegen hun beschermer ' + cname(g), -25);
-  for(const x in G.prot) if(G.prot[x] === c && atWar(me, x)){ add('Je vecht tegen ' + cname(x) + ', dat zij beschermen', -25); break; }
-  if((G.just && G.just.c === c) || G.wg[c] >= G.day) add('Je rechtvaardigt een oorlog tegen hen', -25);
-  if(isAlly(c)) add('Bondgenootschap', 20);
-  if(hasPact(c)) add('Niet-aanvalsverdrag', 10);
-  if(hasAccess(c)) add('Doorgangsrecht', 5);
+  if(je) add('Shared enemy ' + cname(jn) + (je > 1 ? ' and others' : ''), je > 1 ? 25 : 15);
+  const g = G.prot[c]; if(g && atWar(me, g)) add('You fight their protector ' + cname(g), -25);
+  for(const x in G.prot) if(G.prot[x] === c && atWar(me, x)){ add('You fight ' + cname(x) + ', which they protect', -25); break; }
+  if((G.just && G.just.c === c) || G.wg[c] >= G.day) add('You are justifying a war against them', -25);
+  if(isAlly(c)) add('Alliance', 20);
+  if(hasPact(c)) add('Non-aggression pact', 10);
+  if(hasAccess(c)) add('Military access', 5);
   const m = G.relM[c]; if(m) for(const k in m) add(RELM[k] || k, m[k]);
   let v = 0; for(const w of why) v += w[1];
   return {v: clamp(v, -100, 100), why};
@@ -208,54 +206,54 @@ function dipThreat(c){
 }
 // zegt de AI ja? Geen dobbelsteen: een optelsom die je in het vel kunt nalezen. Vanaf 0 is het ja.
 function dipEval(kind, c, e){
-  const me = G.player, r = relOf(c).v, pm = Math.max(1, armyPow(me)), pc = Math.max(1, armyPow(c)), parts = [['Relatie', r]];
-  let hard = !alive(c) ? 'bestaat niet meer' : atWar(me, c) ? 'jullie zijn in oorlog' : null;
+  const me = G.player, r = relOf(c).v, pm = Math.max(1, armyPow(me)), pc = Math.max(1, armyPow(c)), parts = [['Relations', r]];
+  let hard = !alive(c) ? 'no longer exists' : atWar(me, c) ? 'you are at war' : null;
   const th = dipThreat(c), mine = enemiesOf(me), v0 = bondVan(c), vb = v0 && v0.t === me;
   if(kind === 'pact'){
-    parts.push(['Een verdrag kost weinig', 5]);
-    if(vb) parts.push(['Zit in een coalitie tegen jou', -10]); else if(G.aiJust[c] != null) hard ||= 'bereidt een oorlog tegen je voor';
-    if((G.just && G.just.c === c) || G.wg[c] >= G.day) hard ||= 'je rechtvaardigt zelf een oorlog tegen hen';
-    if(pc > 2 * pm) parts.push(['Voelt zich veel sterker dan jij', -25]);
-    else if(pm > 1.5 * pc) parts.push(['Zoekt zekerheid tegenover jouw leger', 15]);
-    if(th) parts.push(['Heeft de handen vol aan ' + cname(th[0]), 10]);
+    parts.push(['A treaty costs little', 5]);
+    if(vb) parts.push(['Is in a coalition against you', -10]); else if(G.aiJust[c] != null) hard ||= 'is preparing a war against you';
+    if((G.just && G.just.c === c) || G.wg[c] >= G.day) hard ||= 'you are justifying a war against them';
+    if(pc > 2 * pm) parts.push(['Feels much stronger than you', -25]);
+    else if(pm > 1.5 * pc) parts.push(['Wants safety from your army', 15]);
+    if(th) parts.push(['Has its hands full with ' + cname(th[0]), 10]);
   } else if(kind === 'access'){
-    parts.push(['Vreemde troepen op eigen grond', -15]);
-    if(mine.some(x => atWar(c, x))) parts.push(['Jullie vechten tegen dezelfde vijand', 25]);
-    if(pm > 3 * pc) parts.push(['Wantrouwt jouw overmacht', -10]);
+    parts.push(['Foreign troops on their soil', -15]);
+    if(mine.some(x => atWar(c, x))) parts.push(['You fight the same enemy', 25]);
+    if(pm > 3 * pc) parts.push(['Distrusts your superior army', -10]);
   } else if(kind === 'ally'){
-    parts.push(['Een bondgenootschap is een grote stap', -45]);
-    if(vb) hard ||= 'zit in een coalitie tegen jou'; if(G.aiJust[c] != null) hard ||= 'bereidt een oorlog tegen je voor';
-    if(th) parts.push([(th[1] >= 30 ? 'In oorlog met ' : 'Vreest ') + cname(th[0]), th[1]]);
-    const na = Object.keys(G.ally).length; if(na >= 2) parts.push(['Jij hebt al ' + na + ' bondgenoten', -15 * (na - 1)]);
-    if(pm < 0.4 * pc) parts.push(['Jouw leger heeft weinig te bieden', -20]);
+    parts.push(['An alliance is a big step', -45]);
+    if(vb) hard ||= 'is in a coalition against you'; if(G.aiJust[c] != null) hard ||= 'is preparing a war against you';
+    if(th) parts.push([(th[1] >= 30 ? 'At war with ' : 'Fears ') + cname(th[0]), th[1]]);
+    const na = Object.keys(G.ally).length; if(na >= 2) parts.push(['You already have ' + na + ' allies', -15 * (na - 1)]);
+    if(pm < 0.4 * pc) parts.push(['Your army has little to offer', -20]);
     let off = 0, dang = null;
-    for(const x of mine){ if(atWar(c, x)) continue; const w = G.aggr[wk(me, x)]; if(w && w.a === me) off++; else if(armyPow(x) > pc) dang = x; if(G.prot[x] === c || G.prot[c] === x) hard ||= 'staat aan de kant van je vijand ' + cname(x); }
-    if(off) parts.push(['Wil niet in jouw aanvalsoorlogen belanden', -15]);
-    if(dang) parts.push(['Zou meteen tegenover ' + cname(dang) + ' staan', -20]);
-    for(const y in G.ally) if(atWar(c, y)) hard ||= 'is in oorlog met je bondgenoot ' + cname(y);
+    for(const x of mine){ if(atWar(c, x)) continue; const w = G.aggr[wk(me, x)]; if(w && w.a === me) off++; else if(armyPow(x) > pc) dang = x; if(G.prot[x] === c || G.prot[c] === x) hard ||= 'sides with your enemy ' + cname(x); }
+    if(off) parts.push(['Does not want to join your wars of aggression', -15]);
+    if(dang) parts.push(['Would face ' + cname(dang) + ' at once', -20]);
+    for(const y in G.ally) if(atWar(c, y)) hard ||= 'is at war with your ally ' + cname(y);
   } else if(kind === 'call'){
-    { const w0 = G.aggr[wk(me, e)]; parts.push(w0 && w0.a === me ? ['Het is jouw aanvalsoorlog', -45] : ['Oorlog is geen kleinigheid', -30]); }
-    if(!isAlly(c)) hard ||= 'geen bondgenoot';
-    if(!alive(e) || !atWar(me, e)) hard ||= 'jij bent niet in oorlog met dat land';
-    else if(atWar(c, e)) hard ||= 'vecht al mee';
-    else if(G.truce && truceLeft(c, e) > 0) hard ||= 'heeft een bestand met ' + cname(e);
-    else if(G.prot[e] === c || G.prot[c] === e) hard ||= 'beschermt ' + cname(e);
+    { const w0 = G.aggr[wk(me, e)]; parts.push(w0 && w0.a === me ? ['It is your war of aggression', -45] : ['War is no small matter', -30]); }
+    if(!isAlly(c)) hard ||= 'not an ally';
+    if(!alive(e) || !atWar(me, e)) hard ||= 'you are not at war with that country';
+    else if(atWar(c, e)) hard ||= 'is already fighting';
+    else if(G.truce && truceLeft(c, e) > 0) hard ||= 'has a truce with ' + cname(e);
+    else if(G.prot[e] === c || G.prot[c] === e) hard ||= 'protects ' + cname(e);
     if(!hard){
-      parts.push(neighbors(c).includes(e) ? ['Grenst aan ' + cname(e), 15] : ['Geen grens met ' + cname(e), -10]);
+      parts.push(neighbors(c).includes(e) ? ['Borders ' + cname(e), 15] : ['No border with ' + cname(e), -10]);
       const pe = armyPow(e);
-      parts.push(pc >= 0.8 * pe ? ['Kan ' + cname(e) + ' aan', 10] : pc + pm >= pe ? ['Samen zijn jullie sterker', 0] : [cname(e) + ' is te sterk', -20]);
-      const nw = enemiesOf(c).length; if(nw) parts.push(['Is al in oorlog', -20 * nw]);
-      const w = G.aggr[wk(me, e)]; if(w && w.a !== me) parts.push(['Jij werd aangevallen', 20]);
+      parts.push(pc >= 0.8 * pe ? ['Can beat ' + cname(e) + '', 10] : pc + pm >= pe ? ['Together you are stronger', 0] : [cname(e) + ' is too strong', -20]);
+      const nw = enemiesOf(c).length; if(nw) parts.push(['Is already at war', -20 * nw]);
+      const w = G.aggr[wk(me, e)]; if(w && w.a !== me) parts.push(['You were attacked', 20]);
     }
   } else if(kind === 'ask'){
-    parts.push(['Steun kost hun eigen opbouw', -40]);
-    if(!mine.length) hard ||= 'je bent niet in oorlog';
-    if(isAlly(c)) parts.push(['Bondgenoot', 30]);
-    if(mine.some(x => atWar(c, x))) parts.push(['Jullie vechten tegen dezelfde vijand', 15]);
-    if(dipNeed()) parts.push(['Je zit in het nauw', 15]);
-    if(meterOf(c) >= 0.3) hard ||= 'heeft het zelf te zwaar';
-    if(G.lend.some(l => l.from === me && l.to === c)) hard ||= 'jij steunt hen juist';
-    if((G.dipCd['ask:' + c] || 0) > G.day) hard ||= 'heeft pas nog geholpen (weer over ' + (G.dipCd['ask:' + c] - G.day) + ' d)';
+    parts.push(['Support slows their own growth', -40]);
+    if(!mine.length) hard ||= 'you are not at war';
+    if(isAlly(c)) parts.push(['Ally', 30]);
+    if(mine.some(x => atWar(c, x))) parts.push(['You fight the same enemy', 15]);
+    if(dipNeed()) parts.push(['You are in trouble', 15]);
+    if(meterOf(c) >= 0.3) hard ||= 'is struggling itself';
+    if(G.lend.some(l => l.from === me && l.to === c)) hard ||= 'you are supporting them';
+    if((G.dipCd['ask:' + c] || 0) > G.day) hard ||= 'helped you recently (again in ' + (G.dipCd['ask:' + c] - G.day) + ' d)';
   }
   let s = 0; for(const p of parts) s += p[1];
   return {ok: !hard && s >= 0, s, hard, parts};
@@ -288,13 +286,13 @@ function dipOnDeclare(a, b, joining){
   const me = G.player;
   if(!G.ally) return true;
   if(b === me && a !== me){ if(isAlly(a) || hasPact(a)) return false; }   // de AI breekt geen verdragen (ze zegt eerst op)
-  else if(a === me && dipBound(b)){ if(joining && isAlly(joining)) toast(cname(b) + ' viel je bondgenoot aan: jullie verdrag vervalt', 'war'); else dipBreak(b); }
+  else if(a === me && dipBound(b)){ if(joining && isAlly(joining)) toast(cname(b) + ' attacked your ally: your treaty ends', 'war'); else dipBreak(b); }
   else if(a !== me && b !== me && isAlly(a) && isAlly(b)) return false;
   return true;
 }
 // jij breekt een verdrag: iedereen onthoudt het
 function dipBreak(c){
-  const me = G.player, n = nat(me), what = isAlly(c) ? 'bondgenootschap' : 'niet-aanvalsverdrag';
+  const me = G.player, n = nat(me), what = isAlly(c) ? 'alliance' : 'non-aggression pact';
   n.ws = clamp(n.ws - 15, 0, 100);
   const nb = new Set([...neighbors(me), ...neighbors(c)]);
   for(const x of CIDS){
@@ -304,7 +302,7 @@ function dipBreak(c){
     if(nb.has(x)) addAE(x, 12);
   }
   G.stats.broken = (G.stats.broken || 0) + 1;
-  toast('Verdragbreuk: je schendt het ' + what + ' met ' + cname(c) + '. Oorlogssteun −15%, de buren en je verdragspartners wantrouwen je', 'war');
+  toast('Treaty broken: you violate the ' + what + ' with ' + cname(c) + '. War support −15%, and your neighbours and treaty partners distrust you', 'war');
 }
 // alle banden met c doorsnijden (oorlog): verdragen, steun, geleende troepen; gasten gaan naar huis
 function dipDrop(c){
@@ -332,7 +330,7 @@ function dipWar(a, b, joining){
     // jij wordt aangevallen: je bondgenoten doen mee
     for(const y of Object.keys(G.ally)) if(alive(y) && y !== a && !atWar(y, a)){ declare(y, a, me); const w = G.aggr[wk(y, a)]; if(w && atWar(y, a)){ w.for = me; relAdd(y, 'hulp', 5, 30); } }
   } else if(a !== me && isAlly(b) && !joining && !atWar(me, a)) dipCard({k:'dipcall', x:b, y:a});   // je bondgenoot wordt aangevallen: hij vraagt je hulp
-  else if(a !== me && isAlly(a) && !joining && !atWar(me, b)) toast('Je bondgenoot ' + cname(a) + ' valt ' + cname(b) + ' aan. Meedoen hoeft niet', '', 'allywar');
+  else if(a !== me && isAlly(a) && !joining && !atWar(me, b)) toast('Your ally ' + cname(a) + ' attacks ' + cname(b) + '. You don’t have to join', '', 'allywar');
   if(joining) return;
   // garantie: de beschermer van het slachtoffer springt bij (tegen jou altijd: je ziet het van tevoren staan)
   const g = G.prot[b];
@@ -349,7 +347,7 @@ function dipOnPeace(a, b){
     const w = G.aggr[wk(y, e)];
     if(!w || w.for !== me || !alive(y) || !alive(e) || !atWar(y, e)) continue;
     settle(y, e, occBy(y, e), occBy(e, y));
-    toast('Je bondgenoot ' + cname(y) + ' sluit ook vrede met ' + cname(e), 'good', 'allypeace');
+    toast('Your ally ' + cname(y) + ' also makes peace with ' + cname(e), 'good', 'allypeace');
   }
   RELC.day = -1;
 }
@@ -374,8 +372,8 @@ function dipCapFor(p, c, prev){
   } else if(A[c] && alive(me) && atWar(me, prev) && (o === me || mine)) to = me;
   if(to !== c){
     if(atWar(c, prev)) (G.wlast ||= {})[wk(c, prev)] = G.day;
-    if(c === me){ toast(plek(p) + ' bevrijd voor ' + cname(to), 'good', 'lib'); relAdd(to, 'hulp', 2, 30); sfx('cap'); }
-    else toast(cname(c) + ' bevrijdt ' + plek(p) + ' voor jou', 'good', 'lib');
+    if(c === me){ toast(plek(p) + ' liberated for ' + cname(to), 'good', 'lib'); relAdd(to, 'hulp', 2, 30); sfx('cap'); }
+    else toast(cname(c) + ' liberates ' + plek(p) + ' for you', 'good', 'lib');
   }
   return to;
 }
@@ -408,7 +406,7 @@ function dipOrder(u){ const c = u.c; if(G.ctrl[u.loc] !== c || u.path.some(q => 
 function dipWhyNot(p){
   const me = G.player, own = G.ctrl[p];
   if(!atWar(me, own)) return '';
-  for(const n of ADJ[p]){ const o = G.ctrl[n]; if(o !== me && friendly(me, o) && !atWar(o, own)) return 'Vanuit ' + cname(o) + ' kun je ' + cname(own) + ' niet aanvallen: ' + cname(o) + ' is zelf niet met ' + cname(own) + ' in oorlog'; }
+  for(const n of ADJ[p]){ const o = G.ctrl[n]; if(o !== me && friendly(me, o) && !atWar(o, own)) return 'From ' + cname(o) + ' you cannot attack ' + cname(own) + ': ' + cname(o) + ' is not at war with ' + cname(own) + ''; }
   return '';
 }
 /* gasten bij een inname: provincie p is zojuist van land c geworden. Divisies die er te gast waren (bondgenoot of doorgang) en
@@ -426,7 +424,7 @@ function fxdEvict(p, c){
     u.loc = to; u.path = []; u.att = null; u.air = false; u.prog = 0; u.g = null; u.ent = 0;
     if(u.c === me) n++;
   }
-  if(n){ toast(n + (n === 1 ? ' divisie trekt' : ' divisies trekken') + ' zich terug uit ' + plek(p) + ': ' + cname(c) + ' heeft de provincie ingenomen' + (far ? ' (uitgeweken naar eigen gebied)' : '') + '. Gasten verdedigen alleen mee tegen een gezamenlijke vijand', 'war', 'evict'); sfx('lossmin'); }
+  if(n){ toast(n + (n === 1 ? ' division falls' : ' divisions fall') + ' back from ' + plek(p) + ': ' + cname(c) + ' captured the province' + (far ? ' (moved to your own land)' : '') + '. Guests only help defend against a shared enemy', 'war', 'evict'); sfx('lossmin'); }
 }
 
 /* ---- troepen overdragen ---- */
@@ -476,7 +474,7 @@ function dipEnd(kind, c){
   if(friendly(me, c)) return 0;
   let n = 0; for(const u of G.units) if(u.c === me && G.ctrl[u.loc] === c) n++;
   relocate(me); relocate(c); buildIdx();
-  if(n) toast(n + (n === 1 ? ' divisie keert' : ' divisies keren') + ' terug uit ' + cname(c), '', 'evict');
+  if(n) toast(n + (n === 1 ? ' division returns' : ' divisions return') + ' from ' + cname(c), '', 'evict');
   return n;
 }
 
@@ -485,15 +483,15 @@ function dipTick(){
   const me = G.player, d = G.day;
   if(!nat(me).alive) return;
   let ch = false;
-  for(const c in G.pact) if(G.pact[c] <= d || !alive(c)){ delete G.pact[c]; ch = true; if(alive(c)) toast('Het niet-aanvalsverdrag met ' + cname(c) + ' is afgelopen', '', 'pact' + c); }
+  for(const c in G.pact) if(G.pact[c] <= d || !alive(c)){ delete G.pact[c]; ch = true; if(alive(c)) toast('The non-aggression pact with ' + cname(c) + ' has ended', '', 'pact' + c); }
   for(const c in G.ally) if(!alive(c) || atWar(me, c)){ delete G.ally[c]; ch = true; }
   for(const c in G.access) if(!alive(c) || atWar(me, c)){ delete G.access[c]; ch = true; }
   if(G.lend.length){
     const n0 = G.lend.length;
     G.lend = G.lend.filter(l => {
       const ok = l.until > d && alive(l.from) && alive(l.to) && !atWar(l.from, l.to);
-      if(!ok && l.from === me) toast('Je steun aan ' + cname(l.to) + ' is afgelopen', '', 'lend' + l.to);
-      else if(!ok && l.to === me) toast('De steun van ' + cname(l.from) + ' is afgelopen', '', 'lend' + l.from);
+      if(!ok && l.from === me) toast('Your support for ' + cname(l.to) + ' has ended', '', 'lend' + l.to);
+      else if(!ok && l.to === me) toast('The support from ' + cname(l.from) + ' has ended', '', 'lend' + l.from);
       return ok;
     });
     if(G.lend.length !== n0) sheetSig = '';
@@ -514,7 +512,7 @@ function dipTick(){
     RELC.day = -1;
     dipReview(); dipSupport(); dipExpBack();
   }
-  if(d % 30 === 10) dipPropose();
+  dipDoelDag(); if(d % 30 === 10) dipPropose();
   if(d % 30 === 15) dipBlocs();
   if(d % 3 === 0 && (allyN() || Object.keys(G.access).length)) dipGuestsHome();
 }
@@ -545,10 +543,10 @@ function dipReview(){
   const me = G.player, d = G.day, ens = enemiesOf(me);
   for(const c of Object.keys(G.ally)){
     const r = relOf(c).v, co = ens.some(e => atWar(c, e));
-    if(r < (co ? -10 : 15)){ G.pact[c] = Math.max(G.pact[c] || 0, d + 90); dipEnd('ally', c); toast(cname(c) + ' zegt het bondgenootschap op: de relatie is te slecht (' + r + ')', 'war'); }
+    if(r < (co ? -10 : 15)){ G.pact[c] = Math.max(G.pact[c] || 0, d + 90); dipEnd('ally', c); toast(cname(c) + ' ends the alliance: relations are too poor (' + r + ')', 'war'); }
   }
-  for(const c of Object.keys(G.access)) if(relOf(c).v < -10){ dipEnd('access', c); toast(cname(c) + ' trekt het doorgangsrecht in: de relatie is te slecht', 'war'); }
-  for(const c of Object.keys(G.pact)) if(G.pact[c] > d + 30 && !isAlly(c) && relOf(c).v < -35){ G.pact[c] = d + 30; sheetSig = ''; toast(cname(c) + ' zegt het niet-aanvalsverdrag op: over 30 dagen vervalt het', 'war'); }
+  for(const c of Object.keys(G.access)) if(relOf(c).v < -10){ dipEnd('access', c); toast(cname(c) + ' withdraws military access: relations are too poor', 'war'); }
+  for(const c of Object.keys(G.pact)) if(G.pact[c] > d + 30 && !isAlly(c) && relOf(c).v < -35){ G.pact[c] = d + 30; sheetSig = ''; toast(cname(c) + ' cancels the non-aggression pact: it ends in 30 days', 'war'); }
 }
 // bondgenoten helpen jou als je in het nauw zit: industriële steun, en een expeditiekorps als ze zelf geen front hebben
 function dipSupport(){
@@ -558,7 +556,7 @@ function dipSupport(){
     if(!alive(y) || meterOf(y) >= 0.3) continue;
     if((cd['sup:' + y] || 0) <= d && !G.lend.some(l => (l.from === y && l.to === me) || (l.from === me && l.to === y))){
       G.lend.push({from:y, to:me, f:0.12, until:d + 90}); cd['sup:' + y] = d + 150; sheetSig = '';
-      toast(cname(y) + ' stuurt industriële steun: 12% van zijn productie, 90 dagen lang', 'good', 'sup' + y);
+      toast(cname(y) + ' sends industrial support: 12% of its production for 90 days', 'good', 'sup' + y);
     }
     if((cd['exp:' + y] || 0) <= d) dipSendExp(y);
   }
@@ -573,7 +571,7 @@ function dipSendExp(y){
   const us = pool.slice(0, k), tgt = rallyTarget(me) || CN[me].cap;
   for(const u of us) u.loc = G.ctrl[tgt] === me ? tgt : u.loc;
   const n = dipGive(us, me, true);
-  if(n){ G.dipCd['exp:' + y] = G.day + 240; fx(tgt, 'spawn'); toast(cname(y) + ' stuurt een expeditiekorps: ' + n + (n === 1 ? ' divisie' : ' divisies') + ' onder jouw bevel in ' + plek(tgt) + ' (tot de vrede)', 'good', 'exp' + y); }
+  if(n){ G.dipCd['exp:' + y] = G.day + 240; fx(tgt, 'spawn'); toast(cname(y) + ' sends an expeditionary force: ' + n + (n === 1 ? ' division' : ' divisions') + ' under your command in ' + plek(tgt) + ' (until peace)', 'good', 'exp' + y); }
   return n;
 }
 // expeditielegers keren terug als de oorlog voorbij is of het bondgenootschap eindigt
@@ -587,14 +585,14 @@ function dipExpBack(){
     if(back && alive(lender)){ if(lender === me) mine[borrower] = (mine[borrower] || 0) + 1; else theirs[lender] = (theirs[lender] || 0) + 1; }
     return back;
   });
-  for(const c in mine) toast('Je expeditieleger keert terug uit ' + cname(c) + ': ' + mine[c] + (mine[c] === 1 ? ' divisie' : ' divisies'), 'good', 'expb' + c);
-  for(const c in theirs) toast('Het expeditiekorps van ' + cname(c) + ' keert naar huis terug', '', 'expb' + c);
+  for(const c in mine) toast('Your expeditionary force returns from ' + cname(c) + ': ' + mine[c] + (mine[c] === 1 ? ' division' : ' divisions'), 'good', 'expb' + c);
+  for(const c in theirs) toast('The expeditionary force of ' + cname(c) + ' returns home', '', 'expb' + c);
   if(n) sheetSig = '';
 }
 // de AI komt zelf met een voorstel of een verzoek (hooguit één per drie maanden)
 function dipPropose(){
   const me = G.player, d = G.day, cd = G.dipCd;
-  if(d < 60 || cardOpen() || (cd.prop || 0) > d) return;
+  if(d < 60 || aanbod().length > 2 || (cd.prop || 0) > d) return;
   for(const y of Object.keys(G.ally)){   // een bondgenoot in nood vraagt steun
     if(alive(y) && enemiesOf(y).length && meterOf(y) >= 0.25 && (cd['req:' + y] || 0) <= d && !G.lend.some(l => l.from === me && l.to === y)){
       cd['req:' + y] = d + 150; cd.prop = d + 60; dipCard({k:'diplend', x:y}); return;
@@ -634,8 +632,8 @@ function dipBlocs(){
     }
     if(!g) continue;
     pr[x] = g; G.protD[x] = d + 720; cnt[g] = (cnt[g] || 0) + 1; ch = true;
-    if(fearMe) toast(cname(x) + ' zoekt uit angst voor jou bescherming bij ' + cname(g) + ': val je ' + cname(x) + ' aan, dan doet ' + cname(g) + ' mee', 'war', 'prot' + x);
-    else if(MAPNAME === 'europe' && neighbors(me).includes(x)) toast(cname(x) + ' zoekt bescherming bij ' + cname(g) + ' (bang voor ' + cname(pred) + ')', '', 'prot' + x);
+    if(fearMe) toast(cname(x) + ' fears you and seeks protection from ' + cname(g) + ': if you attack ' + cname(x) + ', ' + cname(g) + ' joins in', 'war', 'prot' + x);
+    else if(MAPNAME === 'europe' && neighbors(me).includes(x)) toast(cname(x) + ' seeks protection from ' + cname(g) + ' (afraid of ' + cname(pred) + ')', '', 'prot' + x);
   }
   if(ch){ RELC.day = -1; sheetSig = ''; stripSig = null; }
 }
@@ -646,47 +644,49 @@ function dipDo(k, c, arg){
   const pay = v => { n.cp -= v; };
   const two = () => { const key = k + ':' + c; if(UI.confirm === key){ UI.confirm = null; return true; } UI.confirm = key; return false; };
   if(atWar(me, c)) return;
-  if(k === 'imp'){
+  if(k === 'goal'){   // streven naar een verdrag (13f): nog eens = stoppen
+    const D = G.dipDoel ||= {}; if(D[c] === arg) delete D[c]; else { if(!D[c] && Object.keys(D).length >= DOEL_MAX){ toast('Your envoys are busy with ' + DOEL_MAX + ' countries already', 'war', 'dip'); return; } D[c] = arg; dipDoelDag(); }
+  } else if(k === 'imp'){
     if(n.cp < DCP.imp || (cd['imp:' + c] || 0) > d || ((G.relM[c] || {}).verb || 0) >= 40) return;
     pay(DCP.imp); cd['imp:' + c] = d + 30; relAdd(c, 'verb', 12, 40);
-    toast('Gezanten naar ' + nm + ': relatie +12 (nu ' + sgn(relOf(c).v) + ')', 'good', 'dip');
+    toast('Envoys to ' + nm + ': relations +12 (now ' + sgn(relOf(c).v) + ')', 'good', 'dip');
   } else if(k === 'pact'){
     const ev = dipEval('pact', c); if(!ev.ok || n.cp < DCP.pact) return;
     pay(DCP.pact); G.pact[c] = d + PACT_DAYS; aiVriend(c);
-    toast('Niet-aanvalsverdrag met ' + nm + ' getekend: twee jaar geen oorlog', 'good', 'dip');
+    toast('Non-aggression pact with ' + nm + ' signed: no war for two years', 'good', 'dip');
   } else if(k === 'pactx'){
     if(!hasPact(c) || G.pact[c] <= d + 60 || !two()) return;
     G.pact[c] = d + 60; relAdd(c, 'opz', -15);
-    toast('Niet-aanvalsverdrag met ' + nm + ' opgezegd: het vervalt over 60 dagen', 'war', 'dip');
+    toast('Non-aggression pact with ' + nm + ' cancelled: it ends in 60 days', 'war', 'dip');
   } else if(k === 'access'){
     const ev = dipEval('access', c); if(!ev.ok || n.cp < DCP.access || hasAccess(c)) return;
     pay(DCP.access); G.access[c] = Math.max(1, d);
-    toast(nm + ' geeft doorgangsrecht: jullie divisies mogen door elkaars land trekken', 'good', 'dip');
+    toast(nm + ' grants military access: your troops may cross each other’s land', 'good', 'dip');
   } else if(k === 'accessx'){
     if(!hasAccess(c) || !two()) return;
     relAdd(c, 'opz', -5); dipEnd('access', c);
-    toast('Doorgangsrecht met ' + nm + ' opgezegd', '', 'dip');
+    toast('Military access with ' + nm + ' cancelled', '', 'dip');
   } else if(k === 'ally'){
     const ev = dipEval('ally', c); if(!ev.ok || n.cp < DCP.ally || isAlly(c)) return;
     pay(DCP.ally); dipAlly(c);
-    toast('Bondgenootschap met ' + nm + ': wie een van jullie aanvalt, krijgt met beiden te maken', 'good', 'dip');
+    toast('Alliance with ' + nm + ': attack one, fight both', 'good', 'dip');
   } else if(k === 'allyx'){
     if(!isAlly(c) || !two()) return;
     relAdd(c, 'opz', -25); G.pact[c] = Math.max(G.pact[c] || 0, d + 90); dipEnd('ally', c);
-    toast('Bondgenootschap met ' + nm + ' opgezegd. Er geldt nog 90 dagen een niet-aanvalsverdrag', 'war', 'dip');
+    toast('Alliance with ' + nm + ' cancelled. A non-aggression pact remains for 90 days', 'war', 'dip');
   } else if(k === 'call'){
     const e = arg, ev = dipEval('call', c, e); if(!ev.ok || n.cp < DCP.call) return;
     pay(DCP.call); declare(c, e, me);
     if(atWar(c, e)){ const w = G.aggr[wk(c, e)]; if(w) w.for = me; relAdd(c, 'oproep', -15); }
   } else if(k === 'lend'){
     const f = clamp(+arg || 0, 0, 30) / 100, cur = G.lend.find(l => l.from === me && l.to === c);
-    if(!f){ if(cur){ G.lend = G.lend.filter(l => l !== cur); toast('Steun aan ' + nm + ' gestopt', '', 'dip'); } }
+    if(!f){ if(cur){ G.lend = G.lend.filter(l => l !== cur); toast('Support for ' + nm + ' stopped', '', 'dip'); } }
     else {
       if(!dipCanAid(c)) return;
       let tot = f; for(const l of G.lend) if(l.from === me && l !== cur) tot += l.f;
-      if(tot > 0.5){ toast('Je kunt hooguit de helft van je productie weggeven', 'war', 'dip'); return; }
+      if(tot > 0.5){ toast('You can give away at most half of your production', 'war', 'dip'); return; }
       if(cur){ cur.f = f; cur.until = d + 90; } else { G.lend.push({from:me, to:c, f, until:d + 90}); relAdd(c, 'steun', 3, 40); }
-      toast('Lend-lease aan ' + nm + ': ' + Math.round(100 * f) + '% van je productie, 90 dagen', 'good', 'dip');
+      toast('Support for ' + nm + ': ' + Math.round(100 * f) + '% of your production for 90 days', 'good', 'dip');
     }
     economy(true);
   } else if(k === 'ask'){
@@ -694,15 +694,15 @@ function dipDo(k, c, arg){
     cd['ask:' + c] = d + 180;
     if(!G.lend.some(l => l.from === c && l.to === me)) G.lend.push({from:c, to:me, f:0.1, until:d + 90});
     const ne = isAlly(c) ? dipSendExp(c) : 0;
-    toast(nm + ' stuurt steun: 10% van zijn productie, 90 dagen' + (ne ? ', en een expeditiekorps' : ''), 'good', 'dip');
+    toast(nm + ' sends support: 10% of its production for 90 days' + (ne ? ', and an expeditionary force' : ''), 'good', 'dip');
     economy(true);
   } else if(k === 'fab'){
     if(!dipCanAid(c)) return;
     let best = null; for(const p of owned(me)) if(G.fac[p] >= FAB_ADD && (!best || G.fac[p] > G.fac[best])) best = p;
-    if(!best || facTot(me) < 4){ toast('Je hebt zelf te weinig fabrieken om er een weg te geven', 'war', 'dip'); return; }
+    if(!best || facTot(me) < 4){ toast('You have too few factories to give one away', 'war', 'dip'); return; }
     if(!two()) return;
     G.fac[best] -= FAB_ADD; addFac(c, FAB_ADD); relAdd(c, 'gift', 10, 40); FTC.day = -1;
-    toast('Fabriek uit ' + plek(best) + ' geschonken aan ' + nm + ': relatie +10', 'good', 'dip');
+    toast('Factory from ' + plek(best) + ' given to ' + nm + ': relations +10', 'good', 'dip');
     economy(true);
   } else if(k === 'give' || k === 'loan'){
     const us = dipSel(); if(!us.length) return;
@@ -710,10 +710,10 @@ function dipDo(k, c, arg){
     if(k === 'give' && !two()) return;
     const cnt = dipGive(us, c, k === 'loan');
     relAdd(c, k === 'loan' ? 'steun' : 'gift', (k === 'loan' ? 2 : 3) * cnt, 40);
-    toast(k === 'loan' ? cnt + (cnt === 1 ? ' divisie' : ' divisies') + ' als expeditieleger naar ' + nm + ': ze komen terug na de oorlog' : cnt + (cnt === 1 ? ' divisie' : ' divisies') + ' geschonken aan ' + nm, 'good', 'dip');
+    toast(k === 'loan' ? cnt + (cnt === 1 ? ' division' : ' divisions') + ' sent as an expeditionary force to ' + nm + ': they return after the war' : cnt + (cnt === 1 ? ' division' : ' divisions') + ' given to ' + nm, 'good', 'dip');
   } else if(k === 'recall'){
     const cnt = dipReturn(u => u.home === me && u.c === c);
-    if(cnt) toast('Expeditieleger teruggeroepen uit ' + nm + ': ' + cnt + (cnt === 1 ? ' divisie' : ' divisies'), 'good', 'dip');
+    if(cnt) toast('Expeditionary force recalled from ' + nm + ': ' + cnt + (cnt === 1 ? ' division' : ' divisions'), 'good', 'dip');
   } else if(k === 'dbrk'){
     if(!dipBound(c) || !two()) return;
     declare(me, c);
@@ -728,8 +728,7 @@ const dipSel = () => [...UI.sel].map(unitById).filter(u => u && u.c === G.player
 function dipCard(cd){
   G.cards ||= [];
   if(G.cards.some(x => x.k === cd.k && x.x === cd.x && x.y === cd.y)) return;
-  cd.dip = 1; cd.day = G.day; ntfAdd(cd); sfx('card');
-  cardSig = '';
+  cd.dip = 1; cd.day = G.day; ntfAdd(cd); sheetSig = '';
 }
 function dipCardOk(cd){
   const me = G.player, x = cd.x;
@@ -740,35 +739,6 @@ function dipCardOk(cd){
   if(cd.k === 'diplend') return isAlly(x);
   return false;
 }
-function dipCardH(cd, head, opt){
-  const me = G.player, x = cd.x, nm = esc(cname(x)), r = relOf(x).v, pm = Math.max(1, armyPow(me));
-  const row = (icon, t, v) => '<div>' + ic(icon) + '<span>' + t + '</span><b>' + v + '</b></div>';
-  const th = dipThreat(x), fear = th ? esc(cname(th[0])) : '';
-  if(cd.k === 'dipcall'){
-    const y = cd.y, ny = esc(cname(y)), pact = hasPact(y);
-    return head('schild', nm + ' vraagt je hulp', ny + ' heeft je bondgenoot aangevallen · ' + fmtDate(G.day), '')
-      + '<div class="crows">' + row('leger', 'Leger van ' + ny, NF.format(armyPow(y) / pm) + '× het jouwe') + row('leger', 'Leger van ' + nm, NF.format(armyPow(x) / pm) + '× het jouwe') + row('vrede', 'Relatie met ' + nm, sgn(r)) + '</div>'
-      + '<div class="copts">' + opt('yes', 'zwaard', 'Kom te hulp', 'Je verklaart ' + ny + ' de oorlog. Verdedigend: geen agressie, geen verlies aan steun' + (pact ? '. Je niet-aanvalsverdrag met ' + ny + ' vervalt' : ''), 'pri')
-      + opt('no', 'wit', 'Blijf erbuiten', 'Relatie −30' + (r - 30 < 15 ? ': ' + nm + ' zegt dan het bondgenootschap op' : ''), 'war') + '</div>';
-  }
-  if(cd.k === 'dipally')
-    return head('schild', nm + ' stelt een bondgenootschap voor', (fear ? 'Uit vrees voor ' + fear : 'Jullie relatie is uitstekend') + ' · relatie ' + sgn(r), 'win')
-      + '<div class="crows">' + row('leger', 'Leger van ' + nm, NF.format(armyPow(x) / pm) + '× het jouwe') + (th ? row('agr', 'Hun grootste zorg', fear) : '') + '</div>'
-      + '<div class="copts">' + opt('yes', 'check', 'Sluit het bondgenootschap', 'Wie een van jullie aanvalt, krijgt met beiden te maken. Doorgang door elkaars land', 'pri')
-      + opt('no', 'wit', 'Sla af', 'Relatie −5. Later kun je het zelf voorstellen') + '</div>';
-  if(cd.k === 'dippact')
-    return head('vrede', nm + ' stelt een niet-aanvalsverdrag voor', (fear ? 'Ze hebben de handen vol aan ' + fear : 'Ze zoeken zekerheid') + ' · relatie ' + sgn(r), '')
-      + '<div class="copts">' + opt('yes', 'check', 'Teken', 'Twee jaar geen oorlog tussen jullie. Breken kost je 15% oorlogssteun en het vertrouwen van iedereen', 'pri')
-      + opt('no', 'wit', 'Sla af', 'Je houdt je handen vrij') + '</div>';
-  if(cd.k === 'diplend'){
-    const amt = nat(me).ppd * 0.15;
-    return head('fab', nm + ' vraagt om steun', 'Je bondgenoot staat er slecht voor (overgave ' + pct(meterOf(x)) + '%)', '')
-      + '<div class="crows">' + row('fab', 'Gevraagd', '15% van je productie · 90 d') + row('tijd', 'Dat kost je', '−' + NF.format(amt) + ' per dag') + '</div>'
-      + '<div class="copts">' + opt('yes', 'check', 'Stuur lend-lease', 'Hun fabrieken draaien op jouw staal. De relatie groeit', 'pri')
-      + opt('no', 'wit', 'Weiger', 'Relatie −8') + '</div>';
-  }
-  return '';
-}
 function dipResolve(cd, choice){
   const me = G.player, x = cd.x, yes = choice === 'yes', d = G.day;
   if(!dipCardOk(cd)) return;
@@ -776,22 +746,22 @@ function dipResolve(cd, choice){
     const y = cd.y;
     if(yes){
       declare(me, y, x);
-      if(atWar(me, y)){ G.aggr[wk(me, y)] = {a:y, just:true}; relAdd(x, 'hulp', 15, 30); toast('Je komt ' + cname(x) + ' te hulp tegen ' + cname(y), 'good'); }
+      if(atWar(me, y)){ G.aggr[wk(me, y)] = {a:y, just:true}; relAdd(x, 'hulp', 15, 30); toast('You come to the aid of ' + cname(x) + ' against ' + cname(y), 'good'); }
     } else {
-      relAdd(x, 'weiger', -30);
-      if(relOf(x).v < 15){ G.pact[x] = Math.max(G.pact[x] || 0, d + 90); dipEnd('ally', x); toast(cname(x) + ' voelt zich in de steek gelaten en zegt het bondgenootschap op', 'war'); }
-      else toast(cname(x) + ' is teleurgesteld: relatie −30', 'war');
+      relAdd(x, 'weiger', choice === 'laat' ? -10 : -30);
+      if(relOf(x).v < 15){ G.pact[x] = Math.max(G.pact[x] || 0, d + 90); dipEnd('ally', x); toast(cname(x) + ' feels abandoned and ends the alliance', 'war'); }
+      else if(choice !== 'laat') toast(cname(x) + ' is disappointed: relations −30', 'war');
     }
   } else if(cd.k === 'dipally'){
-    if(yes){ dipAlly(x); toast('Bondgenootschap met ' + cname(x) + ' gesloten', 'good'); } else relAdd(x, 'nee', -5);
+    if(yes){ dipAlly(x); toast('Alliance with ' + cname(x) + ' signed', 'good'); } else if(choice !== 'laat') relAdd(x, 'nee', -5);
   } else if(cd.k === 'dippact'){
-    if(yes){ G.pact[x] = d + PACT_DAYS; aiVriend(x); toast('Niet-aanvalsverdrag met ' + cname(x) + ' getekend: twee jaar geen oorlog', 'good'); }
+    if(yes){ G.pact[x] = d + PACT_DAYS; aiVriend(x); toast('Non-aggression pact with ' + cname(x) + ' signed: no war for two years', 'good'); }
   } else if(cd.k === 'diplend'){
     if(yes){
       let tot = 0.15; for(const l of G.lend) if(l.from === me) tot += l.f;
-      if(tot <= 0.5){ G.lend.push({from:me, to:x, f:0.15, until:d + 90}); relAdd(x, 'steun', 5, 40); toast('Lend-lease aan ' + cname(x) + ': 15% van je productie, 90 dagen', 'good'); economy(true); }
-      else toast('Je geeft al de helft van je productie weg', 'war');
-    } else relAdd(x, 'weiger', -8);
+      if(tot <= 0.5){ G.lend.push({from:me, to:x, f:0.15, until:d + 90}); relAdd(x, 'steun', 5, 40); toast('Support for ' + cname(x) + ': 15% of your production for 90 days', 'good'); economy(true); }
+      else toast('You already give away half of your production', 'war');
+    } else if(choice !== 'laat') relAdd(x, 'weiger', -8);
   }
   dipChanged();
 }
@@ -799,19 +769,19 @@ function dipResolve(cd, choice){
 /* ---- interface: vel, contextstrook, tooltip ---- */
 const sgn = v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(Math.round(v));
 const relCls = r => r >= 30 ? 'rg' : r >= 10 ? 'rf' : r > -10 ? 'rn' : r > -35 ? 'rc' : 'rh';
-const relWord = r => r >= 60 ? 'hartelijk' : r >= 30 ? 'vriendelijk' : r >= 10 ? 'welwillend' : r > -10 ? 'neutraal' : r > -35 ? 'koel' : 'vijandig';
+const relWord = r => r >= 60 ? 'close' : r >= 30 ? 'friendly' : r >= 10 ? 'warm' : r > -10 ? 'neutral' : r > -35 ? 'cool' : 'hostile';
 const relBar = r => '<span class="dpm"><i class="' + (r >= 0 ? 'p' : 'n') + '" style="width:' + Math.min(50, Math.abs(r) / 2) + '%"></i></span>';
-const evTip = ev => ev.parts.map(([t, v]) => t + ' ' + sgn(v)).join(' · ') + ' = ' + sgn(ev.s) + (ev.hard ? ' · ' + ev.hard : '') + ' (ja vanaf 0)';
+const evTip = ev => ev.parts.map(([t, v]) => t + ' ' + sgn(v)).join(' · ') + ' = ' + sgn(ev.s) + (ev.hard ? ' · ' + ev.hard : '') + ' (yes from 0)';
 function evWhy(ev){
-  if(ev.hard) return 'weigert: ' + ev.hard;
-  let w = null; for(const p of ev.parts) if(p[0] !== 'Relatie' && p[1] < 0 && (!w || p[1] < w[1])) w = p;
-  return 'weigert: nog ' + Math.ceil(-ev.s) + ' relatie tekort' + (w ? ' (' + w[0].toLowerCase() + ')' : '');
+  if(ev.hard) return 'refuses: ' + ev.hard;
+  let w = null; for(const p of ev.parts) if(p[0] !== 'Relations' && p[1] < 0 && (!w || p[1] < w[1])) w = p;
+  return 'refuses: needs ' + Math.ceil(-ev.s) + ' more relations' + (w ? ' (' + w[0].toLowerCase() + ')' : '');
 }
-function dipTipH(c){ const st = dipState(c); return st === 'ally' ? ' <span class="okc">bondgenoot</span>' : st === 'access' ? ' <span class="okc">doorgang</span>' : st === 'pact' ? ' <span class="mut">· niet-aanvalsverdrag</span>' : ''; }
+function dipTipH(c){ const st = dipState(c); return st === 'ally' ? ' <span class="okc">ally</span>' : st === 'access' ? ' <span class="okc">access</span>' : st === 'pact' ? ' <span class="mut">· non-aggression pact</span>' : ''; }
 const DIP2 = new Set(['pactx', 'accessx', 'allyx', 'fab', 'give', 'dbrk']);
 function dipAct(a){
   const [k, c, arg] = a.split(':');
-  if(k === 'f'){ UI.dipF = c; UI.dipC = null; return; }
+  if(k === 'f'){ UI.dipF = c; UI.dipC = null; UI.dipQ = ''; return; }
   if(k === 's'){ UI.dipS = c; return; }
   if(!CN[c] || c === G.player || !alive(c)) return;
   if(k === 'open'){ UI.dipC = UI.dipC === c ? null : c; UI.confirm = null; return; }
@@ -831,19 +801,19 @@ $('strip').addEventListener('click', dipClick);
 
 /* ================= meta: onderscheidingen, dagelijkse uitdaging, records ================= */
 const ACH = [
-  {id:'cap1',   t:'Eerste verovering',     d:'Neem een provincie in',                        ic:'vlag'},
-  {id:'win1',   t:'Veldheer',              d:'Laat een land capituleren of win een vrede',  ic:'ster'},
-  {id:'army50', t:'Massaleger',            d:'Heb 50 divisies tegelijk op de been',         ic:'leger'},
-  {id:'ind50',  t:'Industrieel',           d:'Beheer 50 fabrieken',                          ic:'fab'},
-  {id:'calm',   t:'Diplomaat',             d:'Drie jaar zonder coalitie tegen je',           ic:'vrede'},
-  {id:'winE',   t:'Overwinning',           d:'Win een spel (elk niveau)',                    ic:'medaille'},
-  {id:'total',  t:'Totale overwinning',    d:'Verover alles: geen ander land meer over',      ic:'ster'},
-  {id:'winN',   t:'Strateeg',              d:'Win op Normaal of hoger',                      ic:'medaille'},
-  {id:'winH',   t:'Meester',               d:'Win op Moeilijk of Zwaar',                     ic:'medaille'},
-  {id:'small',  t:'David',                 d:'Win met een land van hoogstens 6 provincies',  ic:'schild'},
-  {id:'world',  t:'Wereldmacht',           d:'Win op de wereldkaart',                        ic:'prov'},
-  {id:'daily',  t:'Dagtaak',               d:'Voltooi een uitdaging van de dag',             ic:'tijd'},
-  {id:'island', t:'Landing',               d:'Neem een provincie in via een zeeroute',       ic:'mar'}
+  {id:'cap1',   t:'First conquest',     d:'Take a province',                        ic:'vlag'},
+  {id:'win1',   t:'Commander',              d:'Make a country capitulate or win a peace',  ic:'ster'},
+  {id:'army50', t:'Mass army',            d:'Have 50 divisions at once',         ic:'leger'},
+  {id:'ind50',  t:'Industrialist',           d:'Control 50 factories',                          ic:'fab'},
+  {id:'calm',   t:'Diplomat',             d:'Three years without a coalition against you',           ic:'vrede'},
+  {id:'winE',   t:'Victory',           d:'Win a game (any level)',                    ic:'medaille'},
+  {id:'total',  t:'Total victory',    d:'Conquer everything: no other country left',      ic:'ster'},
+  {id:'winN',   t:'Strategist',              d:'Win on Normal or higher',                      ic:'medaille'},
+  {id:'winH',   t:'Master',               d:'Win on Hard or Brutal',                     ic:'medaille'},
+  {id:'small',  t:'David',                 d:'Win with a country of at most 6 provinces',  ic:'schild'},
+  {id:'world',  t:'World power',           d:'Win on the world map',                        ic:'prov'},
+  {id:'daily',  t:'Daily duty',               d:'Complete a challenge of the day',             ic:'tijd'},
+  {id:'island', t:'Landing',               d:'Take a province over a sea route',       ic:'mar'}
 ];
 const achGet = () => { try{ return JSON.parse(localStorage.getItem('ve_ach') || '{}'); }catch(e){ return {}; } };
 function achAward(id){
@@ -851,7 +821,7 @@ function achAward(id){
   a[id] = new Date().toISOString().slice(0, 10);
   try{ localStorage.setItem('ve_ach', JSON.stringify(a)); }catch(e){}
   const x = ACH.find(z => z.id === id);
-  if(x){ toast('Onderscheiding: ' + x.t + ' · ' + x.d, 'good', 'ach'); sfx('ach'); (G.newAch ||= []).push(id); }
+  if(x){ toast('Achievement: ' + x.t + ' · ' + x.d, 'good', 'ach'); sfx('ach'); (G.newAch ||= []).push(id); }
   return true;
 }
 function achCheck(){
@@ -874,8 +844,8 @@ function achOnWin(){
 }
 // uitdaging van de dag: voor iedereen hetzelfde land en niveau, bepaald door de datum
 const DAILY_POOL = {
-  europe:[['nl','Nederland'],['pl','Polen'],['se','Zweden'],['ro','Roemenië'],['es','Spanje'],['it','Italië'],['gb','Ver. Koninkrijk'],['fr','Frankrijk'],['de','Duitsland'],['cz','Tsjechië'],['hu','Hongarije'],['gr','Griekenland'],['pt','Portugal'],['be','België'],['dk','Denemarken'],['fi','Finland'],['no','Noorwegen'],['at','Oostenrijk'],['ua','Oekraïne'],['rs','Servië']],
-  world:[['tur','Turkije'],['bra','Brazilië'],['jpn','Japan'],['egy','Egypte'],['idn','Indonesië'],['arg','Argentinië'],['mex','Mexico'],['ind','India'],['zaf','Zuid-Afrika'],['irn','Iran'],['kor','Zuid-Korea'],['vnm','Vietnam'],['aus','Australië'],['can','Canada'],['esp','Spanje'],['pol','Polen']]
+  europe:[['nl','Netherlands'],['pl','Poland'],['se','Sweden'],['ro','Romania'],['es','Spain'],['it','Italy'],['gb','United Kingdom'],['fr','France'],['de','Germany'],['cz','Czechia'],['hu','Hungary'],['gr','Greece'],['pt','Portugal'],['be','Belgium'],['dk','Denmark'],['fi','Finland'],['no','Norway'],['at','Austria'],['ua','Ukraine'],['rs','Serbia']],
+  world:[['tur','Turkey'],['bra','Brazil'],['jpn','Japan'],['egy','Egypt'],['idn','Indonesia'],['arg','Argentina'],['mex','Mexico'],['ind','India'],['zaf','South Africa'],['irn','Iran'],['kor','South Korea'],['vnm','Vietnam'],['aus','Australia'],['can','Canada'],['esp','Spain'],['pol','Poland']]
 };
 function dailyOf(){
   const d = new Date(), key = d.toISOString().slice(0, 10);

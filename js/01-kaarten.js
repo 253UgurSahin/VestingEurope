@@ -9,7 +9,7 @@ addEventListener('touchmove', e => { if(e.touches && e.touches.length > 1 && !e.
 const SVGNS = 'http://www.w3.org/2000/svg';
 
 /* ================= kaarten ================= */
-const MAPS = { europe:{file:'europe.json', hd:'europe-hd.json', name:'Europa', tm:1}, world:{file:'world.json', hd:'world-hd.json', name:'Wereld', tm:1.7} };
+const MAPS = { europe:{file:'europe.json', hd:'europe-hd.json', name:'Europe', tm:1}, world:{file:'world.json', hd:'world-hd.json', name:'World', tm:1.7} };
 let MAPNAME = null, DATA = null, P = {}, ADJ = {}, CN = {}, PIDS = [], CIDS = [], CPROV = {}, W = 1150, H = 950, KM = 4.37, TM = 1;
 let STAR = {}, CITY = {}, STARP = [];
 let LONG = new Set();   // lange zeeroutes (oceaanoversteek)
@@ -35,12 +35,12 @@ const CACHE = {};
 const ek = (a,b) => a < b ? a+'|'+b : b+'|'+a;
 // kaartbestand ophalen, met een duidelijke Nederlandse melding als het misgaat (los bestand, ontbrekend bestand, geen verbinding)
 async function fetchMap(file){
-  if(location.protocol === 'file:') throw new Error('Open het spel via een webadres (http of https). Vanaf een los bestand op je computer blokkeert de browser het laden van de kaart.');
+  if(location.protocol === 'file:') throw new Error('Open the game through a web address (http or https). From a loose file on your computer the browser blocks loading the map.');
   let r;
-  try{ r = await fetch(file); }catch(e){ throw new Error('Geen verbinding met de server. Controleer je internet en probeer het opnieuw.'); }
-  if(r.status === 404) throw new Error('Het kaartbestand ' + file + ' staat niet op de server. Upload alle bestanden van het spel naar dezelfde map.');
-  if(!r.ok) throw new Error('De server gaf een fout (' + r.status + ') bij ' + file + '. Probeer het later opnieuw.');
-  try{ return await r.json(); }catch(e){ throw new Error('Het kaartbestand ' + file + ' is beschadigd of niet volledig geüpload. Upload het opnieuw.'); }
+  try{ r = await fetch(file); }catch(e){ throw new Error('No connection to the server. Check your internet and try again.'); }
+  if(r.status === 404) throw new Error('The map file ' + file + ' is not on the server. Upload all files of the game to the same folder.');
+  if(!r.ok) throw new Error('The server returned an error (' + r.status + ') for ' + file + '. Try again later.');
+  try{ return await r.json(); }catch(e){ throw new Error('The map file ' + file + ' is damaged or not fully uploaded. Upload it again.'); }
 }
 async function loadMap(name){
   if(!CACHE[name]){
@@ -90,6 +90,7 @@ function hdOutline(ctx, x0, y0, x1, y1){
   }
 }
 function setMap(name, d){
+  if(MAPNAME) zeeWis();
   MAPNAME = name; DATA = d; HD = null; HDP = {}; HDO = {}; P = d.provinces; ADJ = d.adj; CN = d.countries;
   PIDS = Object.keys(P); CIDS = Object.keys(CN); W = d.w; H = d.h; KM = d.kmpx; ROUTES = d.routes;
   CPROV = {}; CIDS.forEach(c => CPROV[c] = []); PIDS.forEach(p => CPROV[P[p].c].push(p));

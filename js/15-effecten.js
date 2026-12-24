@@ -10,7 +10,7 @@ const FXJ = [], FXJ_MAX = 120, FXJ_FILL = 16;
 const fxjRM = matchMedia('(prefers-reduced-motion: reduce)');
 const fxjOn = () => SET.fx !== false;
 const fxjMore = () => SET.fxmore === true;   // standaard rustig: alleen wat de speler zelf aangaat; 'Extra veel effecten' zet de rest aan
-const fxjBigOk = h => fxjMore() || /^(Oorlog|Coalitie|Veroverd|Capitulatie)$/.test(h);   // alleen dit krijgt nog een groot moment; de rest is een gewone melding
+const fxjBigOk = h => fxjMore() || /^(War|Coalition|Conquered|Capitulation)$/.test(h);   // alleen dit krijgt nog een groot moment; de rest is een gewone melding
 let fxjPlusT = 0;
 let fxjSeed = 20240607;
 const fxjRand = () => (fxjSeed = (fxjSeed * 1664525 + 1013904223) >>> 0) / 4294967296;   // eigen toeval: Math.random blijft van de simulatie
@@ -259,7 +259,7 @@ function fxjFrame(t){
   for(const e of FXJ) fxjDraw(ctx, e, Math.max(0, (now - e.t0)/e.d), u, calm);
 }
 function fxjLoop(t){
-  try{ fxjFrame(t); }catch(err){ fxjErr++; try{ console.error('[Vesting Europa] effecten:', err); fxjX.setTransform(1, 0, 0, 1, 0, 0); fxjX.clearRect(0, 0, fxjC.width, fxjC.height); }catch(_){} }
+  try{ fxjFrame(t); }catch(err){ fxjErr++; try{ console.error('[Iron Meridian] effects:', err); fxjX.setTransform(1, 0, 0, 1, 0, 0); fxjX.clearRect(0, 0, fxjC.width, fxjC.height); }catch(_){} }
   if(fxjErr < 3) requestAnimationFrame(fxjLoop);   // bij herhaalde fouten stopt alleen deze laag, het spel loopt door
 }
 requestAnimationFrame(fxjLoop);
@@ -295,8 +295,8 @@ function fxjConfDraw(dt){
 // Rond embleem dat inveert, titel van één of twee woorden, één zin. Hooguit ~2,5 s, één tegelijk (wachtrij), weg met een tik
 // waar dan ook; het vangt zelf geen klikken op (pointer-events:none) en het spel loopt gewoon door.
 const FXJ_M = {   // kop van de melding → [titel, icoon, toon]
-  'Oorlog':['Oorlog!', 'oorlog', 'war'], 'Coalitie':['Coalitie!', 'agr', 'bad'], 'Overgave':['Overgave!', 'wit', 'good'], 'Vrede':['Vrede!', 'duif', 'peace'],
-  'Veroverd':['Veroverd!', 'vlag', 'good'], 'Capitulatie':['Verslagen', 'wit', 'bad'], 'Onderscheiding':['Onderscheiding!', 'medaille', 'good'], 'Doel behaald':['Doel behaald!', 'doel', 'good']
+  'War':['War!', 'oorlog', 'war'], 'Coalition':['Coalition!', 'agr', 'bad'], 'Surrender':['Surrender!', 'wit', 'good'], 'Peace':['Peace!', 'duif', 'peace'],
+  'Conquered':['Conquered!', 'vlag', 'good'], 'Capitulation':['Defeated', 'wit', 'bad'], 'Achievement':['Achievement!', 'medaille', 'good'], 'Goal reached':['Goal reached!', 'doel', 'good']
 };
 const fxjM = document.createElement('div'); fxjM.id = 'fxjm'; fxjM.setAttribute('role', 'status'); fxjM.hidden = true; document.body.appendChild(fxjM);
 const FXJQ = []; let fxjMCur = null, fxjMT = 0, fxjMT0 = 0, fxjMGo = false;
@@ -315,7 +315,7 @@ function fxjMNext(){
   const m = FXJQ.shift(), el = fxjM;
   if(!m){ fxjMCur = null; el.hidden = true; el.innerHTML = ''; return; }
   const d = FXJ_M[m.head] || [m.head, m.kind === 'war' ? 'oorlog' : 'ster', m.kind === 'war' ? 'war' : 'good'];
-  const mood = d[2] === 'war' && !/^Je bent in oorlog/.test(m.msg) ? 'bad' : d[2], still = !fxjOn() || fxjRM.matches;
+  const mood = d[2] === 'war' && !/^You are at war/.test(m.msg) ? 'bad' : d[2], still = !fxjOn() || fxjRM.matches;
   fxjMCur = m; fxjMT0 = performance.now();
   el.className = mood + (d[2] === 'war' ? ' war' : '') + (still ? ' still' : '');
   el.innerHTML = '<div class="fxj-mb"><span class="fxj-me"><i class="fxj-rays"></i>' + ic(d[1]) + (m.c ? '<i class="fxj-mc" style="background:' + colorOf(m.c) + '"></i>' : '') + '</span><b class="fxj-mt"></b><span class="fxj-ms"></span></div>';
@@ -323,7 +323,7 @@ function fxjMNext(){
   el.querySelector('.fxj-ms').textContent = m.msg.startsWith(m.head + ': ') ? m.msg.slice(m.head.length + 2) : m.msg;
   el.hidden = false;
   if(!still){
-    if((mood === 'good' || mood === 'peace') && (fxjMore() || m.head === 'Veroverd')) fxjConfetti(mood === 'good' ? 54 : 30, innerWidth/2, innerHeight*0.36, -Math.PI/2, 2.7, 640);
+    if((mood === 'good' || mood === 'peace') && (fxjMore() || m.head === 'Conquered')) fxjConfetti(mood === 'good' ? 54 : 30, innerWidth/2, innerHeight*0.36, -Math.PI/2, 2.7, 640);
     else if(mood === 'bad') shake();
   }
   fxjMT = setTimeout(fxjMOut, FXJQ.length ? 1400 : 2300);
@@ -347,7 +347,7 @@ function fxjEnd(el, win, sc){
   if(ico){ ico.classList.add('fxj-eico'); ico.innerHTML = win ? FXJ_CUP : FXJ_WFLAG; }
   const stars = sc >= 1400 ? 3 : sc >= 800 ? 2 : 1; let row = null;
   if(win && es){
-    row = document.createElement('div'); row.className = 'fxj-stars'; row.setAttribute('role', 'img'); row.setAttribute('aria-label', stars + ' van de 3 sterren');
+    row = document.createElement('div'); row.className = 'fxj-stars'; row.setAttribute('role', 'img'); row.setAttribute('aria-label', stars + ' of 3 stars');
     row.innerHTML = [0, 1, 2].map(() => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + FXJ_STARP + '"/></svg>').join(''); es.before(row);
   }
   const light = i => { const s = row && row.children[i]; if(s) s.classList.add('lit'); };
@@ -388,14 +388,14 @@ addEventListener('click', e => {
 addEventListener('keydown', () => { fxjUserT = performance.now(); }, true);
 
 // ---- getallen in de topbalk: wat verandert veert kort op en kleurt groen of rood ----
-const FXJ_NUM = {'gebied':1, 'per dag':0.3, 'leger':1, 'lucht':1, 'score':3}, fxjNum = {g:null, v:{}, f:{}};
+const FXJ_NUM = {'land':1, 'production':0.3, 'divisions':1, 'support':1, 'score':3}, fxjNum = {g:null, v:{}, f:{}};
 function fxjStatus(){
   const el = $('status'); if(!el || el.hidden || !G) return;
   const now = performance.now(), fresh = fxjNum.g !== G;
   if(fresh){ fxjNum.g = G; fxjNum.v = {}; fxjNum.f = {}; }
   for(const c of el.querySelectorAll('.hc')){
     const sm = c.querySelector('small'), b = c.querySelector('b'), key = sm && sm.textContent; if(!b || !(key in FXJ_NUM) || !b.firstChild) continue;
-    const v = parseFloat(String(b.firstChild.nodeValue || '').replace(/\./g, '').replace(',', '.')), pv = fxjNum.v[key]; if(isNaN(v)) continue;
+    const v = parseFloat(String(b.firstChild.nodeValue || '').replace(/,/g, '')), pv = fxjNum.v[key]; if(isNaN(v)) continue;
     if(pv != null && Math.abs(v - pv) >= FXJ_NUM[key]) fxjNum.f[key] = {up:v > pv, t:now};
     if(pv == null || Math.abs(v - pv) >= FXJ_NUM[key]) fxjNum.v[key] = v;
     const f = fxjNum.f[key];

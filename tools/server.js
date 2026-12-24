@@ -1,5 +1,5 @@
 'use strict';
-/* Vesting Europa thuis draaien, met samen spelen erbij:   node tools/server.js [poort]
+/* Iron Meridian thuis draaien, met samen spelen erbij:   node tools/server.js [poort]
    Serveert het spel en is tegelijk het doorgeefluik (hetzelfde protocol als online/relay.php, maar in het geheugen).
    Wie op hetzelfde netwerk zit doet mee via het adres dat hieronder in beeld komt. Geen pakketten nodig. */
 const http = require('http'), fs = require('fs'), path = require('path'), os = require('os'), { createHash, randomBytes, randomInt } = require('crypto');
@@ -81,15 +81,15 @@ function maakServer(){
       return;
     }
     if(req.method !== 'GET' && req.method !== 'HEAD') return stuur(405, 'text/plain', 'Alleen GET');
-    if(!MAG.test(p) || NIET.test(p)) return stuur(404, 'text/plain; charset=utf-8', 'Niet gevonden');
-    fs.readFile(path.join(WORTEL, p), (err, buf) => err ? stuur(404, 'text/plain; charset=utf-8', 'Niet gevonden') : stuur(200, SOORT[path.extname(p)] || 'application/octet-stream', buf));
+    if(!MAG.test(p) || NIET.test(p)) return stuur(404, 'text/plain; charset=utf-8', 'Not found');
+    fs.readFile(path.join(WORTEL, p), (err, buf) => err ? stuur(404, 'text/plain; charset=utf-8', 'Not found') : stuur(200, SOORT[path.extname(p)] || 'application/octet-stream', buf));
   });
 }
 module.exports = {maakRelay, maakServer};
 if(require.main === module){
   const poort = +process.argv[2] || 8000;
   maakServer().listen(poort, () => {
-    console.log('Vesting Europa draait. Stop met Ctrl+C.\n  Op deze computer:  http://localhost:' + poort);
-    for(const l of Object.values(os.networkInterfaces())) for(const a of l || []) if(a.family === 'IPv4' && !a.internal) console.log('  Op je netwerk:     http://' + a.address + ':' + poort);
+    console.log('Iron Meridian is running. Stop with Ctrl+C.\n  On this computer:  http://localhost:' + poort);
+    for(const l of Object.values(os.networkInterfaces())) for(const a of l || []) if(a.family === 'IPv4' && !a.internal) console.log('  On your network:   http://' + a.address + ':' + poort);
   });
 }

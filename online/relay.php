@@ -1,5 +1,5 @@
 <?php
-/* Vesting Europa: doorgeefluik voor samen spelen.
+/* Iron Meridian: doorgeefluik voor samen spelen.
  *
  * Dit bestand kent het spel niet. Het geeft alleen berichten door tussen spelers die met dezelfde code in een kamer zitten.
  * Het spel zelf draait in de browser van wie de kamer opent (de gastheer).

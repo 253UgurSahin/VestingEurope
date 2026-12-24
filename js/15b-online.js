@@ -11,7 +11,7 @@
 const NET_V = 2, NET_URL = 'online/relay.php', NET_WEG = 15, NET_TMP = 1e6, NET_KL = ['#E9C46A', '#5BC0EB', '#F58549', '#9BE564', '#D08CE8'];   // NET_V: ophogen als bevelen of de spelstand veranderen · NET_WEG: zo lang stil = weg
 const netEp = () => Math.random().toString(36).slice(2, 10), netCode = c => typeof c === 'string' && /^[A-HJ-NP-Z2-9]{6}$/.test(c);
 const netKl = i => NET_KL[(i - 1) % NET_KL.length], netNu = () => performance.now();
-const NETP = {att:['zwaard', 'Val hier aan'], def:['schild', 'Verdedig hier'], kijk:['oog', 'Kijk hier'], top:['ster', 'Goed gedaan']};   // aanwijzen op de kaart
+const NETP = {att:['zwaard', 'Attack here'], def:['schild', 'Defend here'], kijk:['oog', 'Look here'], top:['ster', 'Well done']};   // aanwijzen op de kaart
 const OL = {kan:null, bezig:'', fout:'', code:'', nm:(() => { try{ return localStorage.getItem('ve_naam') || ''; }catch(e){ return ''; } })()};
 Object.assign(NET, {pl:[], pings:[], uit:[], ev:[], klr:new Map(), hapert:0});
 Object.assign(SIL, {duo:{p:'M8 3.6a3.7 3.7 0 1 1 0 7.4 3.7 3.7 0 0 1 0-7.4zM1.6 20c0-4.4 2.6-7.4 6.4-7.4s6.4 3 6.4 7.4z', e:'M16.6 5.2a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM15.4 13.4c.4-.1.8-.2 1.2-.2 3.2 0 5.6 2.6 5.8 6.8h-6.2c0-2.6-.3-4.8-.8-6.6z'},
@@ -47,7 +47,7 @@ function netDiff(a, b){
   return p;
 }
 function netPatch(a, d){   // geeft de nieuwe waarde terug (past a waar mogelijk zelf aan)
-  if(Array.isArray(d)) return d[0]; if(!d || typeof d !== 'object') throw new Error('onleesbaar verschil');
+  if(Array.isArray(d)) return d[0]; if(!d || typeof d !== 'object') throw new Error('unreadable difference');
   const l = Array.isArray(a) ? a : []; if(d._t) return l.slice(d._t[0], d._t[0] + d._t[1]).concat(d._t.slice(2));
   if(d._i){
     const m = new Map(); for(const x of l) m.set(x.id, x); for(const id in d._i) m.set(+id, netPatch(m.get(+id), d._i[id]));
@@ -60,7 +60,7 @@ function netPatch(a, d){   // geeft de nieuwe waarde terug (past a waar mogelijk
 // alles wat van een ander komt: geen tekens waar je HTML mee maakt en geen sleutels waarmee je aan ingebouwde dingen kunt komen (een > mag wel: G.kill heeft sleutels als 'de>lu', en zonder < of " doet die niets)
 // max: geen getal groter dan dit (echte getallen in de stand blijven onder de honderdduizend; een reusachtig getal kan de pagina laten vastlopen)
 function netSchoon(v, n, max){
-  if(typeof v === 'string') return /[<"`]/.test(v) ? v.replace(/[<"`]/g, '') : v; if(!v || typeof v !== 'object') return max && typeof v === 'number' ? clamp(v, -max, max) : v; if((n || 0) > 20) throw new Error('te diep');
+  if(typeof v === 'string') return /[<"`]/.test(v) ? v.replace(/[<"`]/g, '') : v; if(!v || typeof v !== 'object') return max && typeof v === 'number' ? clamp(v, -max, max) : v; if((n || 0) > 20) throw new Error('too deep');
   if(Array.isArray(v)){ for(let i = 0; i < v.length; i++) v[i] = netSchoon(v[i], (n || 0) + 1, max); return v; }
   for(const k of Object.keys(v)) if(k === '__proto__' || k === 'constructor' || k === 'prototype' || /[<"`]/.test(k)) delete v[k]; else v[k] = netSchoon(v[k], (n || 0) + 1, max);
   return v;
@@ -69,7 +69,7 @@ function netSchoon(v, n, max){
 const netZip = (() => { try{ new CompressionStream('deflate-raw'); new DecompressionStream('deflate-raw'); return true; }catch(e){ return false; } })();
 async function netPers(S, u8){
   const s = new S('deflate-raw'), w = s.writable.getWriter(), r = s.readable.getReader(), st = []; w.write(u8).catch(() => {}); w.close().catch(() => {}); let n = 0;
-  for(;;){ const {done, value} = await r.read(); if(done) break; st.push(value); if((n += value.length) > 12e6){ r.cancel().catch(() => {}); throw new Error('te groot'); } }
+  for(;;){ const {done, value} = await r.read(); if(done) break; st.push(value); if((n += value.length) > 12e6){ r.cancel().catch(() => {}); throw new Error('too large'); } }
   const uit = new Uint8Array(n); let i = 0; for(const x of st){ uit.set(x, i); i += x.length; } return uit;
 }
 async function netPak(soort, o, zip){
@@ -81,7 +81,7 @@ async function netUitpak(s){ let t = s.slice(2); if(s[1] === 'z'){ const b = ato
 /* ---- verbinding ---- */
 async function netPost(o){
   const r = await fetch(NET_URL, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(o), cache:'no-store', credentials:'omit', signal:AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined}), j = await r.json();
-  if(!j || typeof j !== 'object' || !('ok' in j)) throw new Error('geen doorgeefluik'); return j;
+  if(!j || typeof j !== 'object' || !('ok' in j)) throw new Error('no relay'); return j;
 }
 async function netKan(){ if(OL.kan) return true; try{ OL.kan = (await netPost({a:'hoi'})).ok === 1; }catch(e){ OL.kan = false; } menuSig = null; sheetSig = ''; renderAll(); return OL.kan; }
 let NETW = null; const netWacht = ms => new Promise(r => { const t = setTimeout(r, ms); NETW = () => { clearTimeout(t); r(); }; });
@@ -93,20 +93,20 @@ async function netLus(lus){
   while(NET.lus === lus){
     NET.haast = false; NET.tl = netNu();
     try{ await (NET.rol === 'gastheer' ? netGastheer(lus) : netGast(lus)); if(NET.lus !== lus) return; NET.hapert = 0; }
-    catch(e){ if(NET.lus !== lus) return; NET.hapert++; if(NET.hapert === 1) console.warn('[Vesting Europa] online:', e); }
+    catch(e){ if(NET.lus !== lus) return; NET.hapert++; if(NET.hapert === 1) console.warn('[Iron Meridian] online:', e); }
     renderOl(); await netWacht(NET.hapert ? Math.min(NET.hapert > 20 ? 8000 : 2500, 400*2**NET.hapert) : NET.haast ? 120 : netTempo());
   }
 }
 const netIk = () => ({r:NET.r, q:NET.q, z:netZip ? 1 : 0, p:UI.info || (isTouch ? null : HOVER) || null, a:UI.army || 0, ...(NET.rol === 'gastheer' ? {c:NET.code} : {})});   // wat de anderen van mij zien
 function netWie(p){   // de spelerslijst bijwerken; meldt wie erbij komt of weg is
   const was = new Set(netAnder().map(x => x.i)), had = NET.pl.length > 0, n = v => Number.isSafeInteger(v) && v >= 0 ? v : 0;
-  NET.pl = p.map(([i, nm, w, s]) => { s = s && typeof s === 'object' ? s : {}; return {i:n(i), n:netSchoon(String(nm)).slice(0, 16) || 'Speler', w:n(w), s:{r:n(s.r), q:n(s.q), z:!!s.z, a:n(s.a), p:typeof s.p === 'string' && hasK(P, s.p) ? s.p : null}}; });
+  NET.pl = p.map(([i, nm, w, s]) => { s = s && typeof s === 'object' ? s : {}; return {i:n(i), n:netSchoon(String(nm)).slice(0, 16) || 'Player', w:n(w), s:{r:n(s.r), q:n(s.q), z:!!s.z, a:n(s.a), p:typeof s.p === 'string' && hasK(P, s.p) ? s.p : null}}; });
   const h = p.find(x => x[0] === 1); if(NET.rol === 'gast' && h && h[3] && netCode(h[3].c) && h[3].c !== NET.code){ NET.code = h[3].c; netBewaar(); sheetSig = ''; }   // de gastheer heeft iemand weggestuurd: nieuwe code
-  const nu = netAnder(); if(had || NET.rol === 'gastheer') for(const x of nu) if(!was.has(x.i) && G){ toast(x.n + ' doet mee', 'good', 'ol'); sfx('card'); }
-  for(const i of was) if(!nu.some(x => x.i === i) && NET.rol === 'gastheer'){ const x = NET.pl.find(y => y.i === i); toast((x ? x.n : 'Je vriend') + ' is weg', '', 'ol'); }
+  const nu = netAnder(); if(had || NET.rol === 'gastheer') for(const x of nu) if(!was.has(x.i) && G){ toast(x.n + ' joins', 'good', 'ol'); sfx('card'); }
+  for(const i of was) if(!nu.some(x => x.i === i) && NET.rol === 'gastheer'){ const x = NET.pl.find(y => y.i === i); toast((x ? x.n : 'Your friend') + ' left', '', 'ol'); }
   overDirty = true;
 }
-const netNaam = i => { const p = NET.pl.find(x => x.i === i); return p ? p.n : i === 1 ? 'de gastheer' : 'je vriend'; };
+const netNaam = i => { const p = NET.pl.find(x => x.i === i); return p ? p.n : i === 1 ? 'the host' : 'your friend'; };
 
 /* ---- de gastheer ---- */
 // meldingen gaan mee naar de gasten: ['t', tekst, soort, sleutel, niet voor, alleen voor]. Geeft true als de gastheer hem zelf niet hoeft te zien
@@ -116,11 +116,11 @@ function netZeg(msg, kind, key){
   if(!window.event || big) zeg(NET.voor ? NET.door : 0, 0); return false;   // reactie op een klik van de gastheer: alleen voor hem
 }
 function netNa(k, v, van){   // na een bevel van wie dan ook: meteen doorgeven, en zeggen wie er pauzeert
-  if(k === 'pauze' && NET.rol === 'gastheer' && netAnder().length){ const t = netNaam(van) + (v[0] ? ' pauzeert' : ' speelt verder'); if(NET.ev.length < 12) NET.ev.push(['t', t, '', 'olp', van, 0]); if(van !== NET.id) toast(t, '', 'olp'); }
+  if(k === 'pauze' && NET.rol === 'gastheer' && netAnder().length){ const t = netNaam(van) + (v[0] ? ' pauses' : ' resumes'); if(NET.ev.length < 12) NET.ev.push(['t', t, '', 'olp', van, 0]); if(van !== NET.id) toast(t, '', 'olp'); }
   netWek();
 }
 function netOpnieuw(){ NET.uit = []; NET.last = null; NET.qd = {}; NET.ev = []; NET.res = []; NET.ep = netEp(); }   // vanaf hier een nieuwe reeks: iedereen krijgt de hele stand (nieuwe ep: ook wie denkt dat hij niets gemist heeft)
-const netMis = why => { if(why === 'weg' || why === 'dicht') return true; throw new Error('doorgeefluik: ' + why); };   // die twee zijn definitief; al het andere (een volle schijf, een foutje) is een hapering en gaat over
+const netMis = why => { if(why === 'weg' || why === 'dicht') return true; throw new Error('relay: ' + why); };   // die twee zijn definitief; al het andere (een volle schijf, een foutje) is een hapering en gaat over
 async function netGastheer(lus){
   const zien = netAnder(), stuur = async (s, o) => { const b = await netPak(s, o, zien.every(p => p.s.z)); NET.uit.push([++NET.seq, b]); return NET.seq; };
   for(const i in NET.qd) if(!zien.some(p => p.i === +i)) delete NET.qd[i];   // even weg geweest: bij terugkomst de hele stand
@@ -133,7 +133,7 @@ async function netGastheer(lus){
   let weg = NET.seq + 1; for(const p of zien) if(NET.vanaf[p.i]) weg = Math.min(weg, Math.max(p.s.r + 1, NET.vanaf[p.i])); else weg = 0;
   const o = []; let n = 0; for(const x of NET.uit) if(x[0] > NET.l && (!n || n + x[1].length < 1.2e6)){ o.push(x); n += x[1].length; }
   const r = await netPost({a:'sync', kamer:NET.kamer, tok:NET.tok, s:netIk(), o, d:weg, n:NET.van}); if(NET.lus !== lus) return;
-  if(!r.ok){ if(r.why === 'groot' || r.why === 'bericht') netOpnieuw(); if(netMis(r.why)){ netKlaar(); toast('De kamer is gesloten', '', 'ol'); } return; }
+  if(!r.ok){ if(r.why === 'groot' || r.why === 'bericht') netOpnieuw(); if(netMis(r.why)){ netKlaar(); toast('The room is closed', '', 'ol'); } return; }
   if(!NET.klaar){ NET.klaar = true; NET.seq = Math.max(NET.seq, r.l); } NET.l = r.l; NET.uit = NET.uit.filter(x => x[0] >= weg || x[0] > r.l); if(NET.uit.some(x => x[0] > NET.l)) NET.haast = true;
   netWie(r.p); netKlok(netAnder().length > 0);
   // bevelen uitvoeren: per gast een handvol per ronde (de rest blijft op het doorgeefluik liggen) en daarna één keer tekenen
@@ -149,9 +149,9 @@ const NETA = {
   rq:[[v => typeof v === 'string' && (hasK(SHIPC, v) || hasK(ITEMS, v)), nO(nN), v => nN(v) && v >= 1 && v <= 20], 1], rqd:[[nN, nO(v => typeof v === 'string'), nO(v => nN(v) && v >= 1 && v <= 20)], 1], bld:[[nK(BLD), nP], 1], bldd:[[nN, nO(nP)], 1], eco:[[nK(ECO)], 1], res:[[nK(RES)], 1], auto:[[nS('leger', 'prod', 'bld', 'res', 'act', 'vloot', 'air'), nB], 1], gen:[[nB], 1], los:[[nO(nN)], 1],
   lucht:[[nK(AMODE)], 1], vloot:[v => nN(v[0]) && (v[1] === 'm' ? nK(NMODE)(v[2]) : v[1] === 'z' ? nN(v[2]) && v[2] < navZones().length : v[1] === 's' || v[1] === 'b'), 1],
   spec:[v => nK(SPECIALS)(v[0]) && (v[0] === 'blitz' || v[0] === 'mobil' ? v[1] == null : nP(v[1])), 0], oorlog:[[nC], 0], breek:[[nC], 0], doel:[[nC], 0], deal:[[nC, nS('keep', 'white', 'give')], 0], atoom:[[], 0], vraag:[[], 0],
-  dip:[v => nS('imp', 'pact', 'pactx', 'access', 'accessx', 'ally', 'allyx', 'call', 'lend', 'ask', 'fab', 'loan', 'give', 'recall', 'dbrk')(v[0]) && nC(v[1]) && v[1] !== G.player && (v[0] === 'call' ? nC(v[2]) : v[0] === 'lend' ? nS('0', '10', '20', '30')(v[2]) : v[2] == null) && nO(nL)(v[3]), 0],
+  dip:[v => nS('imp', 'pact', 'pactx', 'access', 'accessx', 'ally', 'allyx', 'call', 'lend', 'ask', 'fab', 'loan', 'give', 'recall', 'dbrk', 'goal')(v[0]) && nC(v[1]) && v[1] !== G.player && (v[0] === 'call' ? nC(v[2]) : v[0] === 'goal' ? nS('pact', 'access', 'ally')(v[2]) : v[0] === 'lend' ? nS('0', '10', '20', '30')(v[2]) : v[2] == null) && nO(nL)(v[3]), 0],
   halte:[[nL], 1], weg:[[nL], 0], spring:[[nL, nP], 0], vlieg:[[nL, nP], 1], loop:[[nL, nP], 1], pauze:[[nB], 1], tempo:[[v => nN(v) && v >= 1 && v <= 4], 1],
-  kaart:[[v => typeof v === 'string' && v.length < 60, nS('yes', 'no', 'conf', 'fight', 'back', 'sign', 'ok', 'g0', 'g1', 'g2', 'g3'), nO(x => typeof x === 'object' && Array.isArray(x.sel) && x.sel.every(nP) && Array.isArray(x.s) && x.s.length < 20)], 0]
+  kaart:[[v => typeof v === 'string' && v.length < 60, nS('yes', 'no', 'conf', 'fight', 'back', 'sign', 'ok'), nO(x => typeof x === 'object' && Array.isArray(x.sel) && x.sel.every(nP) && Array.isArray(x.s) && x.s.length < 20)], 0]
 };
 const netMag = (k, v) => { const c = hasK(NETA, k) ? NETA[k] : null; return !!c && Array.isArray(v) && (typeof c[0] === 'function' ? v.length < 6 && c[0](v) : v.length <= c[0].length && c[0].every((f, i) => f(v[i]))); };
 // op welke plek in een bevel een leger- of vlootnummer staat, en welke bevelen er een teruggeven (en voor welke keuze op het scherm)
@@ -162,7 +162,7 @@ function netDoe(van, seq, b){   // een bevel van een gast uitvoeren; geeft terug
   if(k === 'wijs'){ if(Array.isArray(v) && nK(NETP)(v[0]) && nP(v[1])) netWijs(van, v[0], v[1]); return false; }
   if(Array.isArray(v)) netHer(k, v, NET.her[van]); if(!G || G.over || !stratOn() || !netMag(k, v)) return false;
   const uc = UI.conf, c0 = G.cards && G.cards[0] ? cardKey(G.cards[0]) : ''; let r = false; stratSync(); opIndex(); NET.door = van; NET.voor = !!NETA[k][1];
-  try{ r = ACT[k](...v); }catch(e){ console.warn('[Vesting Europa] bevel van een gast:', k, e); }finally{ NET.door = 0; NET.voor = false; }
+  try{ r = ACT[k](...v); }catch(e){ console.warn('[Iron Meridian] guest order:', k, e); }finally{ NET.door = 0; NET.voor = false; }
   if(uc && !UI.conf && G.cards[0] && G.cards[0].k === 'conf' && cardKey(G.cards[0]) === c0) UI.conf = uc;   // de gastheer was zelf aan het onderhandelen over een andere vrede
   if(r !== false) netNa(k, v, van);
   if(typeof r === 'number' && hasK(NETI, k)){ NET.res.push([van, seq, r]); const m = NET.her[van] ||= {}, h = Object.keys(m); m[NET_TMP + seq] = r; if(h.length > 40) delete m[h[0]]; }
@@ -207,34 +207,34 @@ async function netStand(x){   // de hele stand: bij binnenkomst, en als er iets 
   const eerst = !NET.sh; if(eerst || MAPNAME !== x.m){ UI.loading = true; renderAll(); try{ await loadMap(x.m); }finally{ UI.loading = false; } if(NET.rol !== 'gast') return false; }
   const g = JSON.parse(JSON.stringify(x.G)); if(!validSave({map:x.m, G:g})){ netKlaar('stand'); return false; }
   NET.sh = x.G; NET.ep = x.e; NET.vuil = true;
-  if(eerst){ OL.bezig = ''; G = g; NET.won = !!g.won; UI.menuPage = 'main'; veilFlash(cname(G.player), 'Samen met ' + netNaam(1)); onGameLoaded(true); netBewaar(); }
+  if(eerst){ OL.bezig = ''; G = g; NET.won = !!g.won; UI.menuPage = 'main'; veilFlash(cname(G.player), 'Together with ' + netNaam(1)); onGameLoaded(true); netBewaar(); }
   return true;
 }
 const NET_DIP = ['ally', 'access', 'pact', 'prot', 'truce'], NET_BASIS = ['infra', 'bld', 'forts'];
 function netToon(ks){   // de nieuwe stand laten zien (ks: wat er veranderd is), met mijn eigen onbevestigde bevelen er bovenop
-  const S = NET.sh, oc = G.ctrl, ou = new Map(), nk = G.cards ? G.cards.length : 0, open = nk && G.cards[0].open ? cardKey(G.cards[0]) : null; if(NET.vuil) ks = null; NET.vuil = false;
+  const S = NET.sh, oc = G.ctrl, ou = new Map(), nk = (G.cards || []).filter(ntfUrg).length; if(NET.vuil) ks = null; NET.vuil = false;
   if(!ks || ks.has('units')) for(const u of G.units) if(u.path.length) ou.set(u.id, u);
   for(const k of Object.keys(G)) if(!hasK(S, k)) delete G[k];
   for(const k of Object.keys(S)) if(!ks || ks.has(k)) G[k] = S[k] && typeof S[k] === 'object' ? JSON.parse(JSON.stringify(S[k])) : S[k];
-  if(!hasK(CN, G.player) || !Number.isFinite(G.day) || !G.ctrl || !PIDS.every(p => hasK(CN, G.ctrl[p])) || !G.nations || !CIDS.every(c => G.nations[c] && typeof G.nations[c] === 'object')) throw new Error('onbruikbare stand');
-  soortSchoon(G); cmdSane(); G.speed = clamp(Math.round(G.speed) || 1, 1, 4); G.frac = Number.isFinite(G.frac) ? clamp(G.frac, 0, 1) : 0;   // ook een verschil van de gastheer nakijken: de velden waar het spel op rekent kloppen altijd
+  if(!hasK(CN, G.player) || !Number.isFinite(G.day) || !G.ctrl || !PIDS.every(p => hasK(CN, G.ctrl[p])) || !G.nations || !CIDS.every(c => G.nations[c] && typeof G.nations[c] === 'object')) throw new Error('unusable state');
+  soortSchoon(G); cmdSane(); zeeZet(G.zee); G.speed = clamp(Math.round(G.speed) || 1, 1, 4); G.frac = Number.isFinite(G.frac) ? clamp(G.frac, 0, 1) : 0;   // ook een verschil van de gastheer nakijken: de velden waar het spel op rekent kloppen altijd
   if(!ks || ks.has('units')){
     G.units = (G.units || []).filter(u => u && P[u.loc] && CN[u.c] && Array.isArray(u.path) && Number.isFinite(u.hp));
     for(const u of G.units){ const o = ou.get(u.id); if(o && o.loc === u.loc && o.path[0] === u.path[0] && o.prog > u.prog && o.prog - u.prog < 0.35) u.prog = o.prog; }   // net iets vooruitgelopen: niet terugspringen
   }
   if(!ks || ks.has('air')) G.air = (G.air || []).filter(w => w && P[w.base] && CN[w.c] && AIR[w.t]);
-  if(!ks || ks.has('cards')){ const nu = netNu(); for(const [k, t] of NET.klr) if(nu - t > 6000 || !(G.cards || []).some(c => cardKey(c) === k)) NET.klr.delete(k); G.cards = (G.cards || []).filter(c => c && c.k !== 'treaty' && !NET.klr.has(cardKey(c))); if(open && G.cards[0] && cardKey(G.cards[0]) === open) G.cards[0].open = true; cardSig = ''; }
+  if(!ks || ks.has('cards')){ const nu = netNu(); for(const [k, t] of NET.klr) if(nu - t > 6000 || !(G.cards || []).some(c => cardKey(c) === k)) NET.klr.delete(k); G.cards = (G.cards || []).filter(c => c && c.k !== 'treaty' && !NET.klr.has(cardKey(c))); cardSig = ''; }
   if(!ks || ks.has('ctrl')) for(const p of PIDS){ const a = oc[p], b = G.ctrl[p]; if(a === b) continue; CTRLV++; POLSTALE = true; NBDAY = -1; ownDirty = true; setFill(p); fxjCap(p, b, a); if(b === G.player){ fx(p, 'cap'); sfx('cap'); } else if(a === G.player){ fx(p, 'loss'); sfx('lossmin'); } }
   if(!ks || ks.has('wars')) warsChanged(); if(!ks || NET_DIP.some(k => ks.has(k))) dipChanged(); else { DIPV++; RELC.day = -1; } if(!ks || NET_BASIS.some(k => ks.has(k))) baseDirty = true;
   buildIdx(); stratSync(); opIndex();
   // mijn eigen bevelen die de gastheer nog niet heeft gedaan: nog een keer, zonder geluid of meldingen
   const mijn = NET.uit.filter(x => x[4]); if(mijn.length){ const uc = UI.conf, us = UI.sel; STIL = true; try{ for(const x of mijn){ NET.tmp = NET_TMP + x[0]; try{ ACT[x[2]](...x[3]); }catch(e){} } }finally{ STIL = false; NET.tmp = 0; } if(uc) UI.conf = uc; UI.sel = us; NET.vuil = true; }
-  if(G.cards.length > nk && !NET.klr.size) sfx('card'); if(G.won && !NET.won){ NET.won = true; UI.winShown = true; sfx('win'); } if(UI.army && !armyBy(UI.army)) UI.army = null;
+  if(G.cards.filter(ntfUrg).length > nk && !NET.klr.size) sfx('card'); if(G.won && !NET.won){ NET.won = true; UI.winShown = true; sfx('win'); } if(UI.army && !armyBy(UI.army)) UI.army = null;
   newsSig = null; overDirty = true; sheetSig = ''; stripSig = null; renderAll();
 }
 function netStuur(k, v){   // ACTNET: een bevel van mij, als gast
   if(!hasK(NETA, k)) return false; v = JSON.parse(JSON.stringify(v)); while(v.length && v[v.length - 1] === null) v.pop();
-  if(NET.uit.length >= 60){ toast('Even wachten: ' + netNaam(1) + ' heeft je vorige bevelen nog niet', '', 'ol'); return false; }
+  if(NET.uit.length >= 60){ toast('One moment: ' + netNaam(1) + ' hasn’t received your previous orders yet', '', 'ol'); return false; }
   const kies = k === 'kaart' && (v[1] === 'conf' || v[1] === 'back'), voor = kies || NETA[k][1] ? 1 : 0; let r = 'net';
   if(!netMag(k, v)) return false; if(voor){ NET.tmp = NET_TMP + NET.seq + 1; try{ r = ACT[k](...v); }catch(e){ r = false; }finally{ NET.tmp = 0; } NET.vuil = true; overDirty = true; if(r === false || r === 0) return r; }
   else if(k === 'kaart'){ NET.klr.set(v[0], netNu()); G.cards = G.cards.filter(c => cardKey(c) !== v[0]); UI.conf = null; cardSig = ''; NET.vuil = true; }
@@ -268,24 +268,24 @@ function netUit(){   // de verbinding is voorbij; het spel in beeld blijft staan
 function netStop(){ if(!NET.rol) return; const o = {a:'weg', kamer:NET.kamer, tok:NET.tok}; if(!NET.dicht) fetch(NET_URL, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(o), keepalive:true, credentials:'omit'}).catch(() => {}); netUit(); }
 function netKlaar(why){   // de ander is gestopt, of de kamer bestaat niet meer
   if(NET.rol !== 'gast'){ netUit(); return; } netVergeet(); NET.lus = null; if(NETW) NETW(); NET.dicht = why || 'weg';
-  if(!G){ const t = why === 'versie' ? 'Jullie hebben niet dezelfde versie van het spel. Ververs allebei de pagina.' : why === 'stand' ? 'Dit spel kon niet worden geladen.' : why === 'dicht' ? 'Je vriend is gestopt.' : 'Deze kamer bestaat niet meer.'; netUit(); OL.bezig = ''; OL.fout = t; UI.menuPage = 'online'; menuSig = null; UI.loading = false; }
+  if(!G){ const t = why === 'versie' ? 'You don’t have the same version of the game. Both refresh the page.' : why === 'stand' ? 'This game could not be loaded.' : why === 'dicht' ? 'Your friend has stopped.' : 'This room no longer exists.'; netUit(); OL.bezig = ''; OL.fout = t; UI.menuPage = 'online'; menuSig = null; UI.loading = false; }
   renderAll();
 }
 function netAlleen(){   // zelf verder met de laatste stand; dit wordt mijn eigen opgeslagen spel
   const heb = readSave(); if(heb && heb.G && UI.confirm !== 'olzelf'){ UI.confirm = 'olzelf'; renderOl(); return; }
-  if(!NET.dicht) netStop(); else netUit(); UI.confirm = null; G.paused = true; onGameLoaded(false); autosave(true); toast('Je speelt nu zelf verder', 'good', 'ol');
+  if(!NET.dicht) netStop(); else netUit(); UI.confirm = null; G.paused = true; onGameLoaded(false); autosave(true); toast('You now continue on your own', 'good', 'ol');
 }
-const OL_NEE = {weg:'Die kamer bestaat niet. Klopt de code?', vol:'De kamer zit vol: er spelen al vier mensen.', dicht:'Deze kamer is gesloten.', druk:'Er zijn nu te veel kamers open. Probeer het straks nog eens.', schijf:'De website kan niets opslaan. Vraag de beheerder om de map “online” schrijfbaar te maken.'};
-const olNaam = () => (OL.nm || '').trim().slice(0, 16) || 'Speler';
+const OL_NEE = {weg:'That room does not exist. Is the code right?', vol:'The room is full: four people are already playing.', dicht:'This room is closed.', druk:'Too many rooms are open right now. Try again later.', schijf:'The website cannot store anything. Ask the administrator to make the “online” folder writable.'};
+const olNaam = () => (OL.nm || '').trim().slice(0, 16) || 'Player';
 async function netOpen(){   // het spel in beeld openzetten voor vrienden
   if(NET.rol || OL.bezig || !G || G.over || !stratOn()) return; OL.bezig = 'open'; OL.fout = ''; sheetSig = ''; renderAll();
-  try{ const r = await netPost({a:'maak', nm:olNaam()}); if(!r.ok) OL.fout = OL_NEE[r.why] || 'Dat lukte niet.'; else if(G && !NET.rol){ netBegin('gastheer', r); UI.sheet = 'ol'; } }catch(e){ OL.kan = false; }
+  try{ const r = await netPost({a:'maak', nm:olNaam()}); if(!r.ok) OL.fout = OL_NEE[r.why] || 'That didn’t work.'; else if(G && !NET.rol){ netBegin('gastheer', r); UI.sheet = 'ol'; } }catch(e){ OL.kan = false; }
   OL.bezig = ''; sheetSig = ''; renderAll();
 }
 async function netMee(code){
-  if(NET.rol || OL.bezig) return; code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); if(code.length !== 6){ OL.fout = 'Een code heeft zes tekens.'; menuSig = null; renderAll(); return; }
+  if(NET.rol || OL.bezig) return; code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); if(code.length !== 6){ OL.fout = 'A code has six characters.'; menuSig = null; renderAll(); return; }
   OL.bezig = 'mee'; OL.fout = ''; menuSig = null; renderAll();
-  try{ const r = await netPost({a:'mee', code, nm:olNaam()}); if(!r.ok) OL.fout = OL_NEE[r.why] || 'Dat lukte niet.'; else { netBegin('gast', {code, kamer:r.kamer, tok:r.tok, id:r.id}); } }catch(e){ OL.fout = 'Geen verbinding. Probeer het nog eens.'; }
+  try{ const r = await netPost({a:'mee', code, nm:olNaam()}); if(!r.ok) OL.fout = OL_NEE[r.why] || 'That didn’t work.'; else { netBegin('gast', {code, kamer:r.kamer, tok:r.tok, id:r.id}); } }catch(e){ OL.fout = 'No connection. Try again.'; }
   if(!NET.rol) OL.bezig = ''; menuSig = null; renderAll();
 }
 function netHervat(){ const s = netOud(); if(!s || s.rol !== 'gastheer' || NET.rol || !G) return; netBegin('gastheer', s); }   // de gastheer heeft de pagina herladen en gaat door: dezelfde kamer
@@ -301,13 +301,13 @@ const netLink = () => location.href.split('#')[0] + '#samen=' + NET.code;
 /* ---- schermen ---- */
 const olFig = (p, i) => '<i class="olf" style="--wie:' + netKl(i) + '">' + esc([...p][0] || '?').toUpperCase() + '</i>';
 function olMenuH(X, back){   // hoofdmenu → Online
-  const sv = saveInfo(), bz = OL.bezig === 'mee'; let h = phead('duo', 'Samen spelen', X); figInit();
-  if(OL.kan === false) return h + '<div class="blk empty">' + ic('info') + '<span>Samen spelen kan niet op deze plek: er is geen server die berichten doorgeeft. Zet het spel op een website met PHP, of start het thuis met <b>node tools/server.js</b>.</span></div>' + back;
-  h += '<div class="olm"><label class="oli">' + ic('duo') + '<input id="olNm" maxlength="16" autocomplete="nickname" placeholder="Je naam" aria-label="Je naam"></label>'
-    + '<div class="olj"><input id="olCd" maxlength="7" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CODE" aria-label="Code van je vriend"><button type="button" class="btn pri" data-m="olmee"' + (bz ? ' disabled' : '') + '>' + (bz ? '<i class="oldr"></i>' : ic('deur')) + 'Doe mee</button></div>'
-    + (OL.fout ? '<p class="olw" role="alert">' + ic('info') + '<span>' + esc(OL.fout) + '</span></p>' : bz ? '<p class="olw ok"><span>' + (NET.rol && NET.pl.some(p => p.i === 1 && p.w >= NET_WEG) ? 'Je vriend is er nu niet. We wachten…' : 'Verbinden…') + '</span></p>' : '') + '</div><div class="olof"><span>of nodig zelf iemand uit</span></div><nav class="mbtns">'
-    + (sv ? mbig('olsave', '<span class="hflag big" style="--c:' + (sv.map === MAPNAME && CN[sv.c] ? colorOf(sv.c) : 'var(--accent)') + '"></span>', 'Je eigen spel', esc(sv.name) + ' · ' + fmtDate(sv.day)) : '') + mbig('olnew', figH('tank'), 'Nieuw spel', 'Je krijgt een code zodra het begint') + '</nav>';
-  return h + '<div class="olu">' + [['duo', 'Samen één land, tot vier spelers'], ['zwaard', 'Ieder zijn eigen legers'], ['speel', 'Pauze en tempo voor allebei']].map(([i, t]) => '<span>' + ic(i) + t + '</span>').join('') + '</div>' + back;
+  const sv = saveInfo(), bz = OL.bezig === 'mee'; let h = phead('duo', 'Play together', X); figInit();
+  if(OL.kan === false) return h + '<div class="blk empty">' + ic('info') + '<span>Playing together isn’t possible here: there is no server to pass on messages. Put the game on a website with PHP, or run it at home with <b>node tools/server.js</b>.</span></div>' + back;
+  h += '<div class="olm"><label class="oli">' + ic('duo') + '<input id="olNm" maxlength="16" autocomplete="nickname" placeholder="Your name" aria-label="Your name"></label>'
+    + '<div class="olj"><input id="olCd" maxlength="7" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CODE" aria-label="Your friend’s code"><button type="button" class="btn pri" data-m="olmee"' + (bz ? ' disabled' : '') + '>' + (bz ? '<i class="oldr"></i>' : ic('deur')) + 'Join</button></div>'
+    + (OL.fout ? '<p class="olw" role="alert">' + ic('info') + '<span>' + esc(OL.fout) + '</span></p>' : bz ? '<p class="olw ok"><span>' + (NET.rol && NET.pl.some(p => p.i === 1 && p.w >= NET_WEG) ? 'Your friend isn’t there right now. Waiting…' : 'Connecting…') + '</span></p>' : '') + '</div><div class="olof"><span>or invite someone yourself</span></div><nav class="mbtns">'
+    + (sv ? mbig('olsave', '<span class="hflag big" style="--c:' + (sv.map === MAPNAME && CN[sv.c] ? colorOf(sv.c) : 'var(--accent)') + '"></span>', 'Your own game', esc(sv.name) + ' · ' + fmtDate(sv.day)) : '') + mbig('olnew', figH('tank'), 'New game', 'You get a code as soon as it starts') + '</nav>';
+  return h + '<div class="olu">' + [['duo', 'One country together, up to four players'], ['zwaard', 'Everyone their own armies'], ['speel', 'Pause and speed for all']].map(([i, t]) => '<span>' + ic(i) + t + '</span>').join('') + '</div>' + back;
 }
 function olVul(el){ const a = el.querySelector('#olNm'), b = el.querySelector('#olCd'); if(a && a.value !== OL.nm) a.value = OL.nm; if(b && b.value !== OL.code) b.value = OL.code; }   // na opnieuw tekenen: wat er al was ingevuld
 document.addEventListener('input', e => { if(e.target.id === 'olNm'){ OL.nm = e.target.value; try{ localStorage.setItem('ve_naam', OL.nm.trim()); }catch(x){} } else if(e.target.id === 'olCd') OL.code = e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); });
@@ -320,33 +320,33 @@ async function olMenu(k){   // knoppen op die pagina
 }
 function netOpenStraks(){ if(!OL.straks) return; OL.straks = false; netOpen(); }
 function olPaneelH(){   // in het spel: het paneel Samen spelen
-  let h = headH('duo', 'Samen spelen');
-  if(!NET.rol) return h + (OL.kan === false ? '<div class="blk empty">' + ic('info') + '<span>Dat kan hier niet: deze website heeft geen server die berichten doorgeeft. Met PHP op je hosting werkt het vanzelf.</span></div>'
-    : '<div class="olo">' + figH('inf') + figH('tank') + '<p>Je vriend bestuurt hetzelfde land mee: ieder zijn eigen legers.</p><button type="button" class="btn pri wide" data-cmd="ol:open"' + (OL.bezig ? ' disabled' : '') + '>' + (OL.bezig ? '<i class="oldr"></i>' : ic('duo')) + 'Nodig een vriend uit</button>' + (OL.fout ? '<p class="olw">' + ic('info') + '<span>' + esc(OL.fout) + '</span></p>' : '') + '</div>');
-  h += '<div class="olc"><small>Code</small><b>' + NET.code.slice(0, 3) + ' ' + NET.code.slice(3) + '</b><span>' + cbtn('ol:link', 'kopie', 'Kopieer de uitnodiging', '', 'Link') + (navigator.share ? cbtn('ol:deel', 'steun', 'Stuur de uitnodiging', '', 'Stuur') : '') + '</span></div><div class="olpl">'
-    + NET.pl.map(p => '<div class="olp' + (p.i !== NET.id && p.w >= NET_WEG ? ' weg' : '') + '">' + olFig(p.n, p.i) + '<b>' + esc(p.n) + '</b><small>' + (p.i === NET.id ? 'jij' : p.w >= NET_WEG ? 'weg' : p.s.a && armyBy(p.s.a) ? armyBy(p.s.a).nm : 'erbij') + (p.i === 1 ? ' · gastheer' : '') + '</small>' + (NET.rol === 'gastheer' && p.i !== 1 ? cbtn('ol:eruit:' + p.i, 'stop', 'Verwijder ' + p.n, 'war') : '') + '</div>').join('') + (NET.pl.length < 2 ? '<div class="olp leeg">' + '<i class="oldr"></i><small>Wachten tot je vriend de code invult…</small></div>' : '') + '</div>';
-  h += '<div class="sec">' + ic('doel') + 'Wijs iets aan</div><div class="olwz">' + Object.entries(NETP).map(([k, [i, t]]) => '<button type="button" class="tt' + (UI.target === 'wijs:' + k ? ' on' : '') + '" data-cmd="ol:wijs:' + k + '"' + tipA(t + '\nTik daarna op de kaart' + (isTouch ? '' : k === 'kijk' ? ' (Alt+klik kan altijd)' : '')) + '><i class="fig fi0">' + ic(i) + '</i><small>' + t.replace(/ hier.*/, '').replace('Val', 'Aanval') + '</small></button>').join('') + '</div>';
-  return h + '<div class="foot"><button type="button" class="btn sm' + (UI.confirm === 'olstop' ? ' war' : '') + '" data-cmd="ol:stop">' + ic('deur') + (UI.confirm === 'olstop' ? 'Zeker?' : NET.rol === 'gast' ? 'Verlaat het spel' : 'Sluit de kamer') + '</button></div>';
+  let h = headH('duo', 'Play together');
+  if(!NET.rol) return h + (OL.kan === false ? '<div class="blk empty">' + ic('info') + '<span>That isn’t possible here: this website has no server to pass on messages. With PHP on your hosting it works by itself.</span></div>'
+    : '<div class="olo">' + figH('inf') + figH('tank') + '<p>Your friend helps run the same country: everyone their own armies.</p><button type="button" class="btn pri wide" data-cmd="ol:open"' + (OL.bezig ? ' disabled' : '') + '>' + (OL.bezig ? '<i class="oldr"></i>' : ic('duo')) + 'Invite a friend</button>' + (OL.fout ? '<p class="olw">' + ic('info') + '<span>' + esc(OL.fout) + '</span></p>' : '') + '</div>');
+  h += '<div class="olc"><small>Code</small><b>' + NET.code.slice(0, 3) + ' ' + NET.code.slice(3) + '</b><span>' + cbtn('ol:link', 'kopie', 'Copy the invitation', '', 'Link') + (navigator.share ? cbtn('ol:deel', 'steun', 'Send the invitation', '', 'Send') : '') + '</span></div><div class="olpl">'
+    + NET.pl.map(p => '<div class="olp' + (p.i !== NET.id && p.w >= NET_WEG ? ' away' : '') + '">' + olFig(p.n, p.i) + '<b>' + esc(p.n) + '</b><small>' + (p.i === NET.id ? 'you' : p.w >= NET_WEG ? 'weg' : p.s.a && armyBy(p.s.a) ? armyBy(p.s.a).nm : 'here') + (p.i === 1 ? ' · host' : '') + '</small>' + (NET.rol === 'gastheer' && p.i !== 1 ? cbtn('ol:eruit:' + p.i, 'stop', 'Remove ' + p.n, 'war') : '') + '</div>').join('') + (NET.pl.length < 2 ? '<div class="olp leeg">' + '<i class="oldr"></i><small>Waiting for your friend to enter the code…</small></div>' : '') + '</div>';
+  h += '<div class="sec">' + ic('doel') + 'Point at something</div><div class="olwz">' + Object.entries(NETP).map(([k, [i, t]]) => '<button type="button" class="tt' + (UI.target === 'wijs:' + k ? ' on' : '') + '" data-cmd="ol:wijs:' + k + '"' + tipA(t + '\nThen tap the map' + (isTouch ? '' : k === 'kijk' ? ' (Alt+click always works)' : '')) + '><i class="fig fi0">' + ic(i) + '</i><small>' + t.replace(/ here.*/, '') + '</small></button>').join('') + '</div>';
+  return h + '<div class="foot"><button type="button" class="btn sm' + (UI.confirm === 'olstop' ? ' war' : '') + '" data-cmd="ol:stop">' + ic('deur') + (UI.confirm === 'olstop' ? 'Sure?' : NET.rol === 'gast' ? 'Leave the game' : 'Close the room') + '</button></div>';
 }
 function olDo(k, v){
   if(k === 'open') netOpen(); else if(k === 'zelf') netAlleen(); else if(k === 'menu'){ UI.confirm = null; toMenu(); }
-  else if(k === 'link' || k === 'deel'){ const t = 'Speel mee in Vesting Europa. Code: ' + NET.code; if(k === 'deel') navigator.share({title:'Vesting Europa', text:t, url:netLink()}).catch(() => {}); else if(navigator.clipboard) navigator.clipboard.writeText(netLink()).then(() => toast('Link gekopieerd: stuur hem naar je vriend', 'good', 'ol')).catch(() => toast(netLink(), '', 'ol')); else toast(netLink(), '', 'ol'); }
+  else if(k === 'link' || k === 'deel'){ const t = 'Join me in Iron Meridian. Code: ' + NET.code; if(k === 'deel') navigator.share({title:'Iron Meridian', text:t, url:netLink()}).catch(() => {}); else if(navigator.clipboard) navigator.clipboard.writeText(netLink()).then(() => toast('Link copied: send it to your friend', 'good', 'ol')).catch(() => toast(netLink(), '', 'ol')); else toast(netLink(), '', 'ol'); }
   else if(k === 'wijs'){ UI.target = UI.target === 'wijs:' + v ? null : 'wijs:' + v; UI.info = null; if(innerWidth < 900) UI.sheet = null; }
   else if(k === 'eruit'){   // met een nieuwe code, anders is hij zo weer binnen
     const n = netNaam(+v); NET.pl = NET.pl.filter(p => p.i !== +v);
-    netPost({a:'weg', kamer:NET.kamer, tok:NET.tok, i:+v}).then(r => { if(NET.rol !== 'gastheer' || !netCode(r.code)) return; NET.code = r.code; netBewaar(); netWek(); sheetSig = ''; alSig = null; toast(n + ' is verwijderd en er is een nieuwe code', '', 'ol'); renderAll(); }).catch(() => {});
+    netPost({a:'weg', kamer:NET.kamer, tok:NET.tok, i:+v}).then(r => { if(NET.rol !== 'gastheer' || !netCode(r.code)) return; NET.code = r.code; netBewaar(); netWek(); sheetSig = ''; alSig = null; toast(n + ' has been removed and there is a new code', '', 'ol'); renderAll(); }).catch(() => {});
   }
-  else if(k === 'stop'){ if(UI.confirm !== 'olstop'){ UI.confirm = 'olstop'; return; } UI.confirm = null; if(NET.rol === 'gast') toMenu(); else { netStop(); toast('De kamer is gesloten: je speelt alleen verder', '', 'ol'); } }
+  else if(k === 'stop'){ if(UI.confirm !== 'olstop'){ UI.confirm = 'olstop'; return; } UI.confirm = null; if(NET.rol === 'gast') toMenu(); else { netStop(); toast('The room is closed: you continue on your own', '', 'ol'); } }
 }
-function olKnop(){ if(!NET.rol) return []; const n = netAnder().length; return [{ic:'duo', cls:n ? 'ok ol' : 'ol', n:n ? n + 1 : '', cmd:'sheet:ol', t:'Samen spelen' + (n ? ' met ' + netAnder().map(p => p.n).join(', ') : ' · code ' + NET.code + '\nWachten tot je vriend de code invult')}]; }   // ronde knop bij de waarschuwingen
+function olKnop(){ if(!NET.rol) return []; const n = netAnder().length; return [{ic:'duo', cls:n ? 'ok ol' : 'ol', n:n ? n + 1 : '', cmd:'sheet:ol', t:'Play together' + (n ? ' with ' + netAnder().map(p => p.n).join(', ') : ' · code ' + NET.code + '\nWaiting for your friend to enter the code')}]; }   // ronde knop bij de waarschuwingen
 const olWieLeger = id => { const p = NET.rol ? NET.pl.find(q => q.i !== NET.id && q.w < NET_WEG && q.s.a === id) : null; return p ? ' samen" data-wie="' + esc([...p.n][0].toUpperCase()) + '" style="--wie:' + netKl(p.i) + ';' : null; };   // op de legerkaart: hier is je vriend mee bezig
 let olSig = '';
 function renderOl(){   // balk bovenaan als de verbinding hapert of de ander weg is
   let el = $('olbar'); if(!el){ el = document.createElement('div'); el.id = 'olbar'; el.className = 'glass'; el.setAttribute('role', 'status'); el.hidden = true; document.body.appendChild(el); }
   const h1 = NET.pl.find(p => p.i === 1), gast = NET.rol === 'gast' && G && !UI.loading, nm = esc(netNaam(1)); let t = '', knop = false;
-  if(gast && NET.dicht){ t = NET.dicht === 'dicht' ? nm + ' is gestopt' : NET.dicht === 'versie' ? 'Andere versie: ververs allebei de pagina' : 'De verbinding is weg'; knop = true; }
-  else if(NET.rol && NET.hapert >= 2){ t = '<i class="oldr"></i>Geen verbinding, we proberen het opnieuw…'; knop = gast; }
-  else if(gast && h1 && h1.w >= NET_WEG){ t = '<i class="oldr"></i>Wachten op ' + nm + '…'; knop = true; }
-  const sure = UI.confirm === 'olzelf', h = !t ? '' : '<span>' + (sure ? 'Dit vervangt je eigen opgeslagen spel' : t) + '</span>' + (knop ? '<button type="button" class="btn sm' + (sure ? ' war' : ' pri') + '" data-cmd="ol:zelf">' + ic(sure ? 'check' : 'speel') + (sure ? 'Ja, vervang het' : 'Zelf verder') + '</button><button type="button" class="btn sm" data-cmd="ol:menu">' + ic('deur') + 'Hoofdmenu</button>' : '');
+  if(gast && NET.dicht){ t = NET.dicht === 'dicht' ? nm + ' has stopped' : NET.dicht === 'versie' ? 'Different version: both refresh the page' : 'The connection is gone'; knop = true; }
+  else if(NET.rol && NET.hapert >= 2){ t = '<i class="oldr"></i>No connection, trying again…'; knop = gast; }
+  else if(gast && h1 && h1.w >= NET_WEG){ t = '<i class="oldr"></i>Waiting for ' + nm + '…'; knop = true; }
+  const sure = UI.confirm === 'olzelf', h = !t ? '' : '<span>' + (sure ? 'This replaces your own saved game' : t) + '</span>' + (knop ? '<button type="button" class="btn sm' + (sure ? ' war' : ' pri') + '" data-cmd="ol:zelf">' + ic(sure ? 'check' : 'speel') + (sure ? 'Yes, replace it' : 'Continue alone') + '</button><button type="button" class="btn sm" data-cmd="ol:menu">' + ic('deur') + 'Main menu</button>' : '');
   if(h === olSig || drukt(el)) return; olSig = h; el.innerHTML = h; el.hidden = !h;
 }

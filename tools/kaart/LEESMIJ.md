@@ -51,3 +51,8 @@ npm install d3-geo@3.1.1 polygon-clipping@0.15.7 polylabel@1.1.0
 mkdir -p bron && git show c3097f5:europe.json > bron/europe.json && git show c3097f5:europe-hd.json > bron/europe-hd.json
 node uitbreiden.js ../../
 ```
+
+## Engelse namen
+
+De streektabellen en de programma's hierboven gebruiken Nederlandse namen. Draai na het maken van een kaart altijd `node tools/kaart/engels.js`:
+dat zet de namen in `europe.json` en `world.json` om naar het Engels (nog een keer draaien kan geen kwaad).

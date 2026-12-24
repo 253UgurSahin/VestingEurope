@@ -297,17 +297,7 @@ body #toasts{top:calc(var(--hud-h) + var(--sat) + .35rem);padding:0 var(--pr) 0 
 @media (min-width:900px){ body[data-mode] #card.ntf-top{top:calc(var(--hud-h) + var(--sat) + 3.1rem)} }
 @media (max-width:899px){ #card.ntf-top{max-height:45vh} #card.ntf-top.k-conf{max-height:62vh} }
 body:has(#card:not([hidden])) #toasts{opacity:0;pointer-events:none}
-#card .cmin{position:absolute;right:.35rem;top:.35rem;z-index:2;display:inline-flex;align-items:center;gap:.2rem;height:1.6rem;padding:0 .3rem;border:1px solid var(--a3);border-radius:var(--r-s);background:var(--a1);color:var(--dim);cursor:pointer;font:600 .7rem var(--f-ui)}
-#card .cmin svg{width:1rem;height:1rem}
-#card .cmin i{font-style:normal;color:var(--accent)}
-#card.ntf-top:not(.k-surr):not(.k-conf):not(.k-mysurr):not(.k-nuke) .chead{padding-right:2.6rem}
-#card.mini{padding:.35rem .5rem;cursor:pointer;max-height:none}
 
-#card.mini .chead{padding-bottom:0;border-bottom:0}
-#card.mini .ct small{display:none}
-#card.mini .ct b{font-size:.82rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#card.mini .eico{width:1.6rem;height:1.6rem}
-#card.mini .eico .ic{width:1rem;height:1rem}
 
 #card .chead{padding-bottom:.4rem}
 /* groot moment (als het aangezet is): ook bovenaan */

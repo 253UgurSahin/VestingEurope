@@ -1,7 +1,7 @@
 {
-  "name": "vesting-europa",
+  "name": "iron-meridian",
   "private": true,
-  "description": "Grand strategy in de browser. Geen buildstap; dit bestand is alleen voor de tests.",
+  "description": "Grand strategy in the browser. No build step; this file is only for the tests.",
   "scripts": {
     "start": "node tools/server.js",
     "test": "node --test --test-concurrency=2 --test-timeout=600000 tests/*.test.js"

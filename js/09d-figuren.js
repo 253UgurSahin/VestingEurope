@@ -124,7 +124,7 @@ function fgLaad(){   // ophalen en klaarzetten; lukt het niet, dan blijven het p
   // de grafische kaart is vastgelopen: voortaan zuiniger, en gebeurt het vaker, dan blijven het plaatjes
   FG.c.addEventListener('webglcontextlost', e => { e.preventDefault(); FG.stand = -1; FG.g = null; FG.weg = (FG.weg || 0) + 1; if(!document.hidden){ FG.kw = Math.min(2, FG.kw + 1); fgOnthoud(FG.weg > 2 ? 3 : FG.kw); } hstWeg(); fgMaat(); overDirty = true; });
   FG.c.addEventListener('webglcontextrestored', () => { FG.g = FG.c.getContext('webgl2'); FG.bA = null; if(FG.bron && FG.weg < 3) fgBegin(FG.bron); });
-  fetch('img/figuren.json').then(r => r.ok ? r.json() : Promise.reject(new Error('img/figuren.json: ' + r.status))).then(j => { FG.bron = j; fgBegin(j); }).catch(e => { FG.stand = -1; console.warn('[Vesting Europa] geen 3D-laag:', e); });
+  fetch('img/figuren.json').then(r => r.ok ? r.json() : Promise.reject(new Error('img/figuren.json: ' + r.status))).then(j => { FG.bron = j; fgBegin(j); }).catch(e => { FG.stand = -1; console.warn('[Iron Meridian] no 3D layer:', e); });
 }
 // hoe snel is dit apparaat? Haalt het de vloeiende beweging niet, dan wordt er eerst minder fijn getekend, en daarna gaat het terug naar de plaatjes.
 // Dat wordt drie dagen onthouden, daarna mag het één stap mooier geprobeerd worden
@@ -135,7 +135,7 @@ function fgTempo(t){
   FG.som += d; if(++FG.tel < 40) return; const g = FG.som/FG.tel; FG.som = FG.tel = 0; FG.traag = g > 28 ? FG.traag + 1 : 0; if(FG.traag < 2) return; FG.traag = 0;   // twee keer achter elkaar minder dan 36 beelden per seconde
   if(FG.kw < 2){ FG.kw++; fgOnthoud(FG.kw); fgMaat(); } else if(g > 60){ fgOnthoud(3); FG.stand = -1; fgMaat(); overDirty = true; }
 }
-function fgBegin(j){ try{ fgBouw(FG.g, j); FG.stand = 2; }catch(e){ FG.stand = -1; console.warn('[Vesting Europa] geen 3D-laag:', e); } fgMaat(); overDirty = true; }
+function fgBegin(j){ try{ fgBouw(FG.g, j); FG.stand = 2; }catch(e){ FG.stand = -1; console.warn('[Iron Meridian] no 3D layer:', e); } fgMaat(); overDirty = true; }
 function fgUitpak(m){   // de letters uit figuren.json weer als getallen (zie maak3d.js)
   const L = (s, i) => { const c = s.charCodeAt(i); return c > 92 ? c - 36 : c - 35; }, W = (s, i) => L(s, i)*91 + L(s, i + 1), n = m.n, b = new ArrayBuffer(n*16), a = new Int16Array(b), u = new Uint8Array(b), o = [0, 0, 0];
   for(let i = 0; i < n; i++) for(let e = 0; e < 3; e++){ const z = W(m.p, i*6 + e*2); o[e] = ((o[e] + (z & 1 ? -(z + 1)/2 : z/2) + 4096) % 8192 + 8192) % 8192 - 4096; a[i*8 + e] = o[e]; }
@@ -335,7 +335,7 @@ function fgSchip(r){   // een schip uit een vloot: schommelt, trekt een spoor, e
 
 /* ---- elk beeld ---- */
 const fgTop = () => { tctx.setTransform(1, 0, 0, 1, 0, 0); tctx.clearRect(0, 0, FG.top.width, FG.top.height); tctx.setTransform(Q2, 0, 0, Q2, 0, 0); FG.topvol = true; return tctx; };
-function fgBeeld(t, vers){ try{ fgStap(t, vers); }catch(e){ console.error('[Vesting Europa] 3D-laag gestopt:', e); FG.stand = -1; fgMaat(); overDirty = true; } }   // gaat er iets mis, dan speelt het spel verder met plaatjes
+function fgBeeld(t, vers){ try{ fgStap(t, vers); }catch(e){ console.error('[Iron Meridian] 3D layer stopped:', e); FG.stand = -1; fgMaat(); overDirty = true; } }   // gaat er iets mis, dan speelt het spel verder met plaatjes
 function fgStap(t, vers){   // t = tijd van dit beeld, vers = de bovenlaag is net opnieuw getekend (dan staan alle groepen al goed)
   if(!fgAan()){ if(FG.topvol){ FG.topvol = false; tctx.setTransform(1, 0, 0, 1, 0, 0); tctx.clearRect(0, 0, FG.top.width, FG.top.height); fgMaat(); } return; }
   if(!G || !o3on()){ FG.som = FG.tel = 0; if(!FG.leeg){ FG.leeg = true; FG.lijst = []; FG.lucht = []; FG.vloot = []; fgWis(); fgSchoon(); } return; }

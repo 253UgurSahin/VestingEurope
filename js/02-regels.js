@@ -1,43 +1,43 @@
 'use strict';
 /* ================= spelregels ================= */
 const UTYPES = ['inf','mot','tank','art','mar','para','aa'];
-const ROLE_TXT = {inf:'Front houden', mot:'Snel doorstoten', tank:'Zware aanval', art:'Vuursteun bij aanval', mar:'Aanvallen over zee', para:'Luchtlanding', aa:'Tegen vliegtuigen',
-  fi:'Luchtoverwicht', cas:'Steunt gevechten', bo:'Bombardeert industrie', fab:'Alles sneller bouwen', rocket:'Munitie raketaanval',
-  t_inf:'+12% infanterie e.a.', t_arm:'+15% pantser & gemot.', t_air:'+15% luchtmacht'};
-const UDESC = {inf:'goedkoop, sterk in verdediging', mot:'snel, voor doorbraken', tank:'+60% aanval in open terrein, zwak in bergen en steden', art:'tot +120% tegen bunkers, steden, heuvels en ingegraven troepen',
-  mar:'landen zonder straf (gewone troepen −40%)', para:'luchtlanding: verrast verdedigers of snijdt hun aanvoer af', aa:'neemt de vijandelijke luchtsteun weg'};
+const ROLE_TXT = {inf:'Holds the front', mot:'Quick breakthrough', tank:'Heavy attack', art:'Fire support', mar:'Attacks over sea', para:'Air drop', aa:'Against aircraft',
+  fi:'Air superiority', cas:'Supports battles', bo:'Bombs industry', fab:'Builds everything faster', rocket:'Ammo for a rocket strike',
+  t_inf:'+12% infantry and others', t_arm:'+15% armour & motorised', t_air:'+15% air force'};
+const UDESC = {inf:'cheap, strong in defence', mot:'fast, for breakthroughs', tank:'+60% attack in open terrain, weak in mountains and cities', art:'up to +120% against bunkers, cities, hills and dug-in troops',
+  mar:'lands without penalty (other troops −40%)', para:'air drop: surprises defenders or cuts their supply', aa:'removes enemy air support'};
 const AIR = {
-  fi: {name:'Jagers',        pp:120, range:750,  desc:'luchtoverwicht boven hun zone'},
-  cas:{name:'Grondaanval',   pp:140, range:550,  desc:'steunen gevechten in hun zone'},
-  bo: {name:'Bommenwerpers', pp:170, range:1400, desc:'bombarderen industrie in hun zone'}
+  fi: {name:'Fighters',        pp:120, range:750,  desc:'air superiority over their zone'},
+  cas:{name:'Close air support',   pp:140, range:550,  desc:'support battles in their zone'},
+  bo: {name:'Bombers', pp:170, range:1400, desc:'bomb industry in their zone'}
 };
 const ZONE_KM = 280, PARA_KM = 480;
 const ITEMS = {};
 /* ---- divisies bestaan uit bataljons (sterk versimpelde HOI4-divisies) ---- */
 const BAT = {
-  inf: {name:'Infanterie',    a:1.3, d:2.8, s:30, pp:12, tech:'inf'},
-  mot: {name:'Gemotoriseerd', a:1.7, d:2.3, s:55, pp:20, tech:'arm'},
-  tank:{name:'Pantser',       a:4.6, d:2.0, s:52, pp:34, tech:'arm'},
-  art: {name:'Artillerie',    a:3.6, d:1.3, s:26, pp:18, tech:'inf'},
-  mar: {name:'Mariniers',     a:2.0, d:2.3, s:30, pp:20, tech:'inf'},
-  para:{name:'Parachutisten', a:2.3, d:2.0, s:30, pp:24, tech:'inf'},
-  aa:  {name:'Luchtafweer',   a:0.7, d:2.0, s:50, pp:15, tech:'inf'}
+  inf: {name:'Infantry',    a:1.3, d:2.8, s:30, pp:12, tech:'inf'},
+  mot: {name:'Motorised', a:1.7, d:2.3, s:55, pp:20, tech:'arm'},
+  tank:{name:'Armour',       a:4.6, d:2.0, s:52, pp:34, tech:'arm'},
+  art: {name:'Artillery',    a:3.6, d:1.3, s:26, pp:18, tech:'inf'},
+  mar: {name:'Marines',     a:2.0, d:2.3, s:30, pp:20, tech:'inf'},
+  para:{name:'Paratroopers', a:2.3, d:2.0, s:30, pp:24, tech:'inf'},
+  aa:  {name:'Anti-air',   a:0.7, d:2.0, s:50, pp:15, tech:'inf'}
 };
 // vaste ontwerpen (gebruikt door de AI; mariniers en para's ook door jou)
 const FIXT = {
-  inf: {name:'Infanterie 7-2',    comp:{inf:7, art:2}},
-  mot: {name:'Gemotoriseerd 6-2', comp:{mot:6, tank:2}},
-  tank:{name:'Pantser 5-4',       comp:{tank:5, mot:3, aa:1}},
-  art: {name:'Artillerie 4-5',    comp:{inf:4, art:5}},
-  mar: {name:'Mariniers 7-2',     comp:{mar:7, art:2}},
+  inf: {name:'Infantry 7-2',    comp:{inf:7, art:2}},
+  mot: {name:'Motorised 6-2', comp:{mot:6, tank:2}},
+  tank:{name:'Armour 5-4',       comp:{tank:5, mot:3, aa:1}},
+  art: {name:'Artillery 4-5',    comp:{inf:4, art:5}},
+  mar: {name:'Marines 7-2',     comp:{mar:7, art:2}},
   para:{name:'Para 8',            comp:{para:8}},
-  aa:  {name:'Luchtafweer 4-5',   comp:{inf:4, aa:5}},
-  mil: {name:'Militie',           comp:{inf:4}, t:'inf'}   // noodtoestand: gratis, licht
+  aa:  {name:'Anti-air 4-5',   comp:{inf:4, aa:5}},
+  mil: {name:'Militia',           comp:{inf:4}, t:'inf'}   // noodtoestand: gratis, licht
 };
 const totBat = comp => Object.values(comp).reduce((x, y) => x + y, 0);
 function domOf(comp){ let best = 'inf', bn = -1; for(const k of UTYPES) if((comp[k] || 0) > bn){ bn = comp[k] || 0; best = k; } return best; }
 function autoName(comp){ const d = domOf(comp), rest = totBat(comp) - comp[d]; return BAT[d].name + ' ' + comp[d] + (rest ? '-' + rest : ''); }
-const defTmpl = () => [ {name:'Infanterie 7-2', comp:{inf:7, art:2}}, {name:'Pantser 5-4', comp:{tank:5, mot:3, aa:1}}, {name:'Infanterie 5-2', comp:{inf:5, aa:2}} ];
+const defTmpl = () => [ {name:'Infantry 7-2', comp:{inf:7, art:2}}, {name:'Armour 5-4', comp:{tank:5, mot:3, aa:1}}, {name:'Infantry 5-2', comp:{inf:5, aa:2}} ];
 const compByKey = tp => tp[0] === 'p' && tp.length <= 3 ? (G.tmpl[+tp.slice(1)] || G.tmpl[0]).comp : FIXT[tp].comp;
 const compOf = u => compByKey(u.tp);
 const domOfKey = tp => tp[0] === 'p' && tp.length <= 3 ? domOf(compByKey(tp)) : (FIXT[tp] && FIXT[tp].t) || tp;
@@ -59,13 +59,13 @@ function tstat(c, tp){
     fr: {arm: fq('tank') + fq('mot'), tank: fq('tank'), art: fq('art'), aa: fq('aa'), mar: fq('mar'), para: fq('para')} };
 }
 for(const t of UTYPES) ITEMS[t] = {name:FIXT[t].name, get pp(){ return tplCost(t); }, kind:'unit'};
-for(const i2 of [0, 1, 2]) ITEMS['p' + i2] = {kind:'unit', get name(){ return G && G.tmpl ? G.tmpl[i2].name : 'Ontwerp'; }, get pp(){ return tplCost('p' + i2); }};
+for(const i2 of [0, 1, 2]) ITEMS['p' + i2] = {kind:'unit', get name(){ return G && G.tmpl ? G.tmpl[i2].name : 'Design'; }, get pp(){ return tplCost('p' + i2); }};
 for(const t in AIR) ITEMS[t] = {name:AIR[t].name, pp:AIR[t].pp, kind:'air'};
-ITEMS.rocket = {name:'Raket', pp:150, kind:'rocket'};
-ITEMS.fab = {name:'Fabriek', pp:200, kind:'fab'};
-const SHIPC = {dd:24, sub:20, cr:55, bb:140}, SCHIP = {dd:'Torpedobootjager', sub:'Onderzeeboot', cr:'Kruiser', bb:'Slagschip'};   // schepen: wat ze kosten (de marine zelf staat in 13)
+ITEMS.rocket = {name:'Rocket', pp:150, kind:'rocket'};
+ITEMS.fab = {name:'Factory', pp:200, kind:'fab'};
+const SHIPC = {dd:24, sub:20, cr:55, bb:140}, SCHIP = {dd:'Destroyer', sub:'Submarine', cr:'Cruiser', bb:'Battleship'};   // schepen: wat ze kosten (de marine zelf staat in 13)
 for(const t in SHIPC) ITEMS[t] = {name:SCHIP[t], pp:SHIPC[t], kind:'ship'};
-ITEMS.nuke = {name:'Kernbom', pp:1200, kind:'nuke'};   // kan pas na het atoomproject (zie het blok kernwapen)
+ITEMS.nuke = {name:'Nuclear bomb', pp:1200, kind:'nuke'};   // kan pas na het atoomproject (zie het blok kernwapen)
 const FAB_ADD = 1.5;   // één fabriek = 1,5 capaciteit = +0,9 productie per dag
 /* ---- bouwplekken (zoals HOI4): elke provincie heeft een vast aantal plekken voor fabrieken.
    Platteland 1, stad 3, hoofdstad of wereldstad 6; in een land met weinig maar grote provincies naar verhouding meer.
@@ -97,7 +97,7 @@ let INTC = {day:-1, v:-1, w:-1, m:{}};
 const integ = p => { if(INTC.day !== G.day || INTC.v !== CTRLV || INTC.w !== WARV || INTC.g !== G) INTC = {day:G.day, v:CTRLV, w:WARV, g:G, m:{}}; let r = INTC.m[p]; if(r === undefined) r = INTC.m[p] = integ0(p); return r; };
 const yieldOf = p => P[p].c === G.ctrl[p] ? 1 : integ(p) ? 0.75 : 0.4;   // fabrieksopbrengst
 const manOf = p => P[p].c === G.ctrl[p] ? 1 : integ(p) ? 0.7 : 0.3;      // mankracht
-const provState = p => P[p].c === G.ctrl[p] ? 'kern' : integ(p) ? 'geïntegreerd' : 'bezet';
+const provState = p => P[p].c === G.ctrl[p] ? 'kern' : integ(p) ? 'integrated' : 'bezet';
 function integLeft(p){ const c = G.ctrl[p], o = P[p].c; if(o === c || integ(p)) return 0; return atWar(c, o) ? -1 : Math.max(1, Math.ceil(integNeed(p) - (G.day - heldSince(p)))); }
 // waar komt een nieuwe fabriek? De beste vrije plek: eigen land eerst, liefst niet aan het front
 function fabSpots(c){
@@ -123,31 +123,31 @@ function facTot(c){ if(FTC.day !== G.day || FTC.g !== G) FTC = {day:G.day, g:G, 
 function slotTot(c){ let u = 0, t = 0; for(const p of owned(c)){ u += facN(p); t += SLOTS[p] || 0; } return [u, t]; }
 // luchtmacht: vliegtuigen hebben fabrieken nodig
 function airCap(c){ return Math.round((4 + facTot(c)*0.8) * (c === G.player ? (D().meCap || 1) : 1) * ((nat(c).demil || 0) > G.day ? 0.5 : 1)) + (stratOn() ? 3*veldN(c) : 0); }
-ITEMS.t_inf = {name:'Wapens', pp:250, kind:'tech', tech:'inf'};
-ITEMS.t_arm = {name:'Pantserstaal', pp:300, kind:'tech', tech:'arm'};
-ITEMS.t_air = {name:'Luchtvaart', pp:280, kind:'tech', tech:'air'};
+ITEMS.t_inf = {name:'Weapons', pp:250, kind:'tech', tech:'inf'};
+ITEMS.t_arm = {name:'Armour plating', pp:300, kind:'tech', tech:'arm'};
+ITEMS.t_air = {name:'Aviation', pp:280, kind:'tech', tech:'air'};
 const SPECIALS = {
-  rocket:{name:'Raketaanval',    cp:10, cd:4,   km:1500, desc:'Kost één raket. Zware schade aan divisies, verwoest industrie.'},
-  sabot: {name:'Sabotage',       cp:25, cd:30,  km:900,  desc:'Legt de industrie van een vijandelijke provincie 60 dagen half stil.'},
-  blitz: {name:'Blitzoffensief', cp:50, cd:80,           desc:'+35% aanvalskracht voor al je divisies, 15 dagen lang.'},
-  mobil: {name:'Mobilisatie',    cp:30, cd:200,          desc:'Legerlimiet 180 dagen lang +30%: meer divisies tegelijk.'},
-  bunker:{name:'Bunkerlinie',    get cp(){ return Math.round(20/FFAC); }, cd:0,            desc:'Eigen provincie: +20% verdediging per niveau, maximaal 3.'},
-  nuke:  {name:'Kernaanval',     cp:60, cd:150,          desc:'Kost één kernbom. Een bommenwerper brengt hem naar een vijandelijke provincie binnen 1400 km van zijn basis. Vernietigt de meeste divisies daar, verwoest de industrie en besmet de provincie. De hele wereld schrikt.'}
+  rocket:{name:'Rocket strike',    cp:10, cd:4,   km:1500, desc:'Costs one rocket. Heavy damage to divisions, wrecks industry.'},
+  sabot: {name:'Sabotage',       cp:25, cd:30,  km:900,  desc:'Halves the industry of an enemy province for 60 days.'},
+  blitz: {name:'Blitz offensive', cp:50, cd:80,           desc:'+35% attack for all your divisions, for 15 days.'},
+  mobil: {name:'Mobilisation',    cp:30, cd:200,          desc:'Army limit +30% for 180 days: more divisions at once.'},
+  bunker:{name:'Bunker line',    get cp(){ return Math.round(20/FFAC); }, cd:0,            desc:'Own province: +20% defence per level, up to 3.'},
+  nuke:  {name:'Nuclear strike',     cp:60, cd:150,          desc:'Costs one nuclear bomb. A bomber carries it to an enemy province within 1400 km of its base. Destroys most divisions there, wrecks the industry and contaminates the province. The whole world is shocked.'}
 };
 // moeilijkheid: alle AI-voordelen staan open en bloot in het startmenu
 const DIFF = [
   // pp/need/coal/grace/decl/thr: de AI · prey/fear: hoeveel sterker een land wil zijn voor het jou aanvalt, en als je te groot wordt (de rest van de computerstrategie staat in 05b-strategie.js)
   // me*: jouw land (productie, legerlimiet, gevechtskracht) · ae: hoe snel buren schrikken · win: deel van de kaart voor de overwinning · nood: om de hoeveel dagen er reservisten komen als het misgaat (noodTick)
-  {name:'Makkelijk', pp:0.6, need:1.7, coal:0.08, grace:420, decl:0.35, thr:95, mePp:1.5, meCap:1.8, meCbt:1.5, aiCap:0.8, meSurr:0.35, integ:180, occ:0.5, ae:0.5, win:0.3, prey:2.6, fear:2.2, nood:45, desc:'Jij +50% productie, +80% leger, +50% gevechtskracht, gratis reservisten als je vijanden sterker zijn, veroverd land na een half jaar geïntegreerd · AI −40% productie, −20% leger, zelden een coalitie · winnen: 30% van Europa, 9% van de wereld'},
-  {name:'Normaal',   pp:1.0,  need:1.3, coal:0.3,  grace:150, decl:1,   thr:55, mePp:1.1,  meCap:1.2, meCbt:1.1,  nood:75, meSurr:0.1, integ:270, occ:0.35, ae:1,   win:0.5, prey:1.6, fear:1.2, desc:'Jij +10% productie en gevechtskracht, +20% leger · hooguit twee landen vallen je tegelijk aan · coalities als je hard groeit of bij 55 agressie · winnen: helft van Europa, 15% van de wereld'},
-  {name:'Moeilijk',  pp:1.25, need:1.2, coal:0.45, grace:90,  decl:1.3, thr:48, mePp:1,    meCap:1,   meCbt:1,    nood:120, ae:1.15, win:0.6, prey:1.4, fear:1.1, desc:'AI +25% productie · grotere coalities, ook bij 48 agressie · winnen: 60% van Europa, 18% van de wereld'},
-  {name:'Zwaar',     pp:1.5,  need:1.1, coal:0.6,  grace:45,  decl:1.6, thr:40, mePp:1,    meCap:1,   meCbt:1,    ae:1.3, win:0.75, prey:1.25, fear:1, desc:'AI +50% productie · grote coalities, ook bij 40 agressie · winnen: driekwart van Europa, 23% van de wereld'}
+  {name:'Easy', pp:0.6, need:1.7, coal:0.08, grace:420, decl:0.35, thr:95, mePp:1.5, meCap:1.8, meCbt:1.5, aiCap:0.8, meSurr:0.35, integ:180, occ:0.5, ae:0.5, win:0.3, prey:2.6, fear:2.2, nood:45, desc:'You +50% production, +80% army, +50% combat strength, free reservists when your enemies are stronger, conquered land integrated after half a year · AI −40% production, −20% army, rarely a coalition · win: 30% of Europe, 9% of the world'},
+  {name:'Normal',   pp:1.0,  need:1.3, coal:0.3,  grace:150, decl:1,   thr:55, mePp:1.1,  meCap:1.2, meCbt:1.1,  nood:75, meSurr:0.1, integ:270, occ:0.35, ae:1,   win:0.5, prey:1.6, fear:1.2, desc:'You +10% production and combat strength, +20% army · at most two countries attack you at once · coalitions if you grow fast or reach 55 aggression · win: half of Europe, 15% of the world'},
+  {name:'Hard',  pp:1.25, need:1.2, coal:0.45, grace:90,  decl:1.3, thr:48, mePp:1,    meCap:1,   meCbt:1,    nood:120, ae:1.15, win:0.6, prey:1.4, fear:1.1, desc:'AI +25% production · bigger coalitions, already at 48 aggression · win: 60% of Europe, 18% of the world'},
+  {name:'Brutal',     pp:1.5,  need:1.1, coal:0.6,  grace:45,  decl:1.6, thr:40, mePp:1,    meCap:1,   meCbt:1,    ae:1.3, win:0.75, prey:1.25, fear:1, desc:'AI +50% production · big coalitions, already at 40 aggression · win: three quarters of Europe, 23% of the world'}
 ];
 const ROMAN = ['I','II','III','IV'];
 const DPS = [0, 1.1, 2.4, 5.2, 10.5];
 const START = Date.UTC(1936, 0, 1);
-const MONTHS = ['jan','feb','mrt','apr','mei','jun','jul','aug','sep','okt','nov','dec'];
-const NF = new Intl.NumberFormat('nl-NL', {maximumFractionDigits:1});
+const MONTHS = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+const NF = new Intl.NumberFormat('en-US', {maximumFractionDigits:1});
 const SAVE_KEY = 'vesting-europa-v5';
 const isTouch = matchMedia('(hover: none)').matches;
 
@@ -156,8 +156,8 @@ const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
 const rnd = (a,b) => a + Math.random()*(b-a);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 // tijd = dagen sinds het begin (geen kalender: het jaartal doet er niet toe)
-function fmtDate(day){ const d = Math.floor(day); return 'dag ' + d + (d >= 365 ? ' · jaar ' + (Math.floor(d / 365) + 1) : ''); }
-const fmtDay = day => 'Dag ' + Math.floor(day) + (day >= 365 ? ' · jaar ' + (Math.floor(day / 365) + 1) : '');
+function fmtDate(day){ const d = Math.floor(day); return 'day ' + d + (d >= 365 ? ' · year ' + (Math.floor(d / 365) + 1) : ''); }
+const fmtDay = day => 'Day ' + Math.floor(day) + (day >= 365 ? ' · year ' + (Math.floor(day / 365) + 1) : '');
 function hex2rgb(h){ const n = parseInt(h.slice(1),16); return [n>>16&255, n>>8&255, n&255]; }
 function shade(hex, t){
   const [r,g,b] = hex2rgb(hex);
@@ -201,7 +201,7 @@ let DC = {g:null, day:-1, d:-1, o:null, ud:0};   // moeilijkheid van vandaag, in
 const D = () => DC.g === G && DC.day === G.day && DC.d === G.diff ? DC.o : dCalc();
 
 // eigen spel: bovenop het niveau kies je jouw voordeel (geen, standaard, groot) en hoe sterk de computerlanden zijn (zwakker, standaard, sterker)
-const OPT_HELP = {'-1':'Geen', '0':'Standaard', '1':'Groot'}, OPT_AI = {'-1':'Zwakker', '0':'Standaard', '1':'Sterker'};
+const OPT_HELP = {'-1':'None', '0':'Standard', '1':'Large'}, OPT_AI = {'-1':'Weaker', '0':'Standard', '1':'Stronger'};
 const optClean = v => (v === 1 || v === -1) ? v : 0;
 function optDiff(b){
   const o = G && G.opt; if(!o || (!o.help && !o.ai)) return b;
@@ -221,7 +221,7 @@ function newGame(player, diff, opt, year){
   const o0 = {help:optClean(opt && opt.help), ai:optClean(opt && opt.ai)};
   const yr = year === 1939 && MAPNAME === 'europe' ? 1939 : 1936, ann = annexedIn(yr);
   ownDirty = true; warsChanged(); POWC = null; AIRBY = null;
-  G = { v:5, map:MAPNAME, diff, year:yr, opt:o0, assisted:o0.help > 0 || o0.ai < 0, day:0, frac:0, speed:1, paused:false, player, over:null, won:false,
+  G = { v:5, en:1, map:MAPNAME, diff, year:yr, opt:o0, assisted:o0.help > 0 || o0.ai < 0, day:0, frac:0, speed:1, paused:false, player, over:null, won:false,
         ctrl:{}, fac:{}, dmg:{}, forts:{}, hold:{}, wars:{}, nations:{}, units:[], air:[], nid:1, battles:[], peaceCd:{}, rally:'cap' };
   for(const p of PIDS) G.ctrl[p] = ann[P[p].c] || P[p].c;
   for(const c of CIDS){
@@ -381,7 +381,7 @@ function atkMods(u, from, t){
 function seaMul(u, from, t){
   if(!from || u.air || !SEA.has(ek(from, t))) return 1;
   const mf = frOf(u).mar;
-  return (LONG.has(ek(from, t)) ? 0.45 + 0.65*mf : 0.6 + 0.5*mf) * (G.ctrl[t] === G.player ? coastDef(t) : 1) * navMul(u.c, from, t);
+  return Math.max(LONG.has(ek(from, t)) ? 0.45 + 0.65*mf : 0.6 + 0.5*mf, 1.15*overmacht(u.c, G.ctrl[t])) * (G.ctrl[t] === G.player ? coastDef(t) : 1) * navMul(u.c, from, t);
 }
 /* ---- frontbreedte (zoals HOI4): per gevecht vechten maar zoveel divisies tegelijk; de rest is reserve en valt in
    als de voorste linie breekt. ---- */
@@ -460,14 +460,14 @@ function battleOdds(us, t){
     const aaD = fd.reduce((s2, x) => s2 + (compOf(x[0]).aa || 0), 0)/5, aaA = fa.reduce((s2, x) => s2 + (compOf(x[0]).aa || 0), 0)/5;
     const amA = airMul(me2, own2, t, aaD), amD = airMul(own2, me2, t, aaA);
     a *= amA; d *= amD;
-    const air = amA / amD; if(air >= 1.08) tags.push('luchtsteun +' + Math.round(100*(air - 1)) + '%'); else if(air <= 0.92) tags.push('vijandelijke luchtmacht −' + Math.round(100*(1 - air)) + '%');
+    const air = amA / amD; if(air >= 1.08) tags.push('air support +' + Math.round(100*(air - 1)) + '%'); else if(air <= 0.92) tags.push('enemy air force −' + Math.round(100*(1 - air)) + '%');
   }
-  if(seaN) tags.push(marN === seaN ? 'landing: mariniers' : 'landing −' + Math.round(100*(1 - (fa.length ? fa.reduce((s2, x) => s2 + seaMul(x[0], x[0].path.indexOf(t) > 0 ? x[0].path[x[0].path.indexOf(t)-1] : x[0].loc, t), 0) / fa.length : 0.5))) + '%');
-  if(al.length > fa.length || ds.length > W) tags.push('breedte ' + W + (al.length > fa.length ? ' (' + (al.length - fa.length) + ' reserve)' : ''));
-  if(artB) tags.push('artillerie +');
+  if(seaN) tags.push(marN === seaN ? 'landing: marines' : 'landing −' + Math.round(100*(1 - (fa.length ? fa.reduce((s2, x) => s2 + seaMul(x[0], x[0].path.indexOf(t) > 0 ? x[0].path[x[0].path.indexOf(t)-1] : x[0].loc, t), 0) / fa.length : 0.5))) + '%');
+  if(al.length > fa.length || ds.length > W) tags.push('width ' + W + (al.length > fa.length ? ' (' + (al.length - fa.length) + ' in reserve)' : ''));
+  if(artB) tags.push('artillery +');
   if(us.length && nat(us[0].c).blitz > G.day) tags.push('blitz +35%');
-  if(shk && ds.length) tags.push('uitgeput −25%');
-  if(tankB) tags.push('pantser +');
+  if(shk && ds.length) tags.push('exhausted −25%');
+  if(tankB) tags.push('armour +');
   if(base > 0 && aT < base*0.97 && (TER[t] && TER[t] !== 'd' || CAPS.has(t) || us.some(u => { const i = u.path.indexOf(t), f = i > 0 ? u.path[i-1] : u.loc; return RIV[ek(f, t)]; }))){
     const tr = TER[t]; if(tr && tr !== 'd') tags.push(TER_NM[tr]);
     if(CAPS.has(t)) tags.push('stad');
@@ -476,9 +476,9 @@ function battleOdds(us, t){
   }
   if(G.forts[t]) tags.push('bunker +' + 20*G.forts[t] + '%');
   const ent = ds.length ? ds.reduce((s2, v) => s2 + (v.ent || 0), 0) / ds.length : 0;
-  if(ent >= 3) tags.push('ingegraven +' + Math.round(ent) + '%');
+  if(ent >= 3) tags.push('dug in +' + Math.round(ent) + '%');
   const r = d > 0 ? a / d : Infinity;
-  return {r, n:ds.length, tags, verdict: !ds.length ? 'onverdedigd' : r >= 2 ? 'verpletterend' : r >= 1.3 ? 'overmacht' : r >= 0.85 ? 'goede kans' : r >= 0.55 ? 'riskant' : 'kansloos'};
+  return {r, n:ds.length, tags, verdict: !ds.length ? 'undefended' : r >= 2 ? 'overwhelming' : r >= 1.3 ? 'superior' : r >= 0.85 ? 'good odds' : r >= 0.55 ? 'risky' : 'hopeless'};
 }
  // voorspelling voor de huidige selectie naar provincie p (gecachet: padzoeken is niet gratis)
 let oddsCache = {k:null, v:null};
@@ -489,7 +489,7 @@ function selOdds(p){
   const us = [...UI.sel].map(unitById).filter(Boolean).map(u => ({...u, path: u.loc === p ? [] : (routes[u.loc] ??= (findPath(u.c, u.loc, p, true) || []))}));
   return (oddsCache = {k, v: battleOdds(us, p)}).v;
 }
-const oddsTxt = o => !o.n ? 'onverdedigd' : NF.format(o.r) + '× ' + o.verdict + (o.tags.length ? ' · ' + o.tags.join(', ') : '');
+const oddsTxt = o => !o.n ? 'undefended' : NF.format(o.r) + '× ' + o.verdict + (o.tags.length ? ' · ' + o.tags.join(', ') : '');
 function airPowTotal(c){ let s = 0; const a = nat(c).tech.air; for(const w of G.air) if(w.c === c) s += w.hp/100 * (w.t === 'fi' ? 1 : 0.6) * (1 + 0.15*a); return s; }
 function armyPow(c){
   if(!POWC){

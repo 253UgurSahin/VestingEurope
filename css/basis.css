@@ -360,7 +360,7 @@ details.how ul{margin:.55rem 0 0;padding-left:1.1rem;display:grid;gap:.35rem;fon
 .hero .hn small{color:var(--dim);font-size:.8rem}
 .medal{display:flex;align-items:center;gap:.3rem;padding:.3rem .65rem .3rem .45rem;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.05);font:700 1.15rem var(--f-ui);font-variant-numeric:tabular-nums}
 .medal .ic{width:1.35rem;height:1.35rem;--plate:#1E232D}
-.medal.m-goud .ic{color:#FFD45A} .medal.m-zilver .ic{color:#D3DEFA} .medal.m-brons .ic{color:#E9A21E} .medal.m-geen .ic{color:var(--dim)}
+.medal.m-gold .ic{color:#FFD45A} .medal.m-silver .ic{color:#D3DEFA} .medal.m-bronze .ic{color:#E9A21E} .medal.m-no .ic{color:var(--dim)}
 .tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.4rem;margin-top:.7rem}
 .kt{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:.4rem;align-items:center;padding:.45rem .55rem;border-radius:.55rem;background:rgba(255,255,255,.05);border:1px solid var(--line);min-width:0}
 .kt > .kti{grid-row:1/3;color:var(--accent);--plate:#20252F}

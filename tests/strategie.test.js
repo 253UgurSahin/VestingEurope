@@ -34,7 +34,7 @@ test('één lid van de coalitie aanvallen betekent oorlog met alle buren erin; e
   await klaar(); await ev(`dipDo('pact', 'be')`);
   // met twee verdragen is er geen coalitie meer over
   await ev(`dipDo('pact', 'hu'); if(!hasPact('hu')){ nat('de').cp = 100; dipDo('pact', 'hu'); } G.day += 5; bondTick();`); assert.deepEqual(await ev(`[!!bondTegen('de'), dreiging().l]`), [false, []]);
-  assert.match(await ev(`$('toasts').textContent + ${meldingen}`), /uit elkaar gevallen/); assert.deepEqual(errors, []);
+  assert.match(await ev(`$('toasts').textContent + ${meldingen}`), /fallen apart/); assert.deepEqual(errors, []);
 });
 
 test('geen verrassingen: wie bij een coalitie gaat laat zijn eigen aanvalsplan vallen, en een coalitie zonder buren kondigt niets aan', async t => {
@@ -64,7 +64,7 @@ test('een oorlogsplan: een maand lang gaat het leger naar de grens, dan pas volg
   // tegen jou: je ziet het aankomen, en een leger dat intussen groot genoeg is houdt het tegen
   await ev(begin('pl', 1)); await ev(`(()=>{ G.day = 200; const n = nat('de'); n.plan = {x:'pl', go:230}; G.aiJust.de = 230; renderAll(); })()`); assert.deepEqual(await ev('dreiging().los'), [['de', 30]]);
   await ev(`(()=>{ clearToasts(); G.units = G.units.filter(u => u.c !== 'de' || u.id % 5 === 0); buildIdx(); G.day = 230; aiDeclare('de'); })()`);
-  assert.deepEqual(await ev(`[atWar('de', 'pl'), !!nat('de').plan, dreiging().los]`), [false, false, []]); assert.match(await ev(`$('toasts').textContent + ${meldingen}`), /ziet af van een aanval/); assert.deepEqual(errors, []);
+  assert.deepEqual(await ev(`[atWar('de', 'pl'), !!nat('de').plan, dreiging().los]`), [false, false, []]); assert.match(await ev(`$('toasts').textContent + ${meldingen}`), /calls off an attack/); assert.deepEqual(errors, []);
 });
 
 test('in vrede bouwt een computerland fabrieken zodra zijn leger groot genoeg is; met een oorlogsplan gaat alles naar het leger', async t => {
@@ -103,7 +103,7 @@ test('de coalitie staat bij de waarschuwingen met een aftelling', async t => {
     const { page, errors, ev } = await open(t, telefoon ? { viewport: { width: 390, height: 844 }, mobile: true } : {}); await ev(begin('de', 1));
     await ev(`(()=>{ G.day = 210; G.bond = [{t:'de', l:['fr', 'pl', 'be'], go:235, rust:0}]; for(const x of G.bond[0].l){ G.aiJust[x] = 235; G.relB[x] = x === 'be' ? 60 : -40; } nat('de').cp = 100; DIPV++; renderAll(); })()`);
     const r = await ev(`(()=>{ const e = [...document.querySelectorAll('.al .aldots')], b = e[0].closest('.al'), q = b.getBoundingClientRect(); return {n:e.length, t:b.textContent, tip:b.dataset.tip, past:q.left >= 0 && q.right <= innerWidth}; })()`);
-    assert.equal(r.n, 1, 'één coalitie, niet ook nog eens drie losse dreigingen'); assert.match(r.t, /25/); assert.match(r.tip, /Frankrijk/); assert.ok(r.past, JSON.stringify(r)); assert.deepEqual(errors, []);
+    assert.equal(r.n, 1, 'één coalitie, niet ook nog eens drie losse dreigingen'); assert.match(r.t, /25/); assert.match(r.tip, /France/); assert.ok(r.past, JSON.stringify(r)); assert.deepEqual(errors, []);
   }
 });
 
@@ -120,7 +120,7 @@ test('strategie: de generaal laat legers niet pendelen', { timeout: 120000 }, as
 test('Makkelijk: reservisten als je vijanden sterker zijn, hooguit eens in de 45 dagen en nooit boven de legerlimiet; hogere niveaus krijgen niets', async t => {
   const { errors, ev } = await open(t); const erbij = `(()=>{ const n = UBY.nl.length; noodTick(); buildIdx(); return UBY.nl.length - n; })()`;
   await ev(begin('nl', 0)); assert.equal(await ev(erbij), 0, 'in vrede komt er niemand');
-  await ev(`declare('de', 'nl')`); const a = await ev(erbij); assert.ok(a >= 4, 'reservisten: ' + a); assert.match(await ev(meldingen), /Reservisten: \d+ divisies extra tegen Duitsland/);
+  await ev(`declare('de', 'nl')`); const a = await ev(erbij); assert.ok(a >= 4, 'reservisten: ' + a); assert.match(await ev(meldingen), /Reservists: \d+ divisions extra against Germany/);
   assert.equal(await ev(erbij), 0, 'niet twee keer achter elkaar'); assert.ok(await ev(`(()=>{ G.day += 45; G.units = G.units.filter(u => u.c !== 'nl' || u.id % 3 === 0); buildIdx(); return ${erbij}; })()`) > 0, 'na 45 dagen weer');
   const vol = await ev(`(()=>{ for(let i = 0; i < 12; i++){ G.day += 45; noodTick(); buildIdx(); } return [UBY.nl.length, armyCap('nl')]; })()`); assert.ok(vol[0] <= vol[1], JSON.stringify(vol));
   // veel sterker dan de vijand: geen hulp nodig
@@ -154,7 +154,7 @@ test('vóór een aanval zie je wie er meedoet, en dat klopt met wat er dan gebeu
   // het scherm: de namen staan erbij, en de kaart kleurt mee
   await ev(`UI.info = CN.pl.cap; renderAll()`); await waitFor(page, `KIJKT === 'pl' && !!document.querySelector('#strip .kijk')`);
   const tx = await ev(`document.querySelector('#strip .kijk').textContent`);
-  for (const w of ['Helpt Polen', 'Frankrijk', 'Tsjechië', 'Wordt boos', 'Litouwen', 'Jouw bondgenoten', 'Italië', 'Zij samen']) assert.ok(tx.includes(w), 'mist ' + w + ': ' + tx);
+  for (const w of ['Helps Poland', 'France', 'Czechia', 'Gets angry', 'Lithuania', 'Your allies', 'Italy', 'They together']) assert.ok(tx.includes(w), 'mist ' + w + ': ' + tx);
   await ev(`UI.info = null; renderAll()`); await waitFor(page, 'KIJKT === null');
   // en dan echt aanvallen: precies die landen doen mee (de trouw van een coalitie is hier zeker, omdat het toeval vaststaat)
   await ev(begin()); assert.deepEqual(await ev(`(()=>{ const r = Math.random; Math.random = () => 0; declare('de', 'pl'); Math.random = r; return enemiesOf('de').slice().sort(); })()`), ['cz', 'fr', 'pl']);
@@ -165,7 +165,7 @@ test('de generaal vergeet de luchtmacht en de vloot niet', async t => {
   const { ev, errors } = await open(t);
   // alleen de productie draait mee: zo hangt het niet af van hoe een oorlog loopt. Geeft divisies, jagers en vlootkracht na zoveel dagen
   const bouw = (land, dagen, extra = '') => ev(`(()=>{ ${zaad(2)}; newGame('${land}', 1); onGameLoaded(true); G.paused = true; const me = G.player, kr = () => G.fleets.reduce((s, f) => s + shipPow(f.ships), 0), v0 = kr(), l0 = G.air.filter(w => w.c === me).length, d0 = UCNT[me]; ${extra}
-    for(let i = 0; i < ${dagen}; i++){ G.day++; ecoDay(nat(me)); buildIdx(); } return {vloot:[v0, kr()], doel:navDoel().d, lucht:[l0, G.air.filter(w => w.c === me).length], leger:[d0, UCNT[me]], vol:UCNT[me] >= armyCap(me)}; })()`);
+    for(let i = 0; i < ${dagen}; i++){ G.day++; ecoDay(nat(me)); buildIdx(); } return {vloot:[v0, kr()], doel:navDoel().d, lucht:[l0, G.air.filter(w => w.c === me).length + G.rq.filter(x => rqKind(x.k) === 'air' && x.p > 0).length], leger:[d0, UCNT[me]], vol:UCNT[me] >= armyCap(me)}; })()`);
   const de = await bouw('de', 240); assert.ok(de.vloot[1] > de.vloot[0] + 5, 'in vrede groeit de vloot, ook als het leger nog niet vol is: ' + JSON.stringify(de)); assert.equal(de.vol, false); assert.ok(de.leger[1] >= de.leger[0] + 5, 'het leger blijft voorgaan: ' + JSON.stringify(de));
   const nl = await bouw('nl', 240); assert.ok(nl.vloot[1] > nl.vloot[0] && nl.lucht[1] >= nl.lucht[0] + 2, 'ook een klein land: ' + JSON.stringify(nl));
   // een doelwit met een vloot weegt zwaarder dan een buur in vrede
@@ -179,7 +179,7 @@ test('de generaal vergeet de luchtmacht en de vloot niet', async t => {
 
 test('de generaal staat vanaf het begin aan, en blijft uit als jij hem uitzet', async t => {
   const { ev, errors } = await open(t);
-  await ev(begin('nl', 1)); assert.deepEqual(await ev(`[nat('nl').auto, G.armies.every(a => a.plan.k === 'vrij'), genStaat(), document.querySelector('#genBtn em').textContent]`), [true, true, 'aan', 'aan']);
+  await ev(begin('nl', 1)); assert.deepEqual(await ev(`[nat('nl').auto, G.armies.every(a => a.plan.k === 'vrij'), genStaat(), document.querySelector('#genBtn em').textContent]`), [true, true, 'aan', 'on']);
   // uit blijft uit na opslaan en laden, ook op dag 0
   await ev(`newGame('nl', 1); onGameLoaded(true); act('gen', false); G = JSON.parse(JSON.stringify(G)); onGameLoaded(false)`); assert.deepEqual(await ev(`[genStaat(), G.armies.every(a => a.plan.k === 'zelf'), G.prodAuto, G.fleets.some(f => f.mode === 'auto')]`), ['uit', true, false, false]);
   assert.deepEqual(errors, []);

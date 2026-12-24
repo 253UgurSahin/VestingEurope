@@ -23,17 +23,17 @@ function autosave(manual){   // geeft terug of het gelukt is
     saveFailed = false;
     return true;
   }catch(e){
-    if(!saveFailed || manual){ saveFailed = true; sheetSig = ''; toast('Opslaan lukt niet (opslag vol of geblokkeerd in privémodus): je voortgang blijft alleen in dit venster', 'war', 'save'); }
+    if(!saveFailed || manual){ saveFailed = true; sheetSig = ''; toast('Saving fails (storage full or blocked in private mode): your progress only stays in this window', 'war', 'save'); }
     return false;
   }
 }
 // welk soort waarde hoort in welk veld? Iets anders in een bestand (beschadigd of aangepast) valt weg: het spel begint dat onderdeel dan opnieuw
-const G_OBJ = 'fac dmg forts hold wars peaceCd ae wg aiJust aggr stats kill wlast cardCd start rel relB relM pact access ally prot protD dipCd navy raid res infra bld gen fs over2 airEng navT ovT warnT intD shock truce tr ends fdm'.split(' ');
+const G_OBJ = 'fac dmg forts hold wars peaceCd ae wg aiJust aggr stats kill wlast cardCd start rel relB relM pact access ally prot protD dipCd navy raid res infra bld gen fs over2 airEng navT ovT warnT intD shock truce tr ends fdm dipDoel exp'.split(' ');
 const G_LST = 'air battles tmpl cards obj lend armies off weak fleets rq bq log newAch bond'.split(' ');
 function soortSchoon(g){
   const isO = v => !!v && typeof v === 'object' && !Array.isArray(v);
   for(const k of G_OBJ) if(g[k] !== undefined && !isO(g[k])) delete g[k]; for(const k of G_LST) if(g[k] !== undefined) Array.isArray(g[k]) ? g[k] = g[k].filter(x => k === 'tmpl' || k === 'newAch' ? x != null : isO(x)) : delete g[k];
-  if(g.obj) g.obj = g.obj.filter(o => hasK(DOELLOON, o.k) && (o.c == null || hasK(CN, o.c))); if(g.cards) g.cards = g.cards.filter(c => typeof c.k === 'string' && (c.e == null || hasK(CN, c.e)) && (c.x == null || hasK(CN, c.x)) && (c.y == null || hasK(CN, c.y)) && (c.p == null || hasK(P, c.p)));
+  if(g.obj) g.obj = g.obj.filter(o => hasK(DOELLOON, o.k) && (o.c == null || hasK(CN, o.c))); if(g.cards) g.cards = g.cards.filter(c => typeof c.k === 'string' && c.k !== 'geb' && c.k !== 'treaty' && (c.e == null || hasK(CN, c.e)) && (c.x == null || hasK(CN, c.x)) && (c.y == null || hasK(CN, c.y)) && (c.p == null || hasK(P, c.p)));
   g.hold ||= {}; g.peaceCd ||= {}; if(g.stats) for(const k of ['lost', 'caps', 'coal', 'wins', ...Object.keys(g.stats)]) if(!Number.isFinite(g.stats[k])) g.stats[k] = 0;
   for(const k of ['ae', 'wg', 'aiJust', 'rel', 'relB', 'relM', 'pact', 'access', 'ally', 'prot', 'protD']) if(g[k]) for(const c in g[k]){ const v = g[k][c]; if(!hasK(CN, c) || !(k === 'relM' ? isO(v) : k === 'prot' ? hasK(CN, v) : Number.isFinite(v))) delete g[k][c]; }   // per land: een getal (dag of houding), behalve de redenen (relM) en de beschermheer (prot)
   const okT = t => isO(t) && hasK(CN, t.by) && Number.isFinite(t.day);   // vredesverdragen: per verliezer de laatste, met de vorige erachter
@@ -80,22 +80,22 @@ function cleanStrings(o, depth){
 function exportGame(){
   if(!G) return;
   try{
-    const name = 'vesting-europa-' + G.player + '-dag' + Math.floor(G.day) + '.json';
+    const name = 'iron-meridian-' + G.player + '-day' + Math.floor(G.day) + '.json';
     const body = JSON.stringify({app:'vesting-europa', format:1, exported:new Date().toISOString(), map:MAPNAME, G});
     const url = URL.createObjectURL(new Blob([body], {type:'application/json'}));
     const a = document.createElement('a');
     a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 10000);
-    toast('Spel bewaard als bestand: ' + name, 'good', 'exp');
-  }catch(e){ toast('Bewaren als bestand lukt niet in deze browser', 'war', 'exp'); }
+    toast('Game saved as a file: ' + name, 'good', 'exp');
+  }catch(e){ toast('Saving as a file doesn’t work in this browser', 'war', 'exp'); }
 }
 async function importGameFile(file){
   if(!file) return;
-  if(file.size > 20 * 1024 * 1024){ toast('Dit bestand is te groot voor een spel van Vesting Europa', 'war', 'imp'); return; }
+  if(file.size > 20 * 1024 * 1024){ toast('This file is too large for an Iron Meridian game', 'war', 'imp'); return; }
   let o;
-  try{ o = JSON.parse(await file.text()); }catch(e){ toast('Dit bestand is geen geldig spelbestand', 'war', 'imp'); return; }
-  if(!o || o.app !== 'vesting-europa' || !o.G || typeof o.G !== 'object' || !MAPS[o.map]){ toast('Dit bestand is geen spel van Vesting Europa', 'war', 'imp'); return; }
-  if(o.G.v !== 5){ toast('Dit spel komt van een andere versie van Vesting Europa en kan niet worden geladen', 'war', 'imp'); return; }
+  try{ o = JSON.parse(await file.text()); }catch(e){ toast('This file is not a valid save file', 'war', 'imp'); return; }
+  if(!o || o.app !== 'vesting-europa' || !o.G || typeof o.G !== 'object' || !MAPS[o.map]){ toast('This file is not an Iron Meridian game', 'war', 'imp'); return; }
+  if(o.G.v !== 5){ toast('This game comes from another version of Iron Meridian and cannot be loaded', 'war', 'imp'); return; }
   UI.menuPage = 'main'; menuSig = null;
   await loadSaved({map:o.map, G:o.G});
   if(G) autosave();   // meteen ook in deze browser bewaren
@@ -136,15 +136,16 @@ async function verhuis(s){
 }
 async function loadSaved(s0){
   const s = s0 || readSave();
-  if(!s || !s.G || s.G.v !== 5 || !MAPS[s.map]){ toast('Opgeslagen spel kon niet worden geladen', 'war'); return; }
+  if(!s || !s.G || s.G.v !== 5 || !MAPS[s.map]){ toast('The saved game could not be loaded', 'war'); return; }
   try{
     UI.loading = true; renderAll();
     await loadMap(s.map);
     const over = await verhuis(s).catch(() => false);
     UI.loading = false;
-    if(!validSave(s)){ toast('Dit opgeslagen spel hoort bij een oude ' + MAPS[s.map].name.toLowerCase() + 'kaart of is beschadigd en kan niet worden geladen', 'war', 'beslis'); renderAll(); return; }
+    if(!validSave(s)){ toast('This saved game belongs to an old map of ' + MAPS[s.map].name + ' or is damaged and cannot be loaded', 'war', 'beslis'); renderAll(); return; }
     const prevG = G;
     G = s.G; G.paused = true;
+    if(!G.en){ G.en = 1; G.log = []; if(Array.isArray(G.obj)) for(const o of G.obj) if(o && typeof o === 'object') Object.assign(o, objTxt(o)); }   // een spel van vóór de Engelse versie: teksten die in het spel zelf bewaard zijn
     // kaartverbindingen kunnen veranderd zijn: routes die niet meer bestaan worden geschrapt
     for(const u of G.units || []){
       let ok = true, x = u.loc;
@@ -152,9 +153,9 @@ async function loadSaved(s0){
       if(!ok){ u.path = []; u.prog = 0; }
       if(u.att && !(ADJ[u.loc] || []).includes(u.att) && !u.air) u.att = null;
     }
-    try{ if(over) economy(true); onGameLoaded(true); if(!s0) netHervat(); if(over) toast('Je spel is overgezet naar de nieuwe kaart met ' + PIDS.length + ' provincies', 'good', 'beslis'); }
+    try{ if(over) economy(true); onGameLoaded(true); if(!s0) netHervat(); if(over) toast('Your game has been moved to the new map with ' + PIDS.length + ' provinces', 'good', 'beslis'); }
     catch(err){ G = prevG; onError(err, 'laden'); if(G) onGameLoaded(false); else { allFills(); fitAll(); renderAll(); } }
-  }catch(err){ UI.loading = false; toast('Opgeslagen spel kon niet worden geladen', 'war'); renderAll(); }
+  }catch(err){ UI.loading = false; toast('The saved game could not be loaded', 'war'); renderAll(); }
 }
 function clearToasts(){ $('toasts').innerHTML = ''; hideBanner(); }
 function toMenu(){ if(G && !G.over) autosave(); UI.menuPage = 'main'; toPick(true); }   // terug naar het hoofdmenu (het spel is opgeslagen: Doorgaan)
@@ -172,6 +173,7 @@ function onGameLoaded(focus){
   RZ = ZONE_KM / KM; computeSupply(true); polInit(); buildIdx();   // eenheid-indexen meteen opbouwen: limieten en tellers kloppen ook vóór de eerste dagtik
   allFills(); stripSig = null; sheetSig = '';
   if(focus) fitCountry(G.player);
+  zeeWis(); zeeZet(G.zee);   // zeeroutes naar vijanden overzee
   stratInit();   // vóór het tekenen: de schermen lezen de legers en de rij
   renderAll();
 }

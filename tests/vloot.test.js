@@ -67,8 +67,8 @@ test('een oud spel zonder vloot krijgt er een, en kapotte vlootgegevens worden h
 test('elke zee heeft een eigen naam op beide kaarten', async t => {
   const { ev, errors } = await open(t);
   await ev(begin('nl'));
-  assert.deepEqual(await ev(`(()=>{ const n = navZones().map(z => z.nm); return [new Set(n).size === n.length, n.some(x => x.startsWith('Zee bij ')), n.includes('Noordzee')]; })()`), [true, false, true]);
+  assert.deepEqual(await ev(`(()=>{ const n = navZones().map(z => z.nm); return [new Set(n).size === n.length, n.some(x => x.startsWith('Sea near ')), n.includes('North Sea')]; })()`), [true, false, true]);
   await ev(`switchMap('world')`); await ev(`new Promise(r => { const f = () => MAPNAME === 'world' && !UI.loading ? r(1) : setTimeout(f, 100); f(); })`);
-  assert.deepEqual(await ev(`(()=>{ newGame(CIDS[0], 1); onGameLoaded(true); const n = navZones().map(z => z.nm); return [new Set(n).size === n.length, n.filter(x => x.startsWith('Zee bij ')), n.includes('Straat Malakka')]; })()`), [true, ['Zee bij Cambodja'], true]);
+  assert.deepEqual(await ev(`(()=>{ newGame(CIDS[0], 1); onGameLoaded(true); const n = navZones().map(z => z.nm); return [new Set(n).size === n.length, n.filter(x => x.startsWith('Sea near ')), n.includes('Strait of Malacca')]; })()`), [true, [], true]);
   assert.deepEqual(errors, []);
 });

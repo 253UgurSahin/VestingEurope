@@ -11,7 +11,7 @@ test('een nieuw spel: eerst kies je wie je leger bestuurt, daarna leer je het do
   const start = async () => { await page.click('[data-m="new"]'); await ev(`(()=>{ UI.pick = 'de'; renderAll(); })()`); await page.click('.nv[data-pd="1"]'); await page.click('[data-pk="start"]'); await waitFor(page, 'G && !UI.intro'); };
   await start(); assert.deepEqual(await ev('[G.player, G.diff, stratOn(), G.day, G.paused]'), ['de', 1, true, 0, true], 'het spel begint op pauze');
   // zelf: kiezen, sturen, maken, vijand, tijd
-  assert.equal(await stap(), 'wie'); await page.click('[data-cmd="wie:zelf"]'); assert.deepEqual(await ev(`[genDoet('leger'), G.armies.every(a => a.plan.k === 'zelf'), document.querySelector('#genBtn em').textContent]`), [0, true, 'deels']);
+  assert.equal(await stap(), 'wie'); await page.click('[data-cmd="wie:zelf"]'); assert.deepEqual(await ev(`[genDoet('leger'), G.armies.every(a => a.plan.k === 'zelf'), document.querySelector('#genBtn em').textContent]`), [0, true, 'partly']);
   assert.equal(await stap(), 'kies'); await ev(`(()=>{ const g = Object.values(GROUPS).find(q => q.c === 'de' && q.army); cmdCounter(g, {}); })()`);
   assert.equal(await stap(), 'stuur'); await ev(`(()=>{ const u = unitById([...UI.sel][0]); onProvince(ADJ[u.loc].find(q => G.ctrl[q] === 'de'), {}); clearSel(); renderAll(); })()`);
   assert.equal(await stap(), 'prod'); await page.click('[data-cmd^="fsc"]'); await waitFor(page, `UI.sheet === 'prod'`); await page.click('#sheet [data-cmd^="rq:inf"]'); assert.ok(await ev(`G.rq.some(x => x.k === 'inf')`));
@@ -84,11 +84,11 @@ test('voorbereiden kost tijd: niet gratis op pauze, en nieuwe divisies hebben ni
 test('een opdracht die niet kan zegt waarom: geen weg erheen, alleen parachutisten, doel van een ander', async t => {
   const { errors, ev } = await open(t); await ev(begin('de', 1));
   // een stuk land achter een neutraal land: vanuit Duitsland is er geen weg, dus ook niet om van daaruit aan te vallen
-  const los = await ev(`(()=>{ const a = G.armies[0]; clearToasts(); for(const p of owned('pt').slice(0, 2)) capture(p, 'de'); declare('de', 'es'); const doel = ADJ[owned('de').find(p => P[p].c === 'pt')].find(n => G.ctrl[n] === 'es') || owned('es')[0]; act('plan', a.id, 'att', doel); const x = [a.plan.why, planOdds(a, doel)]; act('plan', a.id, 'def', owned('de').find(p => P[p].c === 'pt')); renderAll(); return [...x, a.plan.why, stratAlerts().some(q => q.cmd === 'kies:' + a.id && /geen weg/.test(q.t)), !!document.querySelector('#armybar .acw')]; })()`);
+  const los = await ev(`(()=>{ const a = G.armies[0]; clearToasts(); for(const p of owned('pt').slice(0, 2)) capture(p, 'de'); declare('de', 'es'); const doel = ADJ[owned('de').find(p => P[p].c === 'pt')].find(n => G.ctrl[n] === 'es') || owned('es')[0]; act('plan', a.id, 'att', doel); const x = [a.plan.why, planOdds(a, doel)]; act('plan', a.id, 'def', owned('de').find(p => P[p].c === 'pt')); renderAll(); return [...x, a.plan.why, stratAlerts().some(q => q.cmd === 'kies:' + a.id && /no route/.test(q.t)), !!document.querySelector('#armybar .acw')]; })()`);
   assert.deepEqual(los, ['weg', null, 'weg', true, true]);
   const para = await ev(`(()=>{ const id = act('neu', []); for(let i = 0; i < 2; i++){ const u = spawn('de', 'para', CN.de.cap); act('naar', id, [u.id]); } declare('de', 'pl'); act('plan', id, 'att', CN.pl.cap); UI.army = id; UI.info = null; renderAll(); return [armyBy(id).plan.why, /para/i.test($('armypanel').textContent)]; })()`); assert.deepEqual(para, ['para', true]);
   // een neutraal land pakt het doel af: het leger gaat over op verdedigen en zegt dat
-  const weg = await ev(`(()=>{ const a = G.armies[0], g = CN.pl.cap; act('plan', a.id, 'att', g); a.plan.w = 1; a.plan.e = 'pl'; G.ctrl[g] = 'lt'; CTRLV++; ownDirty = true; clearToasts(); cmdDay(); return [a.plan.k, document.querySelector('#toasts').textContent.includes('is nu van')]; })()`); assert.deepEqual(weg, ['def', true]);
+  const weg = await ev(`(()=>{ const a = G.armies[0], g = CN.pl.cap; act('plan', a.id, 'att', g); a.plan.w = 1; a.plan.e = 'pl'; G.ctrl[g] = 'lt'; CTRLV++; ownDirty = true; clearToasts(); cmdDay(); return [a.plan.k, document.querySelector('#toasts').textContent.includes('now belongs to')]; })()`); assert.deepEqual(weg, ['def', true]);
   assert.deepEqual(errors, []);
 });
 
@@ -126,7 +126,7 @@ test('troepen bestellen: de rij levert op volgorde en vult het gekozen leger aan
 test('op Moeilijk kondigt de vijand een offensief aan voordat het begint', async t => {
   const { errors, ev } = await open(t);
   await ev(begin('fr', 2)); await ev(`declare('de', 'fr')`); let gezien = false;
-  for (let i = 0; i < 30 && !gezien; i++) { await play(ev, 4); gezien = await ev(`(G.off || []).some(offSeen) && stratAlerts().some(a => /ffensief/.test(a.t))`); }
+  for (let i = 0; i < 30 && !gezien; i++) { await play(ev, 4); gezien = await ev(`(G.off || []).some(offSeen) && stratAlerts().some(a => /ffensive/.test(a.t))`); }
   assert.ok(gezien, 'er is een aangekondigd offensief met een waarschuwing in beeld'); assert.deepEqual(errors, []);
 });
 

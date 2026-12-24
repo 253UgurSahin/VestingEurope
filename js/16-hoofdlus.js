@@ -4,11 +4,11 @@ let OV = null, lastT = performance.now(), lastOver = 0, lastUI = 0, lastPaint = 
 let ERRN = 0;
 function onError(err, where){
   ERRN++;
-  try{ console.error('[Vesting Europa] ' + where + ':', err); }catch(_){}
+  try{ console.error('[Iron Meridian] ' + where + ':', err); }catch(_){}
   if(NET.rol === 'gast' && G){ NET.wil = true; NET.q++; NET.qt = netNu(); return; }   // als gast: vraag de hele stand opnieuw
   if(ERRN <= 3){
     if(G && !G.over){ G.paused = true; try{ autosave(); }catch(_){} }
-    toast('Er ging iets mis (' + where + '). Het spel is gepauzeerd en opgeslagen; speel verder of herlaad de pagina.', 'war', 'err');
+    toast('Something went wrong (' + where + '). The game is paused and saved; keep playing or reload the page.', 'war', 'err');
   }
 }
 addEventListener('error', e => onError(e.error || e.message, 'fout'));

@@ -155,7 +155,7 @@ test('samen spelen: iemand wegsturen geeft een nieuwe code', async t => {
   const url = await start(t, 'node'), a = await open(t, { url }); await a.ev(`(()=>{ newGame('nl', 1); onGameLoaded(true); G.paused = true; UI.sheet = 'ol'; renderAll(); netOpen(); })()`); await waitFor(a.page, 'NET.rol === "gastheer" && NET.klaar');
   const code = await a.ev('NET.code'), mee = async nm => { const p = await open(t, { url: url + '#samen=' + code }); await p.page.fill('#olNm', nm); await p.page.click('[data-m="olmee"]'); await waitFor(p.page, 'G && NET.sh && !UI.loading', 20000); return p; }, b = await mee('Bram'), c = await mee('Cleo');
   await waitFor(a.page, 'NET.pl.length === 3'); await a.page.click('[data-cmd="ol:eruit:2"]'); await waitFor(b.page, 'NET.dicht === "weg"'); await waitFor(a.page, `NET.code !== '${code}'`); await waitFor(c.page, `NET.code === '${await a.ev('NET.code')}'`);
-  assert.match((await a.page.textContent('.olc b')).replace(' ', ''), new RegExp(await a.ev('NET.code'))); await b.page.click('[data-cmd="ol:menu"]'); await b.ev(`netMee('${code}')`); assert.match(await b.ev('OL.fout'), /bestaat niet/);
+  assert.match((await a.page.textContent('.olc b')).replace(' ', ''), new RegExp(await a.ev('NET.code'))); await b.page.click('[data-cmd="ol:menu"]'); await b.ev(`netMee('${code}')`); assert.match(await b.ev('OL.fout'), /does not exist/);
   await c.ev(`act('eco', 'bouw')`); await waitFor(a.page, `G.eco === 'bouw'`); await gelijk(a, c, 'de derde speelt gewoon door'); assert.deepEqual([a.errors, b.errors, c.errors], [[], [], []]);
 });
 

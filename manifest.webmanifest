@@ -1,8 +1,8 @@
 {
-  "name": "Vesting Europa",
-  "short_name": "Vesting Europa",
-  "description": "Grand strategy in de browser: kies een land in 1936 en herschrijf de geschiedenis.",
-  "lang": "nl",
+  "name": "Iron Meridian",
+  "short_name": "Iron Meridian",
+  "description": "Grand strategy in your browser: choose a country in 1936 and rewrite history.",
+  "lang": "en",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",
