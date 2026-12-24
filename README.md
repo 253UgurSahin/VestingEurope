@@ -39,7 +39,19 @@ Op een eigen webserver met https (of lokaal op localhost) werkt het spel na éé
 
 ## Bondgenootschap
 
-Tik een buurland en kies **Bondgenootschap** (30 bevelpunten; hoogstens 2 bondgenoten op de Europakaart, 3 op de wereldkaart). Het antwoord staat vast en de reden staat in de knop: een land weigert als het bang voor je is (agressie 20 of meer), in oorlog is met jou of met een van je bondgenoten, of als je het bondgenootschap met dat land net hebt opgezegd (90 dagen wachten). Een bondgenoot valt je nooit aan, doet mee in elke oorlog van jou (ook als de ander jou aanvalt), doet niet mee in een coalitie tegen jou en sluit vrede als jij vrede sluit. Jij kunt een bondgenoot niet aanvallen; **Zeg op** kost agressie bij de buren van dat land. Bondgenoten staan in het Overzicht en blijven bewaard.
+Tik een buurland en kies **Bondgenootschap** (30 bevelpunten; hoogstens 2 bondgenoten op de Europakaart, 3 op de wereldkaart). Het antwoord staat vast en de reden staat in de knop: een land weigert als het bang voor je is (agressie 20 of meer), in oorlog is met jou of met een van je bondgenoten, of als je het bondgenootschap met dat land net hebt opgezegd (90 dagen wachten). Een bondgenoot valt je nooit aan, doet mee in elke oorlog van jou (ook als de ander jou aanvalt), doet niet mee in een coalitie tegen jou en sluit vrede als jij vrede sluit. Jij kunt een bondgenoot niet aanvallen; **Zeg op** kost agressie bij de buren van dat land. Bondgenoten staan in het Overzicht en blijven bewaard; op de kaart hebben ze een groene naam met **BONDGENOOT** eronder, vijanden een rode naam.
+
+## Wie staat waar, vóór je aanvalt
+
+Tik een ander land aan. Het paneel toont **Als je dit land nu aanvalt**: wie met jou meedoet, wie er al tegen dat land vecht, en welke landen door deze aanval bang genoeg worden voor een coalitie tegen jou (bij 3 landen komt die er). De kaart kleurt mee: groen is met je, rood is tegen je. Dit volgt dezelfde regels als de aanval zelf (`warForecast` in `js/oorlog.js`). Als je daarna gebied verovert, worden de buren nog banger; dat zit niet in deze voorspelling.
+
+## Wat de generaal bouwt
+
+Regelt de generaal de productie, dan werkt hij naar een vast bouwdoel, te zien in het Overzicht: divisies tot je legerlimiet, een luchtmacht die past bij je leger en bij de sterkste buur of je vijand, en mariniers zodra je over zee aan een ander land grenst (meer als je vijand aan de overkant ligt). Hij bouwt steeds wat het verst achterloopt; is je front te dun, dan gaat het leger voor. Het spel heeft geen oorlogsschepen: mariniers zijn het zee-onderdeel. De computerlanden bouwen zoals voorheen.
+
+## Inzoomen
+
+Van dichtbij (minder dan ongeveer 1 km per beeldpunt) verschijnen dorpen, steden met hun echte aantal fabrieken, wegen, vrachtwagens, je troepen in het veld en rook boven gevechten. Dat is versiering: de regels gebruiken er niets van. Op pauze, of als je systeem om minder beweging vraagt, staat alles stil.
 
 ## Startjaar: 1936 of 1939
 
@@ -56,6 +68,7 @@ Op de Europakaart wisselt de knop **Start** tussen 1936 en 1939. In 1939 zijn Oo
 | `js/oorlog.js` | Oorlogsverloop, vrede, politiek, doelen, score en onderscheidingen |
 | `js/ai.js` | De computerlanden, zeeroutes en speciale acties |
 | `js/tekenen.js` | De kaart tekenen, camera, muis/aanraking en symbolen |
+| `js/leven.js` | Details bij ver inzoomen: dorpen, wegen, vrachtwagens en troepen |
 | `js/interface.js` | Geluid, meldingen, de balk, de wachtrij en de panelen |
 | `js/start.js` | Laden, opslaan, de hoofdlus en het opstarten |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Offline spelen en installeren |

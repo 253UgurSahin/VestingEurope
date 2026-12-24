@@ -7,7 +7,7 @@
 const CACHE = 'vesting-europa-1';
 const CORE = [
   './', 'index.html', 'style.css', 'manifest.webmanifest',
-  'js/kaart.js', 'js/regels.js', 'js/oorlog.js', 'js/ai.js', 'js/tekenen.js', 'js/interface.js', 'js/start.js',
+  'js/kaart.js', 'js/regels.js', 'js/oorlog.js', 'js/ai.js', 'js/tekenen.js', 'js/leven.js', 'js/interface.js', 'js/start.js',
   'europe.json', 'europe-hd.json',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png',
   'fonts/barlow-latin-400-normal.woff2', 'fonts/barlow-latin-500-normal.woff2', 'fonts/barlow-latin-600-normal.woff2',

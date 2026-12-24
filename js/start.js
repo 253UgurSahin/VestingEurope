@@ -159,7 +159,7 @@ function frameBody(t){
     }
     else if(baseDirty && !interacting) renderBase();
     else if(mapDirty && !interacting && t - lastBase > BASE_MS) renderBase();
-    else if(DIRTYP.size && !interacting && tr && tr.still && t - lastPaint > (CV.k > 1.2 ? 500 : 220)){ if(DIRTYP.size > 60) renderBase(); else paintProvinces(); lastPaint = t; }
+    else if(DIRTYP.size && !interacting && tr && tr.still && t - lastPaint > (CV.k > 1.2 ? 500 : 220)){ if(DIRTYP.size > 60 || lifeA(CV.k)) renderBase(); else paintProvinces(); lastPaint = t; }
     else if(labelsDirty && !interacting && t - lastBase > ((G && !G.paused) ? 60000 : 1500)) renderBase();
     if(FX.length) overDirty = true;
     const overMs = (G && !G.paused) ? (isTouch ? 50 : 33) * (overCost > 8 || FT > 45 ? (FT > 70 ? 2.5 : 1.6) : 1) : 0;

@@ -710,7 +710,7 @@ function complete(c, k, at){
   } else if(k === 'rocket') n.ro++;
   else if(k === 'fab'){
     const tgt = at && G.ctrl[at] === c && slotFree(at) >= FAB_MIN ? at : bestFab(c);
-    if(tgt){ const add = Math.min(1, slotFree(tgt)); G.fac[tgt] += FAB_ADD*add; where = ' · ' + P[tgt].n + ' (' + NF.format(facN(tgt)) + '/' + SLOTS[tgt] + ' plekken, +' + NF.format(FAB_ADD*add*0.6*yieldOf(tgt)) + ' productie per dag)'; }
+    if(tgt){ const add = Math.min(1, slotFree(tgt)); G.fac[tgt] += FAB_ADD*add; lifeChanged(tgt); where = ' · ' + P[tgt].n + ' (' + NF.format(facN(tgt)) + '/' + SLOTS[tgt] + ' plekken, +' + NF.format(FAB_ADD*add*0.6*yieldOf(tgt)) + ' productie per dag)'; }
   }
   else if(it.kind === 'tech'){ n.tech[it.tech] = Math.min(3, n.tech[it.tech] + 1); TPC[c] = null; }
   if(c === G.player){

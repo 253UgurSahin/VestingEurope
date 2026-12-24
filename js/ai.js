@@ -32,9 +32,11 @@ function aiProduce(c){
   // Daarboven geen vliegtuig meer: een eskader zonder taak is weggegooide productie
   const at0 = airTarget(c, divs, war, eAir, f);
   const airQ = () => wcnt.fi < at0.fi ? 'fi' : wcnt.cas < at0.cas ? 'cas' : wcnt.bo < at0.bo ? 'bo' : null;
+  const goal = c === G.player ? buildGoals(c) : null;
   while(n.q.length < 2){
-    let k;
-    if(divs < Math.max(3, front*1.5) && divs < cap) k = 'inf';
+    let k = goal ? goalPick(goal, cnt, wcnt, divs, front) : null;
+    if(k){ /* jouw generaal: wat het verst achterloopt op zijn bouwdoel (leger, luchtmacht of mariniers) */ }
+    else if(divs < Math.max(3, front*1.5) && divs < cap) k = 'inf';
     else if(war.length && eAir > wcnt.fi*1.3 && wcnt.fi < at0.fi && Math.random() < 0.45) k = 'fi';
     else if(war.length && eAir > 2 && share('aa') < 0.08 && divs < cap) k = 'aa';
     else if(divs >= cap) k = airQ() || (fabOk() ? 'fab' : techK() || (n.ro < 5 && f >= 5 ? 'rocket' : null));
@@ -69,6 +71,37 @@ function airTarget(c, divs, war, eAir, f){
   const bo = f >= 4 && war.length ? Math.round(0.04*divs) : 0;
   const tot = fi + cas + bo, k = tot > cap ? cap / tot : 1;
   return {fi: Math.floor(fi*k), cas: Math.floor(cas*k), bo: Math.floor(bo*k)};
+}
+// bouwdoel van jouw generaal: leger tot de limiet, een luchtmacht die het tegen de sterkste buur of de vijand opneemt, en mariniers
+// zodra je over zee aan een ander land grenst. Vaste aantallen, geen dobbelsteen: zo blijft de luchtmacht of de landing nooit liggen
+function buildGoals(c){
+  const war = enemiesOf(c), own = owned(c), land = armyCap(c), px = prepOf(c), isT = x => war.length ? atWar(c, x) : x === px;
+  let foe = 0; if(war.length) for(const e of war) foe += ACNT[e] || 0; else for(const x of neighbors(c)) foe = Math.max(foe, ACNT[x] || 0);
+  const f = facTot(c) * FAB_ADD, cap = airCap(c), w = {fi: Math.max(3, 0.3*land, (war.length ? 1.25 : 1)*foe), cas: f >= 3 && land >= 12 ? Math.max(1, 0.1*land) : 0, bo: f >= 4 && land >= 24 ? Math.max(1, 0.05*land) : 0};
+  const sum = w.fi + w.cas + w.bo, m = sum > cap ? cap / sum : 1, air = {cas: Math.floor(w.cas*m), bo: Math.floor(w.bo*m)};
+  air.fi = Math.max(1, Math.min(cap, Math.round(sum*m)) - air.cas - air.bo);
+  let coast = false, sea = false, byLand = false;
+  for(const p of own){
+    for(const i of RTOUCH[p] || []){ const r = ROUTES[i], o = G.ctrl[r[0] === p ? r[1] : r[0]]; if(o !== c){ coast = true; if(isT(o)) sea = true; } }
+    if(!byLand) byLand = ADJ[p].some(x => isT(G.ctrl[x]) && !SEA.has(ek(p, x)));
+  }
+  return {land, air, airN: air.fi + air.cas + air.bo, mar: !coast ? 0 : Math.max(1, Math.round(land * (!sea ? 0.06 : byLand ? 0.12 : 0.35)))};
+}
+// het onderdeel dat het verst achterloopt; null = de gewone keuze (welke divisie, fabriek, techniek). Is het front te dun, dan telt het leger dubbel
+function goalPick(g, cnt, wcnt, divs, front){
+  const r = (n, t) => n >= t ? 9 : (n + 0.5) / t;   // +0,5: een doel van 1 marinier gaat niet vóór een half leger
+  const full = divs >= g.land, land = full ? 9 : r(divs, g.land) * (divs < Math.max(3, front) ? 0.5 : 1);
+  const air = r(wcnt.fi + wcnt.cas + wcnt.bo, g.airN), mar = full ? 9 : r(cnt.mar, g.mar);
+  if(mar < 9 && mar <= air && mar < land) return 'mar';
+  if(air < 9 && air < land){ let best = null, br = 9; for(const t of ['fi', 'cas', 'bo']){ const q = r(wcnt[t], g.air[t]); if(q < br){ br = q; best = t; } } return best; }
+  return null;
+}
+// het bouwdoel in het overzicht: wat staat er, wat wil hij hebben
+function goalsH(c){
+  const g = buildGoals(c), ut = UT[c] || {}, at = AT[c] || {}, divs = UCNT[c] || 0;
+  const it = (v, t, l, tip) => '<span' + (v < t*0.6 ? ' class="bad"' : '') + ' title="' + tip + '"><b>' + v + '/' + t + '</b>' + l + '</span>';
+  return '<div class="genst goals">' + it(divs, g.land, 'divisies', 'Doel: je legerlimiet') + it((at.fi || 0) + (at.cas || 0) + (at.bo || 0), g.airN, 'vliegtuigen', 'Doel: ' + g.air.fi + ' jagers, ' + g.air.cas + ' grondaanval, ' + g.air.bo + ' bommenwerpers. Hangt af van je leger en de luchtmacht van je sterkste buur of je vijand')
+    + (g.mar ? it(ut.mar || 0, g.mar, 'mariniers', 'Voor landingen over zee. Meer zodra je een vijand hebt aan de overkant') : '') + '</div>';
 }
 // legerleiding: het hele leger doet mee. Eerst aanvallen waar het kan, dan wordt de rest over het front verdeeld
 // (naar dreiging, breedte en kansen); pantser gaat naar de zwakke plekken van de vijand.
@@ -574,6 +607,7 @@ function genOrdersH(me){
     h += '<div class="gord"><span class="gl">Voorbereiden</span><span class="gsegs"><span class="gprep">' + txt + '</span>' + (g.prep === prep ? '<button class="gseg" data-gen="prep:" title="Stop met voorbereiden">×</button>' : '') + '</span></div>'; }
   const tg = (k, l) => '<button class="gseg' + (g[k] ? ' on' : '') + '" data-gen="own:' + k + '">' + l + '</button>';
   h += '<div class="gord"><span class="gl">Regelt ook</span><span class="gsegs">' + tg('prod', 'Productie') + tg('air', 'Luchtmacht') + tg('act', 'Acties') + '</span></div>';
+  if(g.prod) h += '<div class="gord"><span class="gl">Bouwdoel</span>' + goalsH(me) + '</div>';
   return h;
 }
 // jouw generaal kan niets: de vijand grenst nergens aan je gebied (ook niet over zee)

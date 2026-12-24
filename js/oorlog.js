@@ -394,13 +394,13 @@ function allianceOffer(c){
 function proposeAlliance(c){
   const o = allianceOffer(c);
   if(!o.ok){ toast(cname(c) + ' ' + o.why, 'war', 'ally' + c); return false; }
-  nat(G.player).cp -= ALLY_COST; G.allies[c] = G.day;
+  nat(G.player).cp -= ALLY_COST; G.allies[c] = G.day; baseDirty = true;
   toast(cname(c) + ' is nu je bondgenoot', 'good', 'ally' + c); sfx('tap');
   return true;
 }
 function breakAlliance(c){
   if(G.allies[c] == null) return;
-  delete G.allies[c]; G.allyCd[c] = G.day + ALLY_COOL;
+  delete G.allies[c]; baseDirty = true; G.allyCd[c] = G.day + ALLY_COOL;
   for(const x of neighbors(c)) addAE(x, 8);
   for(const k of Object.keys(G.joined)) if(k.startsWith(c + '>')) delete G.joined[k];
   toast('Bondgenootschap met ' + cname(c) + ' opgezegd: de buren schrikken', '', 'ally' + c);
@@ -414,7 +414,7 @@ function allyJoin(enemy){
   }
 }
 function allyTick(){
-  for(const c of Object.keys(G.allies)) if(!G.nations[c] || !alive(c)){ delete G.allies[c]; toast(cname(c) + ' bestaat niet meer: het bondgenootschap is voorbij', 'war', 'ally' + c); }
+  for(const c of Object.keys(G.allies)) if(!G.nations[c] || !alive(c)){ delete G.allies[c]; baseDirty = true; toast(cname(c) + ' bestaat niet meer: het bondgenootschap is voorbij', 'war', 'ally' + c); }
 }
 
 function declare(a, b, joining){
@@ -504,13 +504,33 @@ function aeOnCapture(p, prev){
     if(add) addAE(x, add * mult * 0.4);   // de rest volgt pas als je het gebied in de vrede houdt
   }
 }
-function coalitionCheck(){
+// wie zou nu tegen je meedoen in een coalitie? aeOf geeft de agressie van een land (de echte, of een voorspelling)
+function coalHot(aeOf){
   const thr = COAL_THR(), me = G.player;
   // alleen landen die echt in de buurt liggen (hoofdstad dicht bij jouw gebied) doen mee; maximaal 4
   const mine = owned(me);
   const near = x => { const a = P[CN[x].cap].a; for(const p of mine){ const b = P[p].a; if(Math.hypot(a[0]-b[0], a[1]-b[1])*KM < AE_R()) return true; } return false; };
-  const hot = CIDS.filter(x => x !== me && alive(x) && !isAllied(x, me) && !atWar(x, me) && (G.ae[x] || 0) >= thr && !(G.truce && truceLeft(x, me) > 0) && near(x))
-    .sort((a, b) => G.ae[b] - G.ae[a]).slice(0, 4);
+  return CIDS.filter(x => x !== me && alive(x) && !isAllied(x, me) && !atWar(x, me) && aeOf(x) >= thr && !(G.truce && truceLeft(x, me) > 0) && near(x))
+    .sort((a, b) => aeOf(b) - aeOf(a)).slice(0, 4);
+}
+/* wat gebeurt er als je land t nu aanvalt? help: bondgenoten die meedoen · also: landen die al tegen t vechten ·
+   hot: landen die zich tegen je keren (bij 3 of meer: een coalitie). Volgt dezelfde regels als declare en coalitionCheck. */
+let FCC = {key:null, v:null};
+function warForecast(t){
+  const me = G.player;
+  if(!t || t === me || !G.nations[t] || !alive(t) || atWar(me, t) || isAllied(me, t)) return null;
+  const surprise = !((G.wg[t] || 0) >= G.day), brk = truceLeft(me, t) > 0;
+  const key = [G.day, CTRLV, WARV, t, surprise, brk, Object.keys(G.allies)].join();
+  if(FCC.g === G && FCC.key === key) return FCC.v;
+  const nb = new Set(neighbors(t)), add = ((surprise ? 15 : 4) + (brk ? 10 : 0)) * (D().ae || 1);
+  const hot = coalHot(x => (G.ae[x] || 0) + (nb.has(x) ? add : 0)).filter(x => x !== t);
+  const also = enemiesOf(t).filter(x => !isAllied(me, x) && !atWar(me, x));
+  const help = Object.keys(G.allies).filter(x => alive(x) && (atWar(x, t) || !truceLeft(x, t)));
+  FCC = {g:G, key, v:{help, also, hot, coal: hot.length >= 3, surprise}};
+  return FCC.v;
+}
+function coalitionCheck(){
+  const thr = COAL_THR(), me = G.player, hot = coalHot(x => G.ae[x] || 0);
   if(hot.length < 3) return;
   G.stats.coal++;
   toast('Coalitie tegen jou: ' + hot.slice(0, 4).map(cname).join(', ') + (hot.length > 4 ? ' e.a.' : '') + ' (agressie ≥ ' + thr + ')', 'war', 'coal');

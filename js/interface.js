@@ -238,6 +238,16 @@ function readSave(){
   for(const k of [SAVE_KEY, SAVE_KEY + '.bak']){ try{ const s = localStorage.getItem(k); if(s){ const o = JSON.parse(s); if(o && o.G && o.map) return o; } }catch(e){} }
   return null;
 }
+// vóór een aanval: wie doet met je mee en wie keert zich tegen je? Dezelfde kleuren als op de kaart
+function forecastH(c){
+  const f = warForecast(c); if(!f) return '';
+  const names = cs => cs.slice(0, 4).map(x => '<span class="fcn"><span class="cdot" style="background:' + colorOf(x) + '"></span>' + esc(cname(x)) + '</span>').join('') + (cs.length > 4 ? '<span class="mut">+' + (cs.length - 4) + '</span>' : '');
+  const row = (cls, i, l, v, tip) => '<div class="fcr ' + cls + '" title="' + tip + '">' + ic(i) + '<b>' + l + '</b>' + v + '</div>';
+  return '<div class="fc" role="group" aria-label="Als je ' + esc(cname(c)) + ' nu aanvalt"><small>Als je ' + esc(cname(c)) + ' nu aanvalt</small>'
+    + row(f.help.length ? 'good' : '', 'vrede', 'Met jou', f.help.length ? names(f.help) : '<span class="mut">niemand' + (Object.keys(G.allies).length ? '' : ', je hebt geen bondgenoten') + '</span>', 'Bondgenoten die meteen meedoen')
+    + (f.also.length ? row('good', 'zwaard', 'Vecht er al tegen', names(f.also), 'Geen bondgenoot van jou, wel dezelfde vijand') : '')
+    + row(f.hot.length ? 'bad' : '', 'schild', 'Tegen jou', f.hot.length ? names(f.hot) + '<span class="mut">' + (f.coal ? 'coalitie!' : 'coalitie bij 3 landen') + '</span>' : '<span class="mut">alleen ' + esc(cname(c)) + '</span>', 'Landen die door deze aanval bang genoeg worden voor een coalitie (vanaf ' + COAL_THR() + ' agressie). Veroveren maakt de buren daarna nog banger') + '</div>';
+}
 function renderStrip(){
   const el = $('strip');
   let h = '';
@@ -361,6 +371,7 @@ function renderStrip(){
       }
       }
     }
+    { const fc = c !== me ? forecastH(c) : ''; if(fc) h = h.replace('<div class="acts">', () => fc + '<div class="acts">'); }
     h += '<button class="btn sm ghost" data-act="clear" aria-label="Sluiten">×</button></div>';
   }
   el.hidden = !h;
@@ -674,6 +685,8 @@ function renderSheet(){
       + '<p>' + ic('vrede') + '<span><b>Onderhandelen</b> kan altijd: een vijand staat af wat zijn meter aangeeft (op 40% houd je 40% van wat je bezet). Na elke vrede volgt een verdrag van een jaar.</span></p>'
       + '<p>' + ic('schild') + '<span><b>Ingraven</b>: stilstaande troepen tot +20% verdediging.</span></p>'
       + '<p>' + ic('prov') + '<span><b>Bevoorrading</b>: afgesneden troepen (oranje) vechten op 65% en slijten.</span></p>'
+      + '<p>' + ic('vrede') + '<span><b>Wie staat waar?</b> Tik een ander land aan: groen op de kaart doet met je mee, rood keert zich tegen je als je nu aanvalt. Bondgenoten herken je altijd aan hun groene naam, vijanden aan een rode.</span></p>'
+      + '<p>' + ic('stad') + '<span><b>Inzoomen</b>: van dichtbij zie je dorpen, steden met hun fabrieken, vrachtwagens op de wegen en je troepen in het veld.</span></p>'
       + '<p>' + ic('zwaard') + '<span>' + (isTouch ? 'Tik een stapel, tik of sleep naar een doel. Lang vasthouden voegt toe. Dubbel tikken = inzoomen.' : 'Klik een stapel, klik, rechtsklik of sleep naar een doel. Shift+klik voegt toe. Spatie = pauze, 1–4 = snelheid, Esc = selectie wissen, Shift+slepen = kader selecteren.') + '</span></p>'
       + '</div>' + unitTable();
     h += det('how', ic('info') + 'Hoe werkt het?', b, false);

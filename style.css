@@ -130,6 +130,15 @@ body{
 #strip{display:flex;align-items:center;gap:.5rem .8rem;flex-wrap:wrap;justify-content:flex-end;border-radius:1rem;padding:.55rem .6rem .55rem .9rem;max-width:min(34rem,100%);font-size:.9rem}
 #strip .txt{min-width:0;flex:1 1 13rem;display:flex;flex-wrap:wrap;align-items:baseline;gap:.15rem .5rem}
 #strip b{font-family:var(--f-ui);font-weight:700;font-size:1.08rem;letter-spacing:.02em}
+#strip .fc{flex:1 1 100%;display:grid;gap:.18rem;border:1px solid var(--line);border-radius:.6rem;padding:.35rem .55rem;font-size:.84rem}
+.fc small{color:var(--dim);font-size:.76rem}
+.fcr{display:flex;flex-wrap:wrap;align-items:center;gap:.15rem .5rem}
+.fcr .ic{width:.95rem;height:.95rem;color:var(--dim);flex:none}
+#strip .fcr b{font-size:.86rem;font-weight:600;color:var(--dim)}
+.fcn{display:inline-flex;align-items:center;gap:.28rem;font-weight:600}
+.fcn .cdot{width:.62rem;height:.62rem;box-shadow:0 0 0 1px rgba(255,255,255,.3)}
+.fcr.good .ic,#strip .fcr.good b{color:#7BD88F}
+.fcr.bad .ic,#strip .fcr.bad b{color:#F0826E}
 #strip .acts{display:flex;gap:.4rem;flex-wrap:wrap}
 .mut{color:var(--dim)}
 .warc{color:var(--war);font-weight:600}

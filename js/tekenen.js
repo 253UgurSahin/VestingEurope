@@ -141,7 +141,7 @@ function computePolitical(){
     let best = a.ps[0], bd = Infinity;
     for(const p of a.ps){ const d = (P[p].a[0]-cx)**2 + (P[p].a[1]-cy)**2; if(d < bd){ bd = d; best = p; } }
     const inside = bd < 900;
-    LABELS.push({x: inside ? cx : P[best].a[0], y: inside ? cy : P[best].a[1], fs: clamp(Math.sqrt(a.ar)*kf, minFs, 30), t: cname(c).toUpperCase()});
+    LABELS.push({x: inside ? cx : P[best].a[0], y: inside ? cy : P[best].a[1], fs: clamp(Math.sqrt(a.ar)*kf, minFs, 30), t: cname(c).toUpperCase(), c});
   }
   mapDirty = false; POLSTALE = false;
 }
@@ -265,9 +265,11 @@ function renderBase(coarse){
     }
     ctx.lineCap = 'butt';
   }
+  drawLifeBase(ctx, vis, bw, bh);   // ver ingezoomd: wegen, dorpen en steden
   // landnamen in schermruimte
   ctx.setTransform(Q, 0, 0, Q, 0, 0);
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+  ctx.globalAlpha = 1 - 0.45*lifeA(V.k);   // tussen de dorpen: de naam minder zwaar
   for(const l of LABELS){
     const fs = Math.min(64, l.fs / V.k);
     if(fs < 7.5) continue;
@@ -275,8 +277,11 @@ function renderBase(coarse){
     if(sx < -300 || sx > bw + 300 || sy < -60 || sy > bh + 60) continue;
     ctx.font = '700 ' + fs.toFixed(1) + 'px ' + FONT_UI;
     ctx.lineWidth = Math.max(1.5, fs*0.14); ctx.strokeStyle = 'rgba(5,9,12,.55)'; ctx.strokeText(l.t, sx, sy);
-    ctx.fillStyle = 'rgba(255,255,255,.62)'; ctx.fillText(l.t, sx, sy);
+    const ally = G && isAllied(G.player, l.c), foe = G && atWar(G.player, l.c);   // bondgenoot of vijand: meteen aan de naam te zien
+    ctx.fillStyle = ally ? '#A6EC9B' : foe ? '#FFA391' : 'rgba(255,255,255,.62)'; ctx.fillText(l.t, sx, sy);
+    if(ally){ const s2 = Math.max(9, fs*0.5), y2 = sy + fs*0.5 + s2*0.65; ctx.font = '700 ' + s2.toFixed(1) + 'px ' + FONT_UI; ctx.strokeStyle = 'rgba(5,9,12,.75)'; ctx.strokeText('BONDGENOOT', sx, y2); ctx.fillText('BONDGENOOT', sx, y2); }
   }
+  ctx.globalAlpha = 1;
   baseC.style.transform = '';
 }
 function paintProvinces(){
@@ -643,6 +648,8 @@ function hover(e, kp){
   if(G && P[p].c !== c) h += ' (bezet)';
   h += '</span>';
   if(G && c !== G.player && atWar(G.player, c)) h += ' <span class="warc">oorlog</span>';
+  else if(G && isAllied(G.player, c)) h += ' <span class="okc">bondgenoot</span>';
+  else if(G && c !== G.player && truceLeft(G.player, c) > 0) h += ' <span class="mut">· verdrag</span>';
   if(G && UI.selAir.size){
     const w = airById([...UI.selAir][0]);
     if(w){ const km = Math.round(distKm(w.base, p)); h += ' <span class="' + (km <= AIR[w.t].range ? 'okc' : 'warc') + '">' + km + ' km</span>'; }
@@ -846,6 +853,20 @@ function targetSet(){
   }
   return tgtCache.list;
 }
+// een ander land aangetikt in vrede: wie doet met je mee (groen) en wie keert zich tegen je (rood) als je aanvalt?
+let RELP = {key:'', good:null, bad:null};
+function drawRelations(ctx, px){
+  const t = G && !G.over && UI.info ? G.ctrl[UI.info] : null; if(!t) return;
+  const f = warForecast(t); if(!f) return;
+  const l = lodLevel(), key = [MAPNAME, CTRLV, l, f.help, '-', f.also, '-', f.hot].join();
+  if(RELP.key !== key){
+    const LP = lodPaths(l), mk = cs => { const q = new Path2D(); for(const c of cs) for(const p of owned(c)) q.addPath(LP[p]); return cs.length ? q : null; };
+    RELP = {key, good: mk([...new Set([...f.help, ...f.also])]), bad: mk(f.hot)};
+  }
+  ctx.lineWidth = 1.2*px;
+  if(RELP.good){ ctx.fillStyle = 'rgba(96,214,112,.45)'; ctx.strokeStyle = '#8BE896'; ctx.fill(RELP.good, 'evenodd'); ctx.stroke(RELP.good); }
+  if(RELP.bad){ ctx.fillStyle = 'rgba(232,72,48,.5)'; ctx.strokeStyle = '#FF9A86'; ctx.fill(RELP.bad, 'evenodd'); ctx.stroke(RELP.bad); }
+}
 function drawHighlights(){ overDirty = true; }
 function fx(p, kind){ FX.push({p, kind, t0:performance.now()}); overDirty = true; }
 
@@ -872,6 +893,7 @@ function renderOver(){
     ctx.fillStyle = 'rgba(227,162,60,.22)'; ctx.strokeStyle = '#E3A23C'; ctx.lineWidth = 1.4*px;
     for(const p of tset){ ctx.fill(PATH[p], 'evenodd'); ctx.stroke(PATH[p]); }
   }
+  drawRelations(ctx, px);
   const sel = !G && UI.pick ? CPROV[UI.pick] : (G && UI.info ? [UI.info] : []);
   if(sel.length){
     ctx.fillStyle = 'rgba(255,255,255,.1)'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.8*px;
@@ -1059,6 +1081,7 @@ function renderOver(){
       ctx.beginPath(); ctx.arc(A[0], A[1], 2.5*u1, 0, Math.PI*2); ctx.fill();
     }
   }
+  drawLifeOver(ctx, list, alist, onScreen);   // ver ingezoomd: vrachtwagens, troepen, rook en vliegtuigen
   // --- sterren: steden die tellen voor de overgave (vijand altijd, de rest als je inzoomt) ---
   if(G){
     const myWar = enemiesOf(me).length > 0;

@@ -788,3 +788,84 @@ test('X008 een eigen eenheidsontwerp blijft behouden na bewaren en laden', async
   assert.equal(await page.evaluate(() => JSON.stringify(window.__VE.G.tmpl)), before);
   assert.deepEqual(errors, []);
 });
+
+// Feedback van spelers: auto-bouw, bondgenoten vóór een aanval, en details bij inzoomen
+test('C008 de generaal bouwt ook luchtmacht en mariniers, en toont zijn bouwdoel', async t => {
+  const { page, errors } = await open(t);
+  await startGame(page, 'nl');
+  const r = await page.evaluate(() => {
+    let s = 11; Math.random = () => (s = (s * 16807) % 2147483647) / 2147483647;   // vast zaadje: elke keer hetzelfde spel
+    const G = window.__VE.G; nat('nl').auto = true;
+    for (let i = 0; i < 400 && !G.over; i++) { G.cards = []; G.frac = 0; window.__VE.advance(1); }
+    G.paused = true;
+    const n = f => G.units.filter(u => u.c === 'nl' && f(u)).length;
+    return { errs: window.__VE.errs, over: G.over, fi: G.air.filter(w => w.c === 'nl' && w.t === 'fi').length, mar: n(u => u.t === 'mar'), divs: n(() => true) };
+  });
+  assert.equal(r.errs, 0);
+  assert.equal(r.over, null);
+  assert.ok(r.fi >= 3, 'minstens 3 jagers na 400 dagen (was 1): ' + r.fi);
+  assert.ok(r.mar >= 1, 'minstens 1 divisie mariniers: ' + r.mar);
+  assert.ok(r.divs >= 8, 'het leger groeit ook door: ' + r.divs);
+  await page.getByRole('button', { name: 'Overzicht', exact: true }).click();
+  assert.match(await page.locator('#sheet .goals').textContent(), /divisies.*vliegtuigen.*mariniers/);
+  assert.deepEqual(errors, []);
+});
+
+test('C008 bij een te dun front gaat het leger voor, en een vol leger krijgt geen mariniers meer', async t => {
+  const { page, errors } = await open(t);
+  await startGame(page, 'nl');
+  const r = await page.evaluate(() => {
+    const g = { land: 20, air: { fi: 6, cas: 2, bo: 1 }, airN: 9, mar: 2 }, c = mar => ({ mar });
+    return { thin: goalPick(g, c(0), { fi: 1, cas: 0, bo: 0 }, 4, 10), air: goalPick(g, c(2), { fi: 1, cas: 0, bo: 0 }, 12, 3), mar: goalPick(g, c(0), { fi: 6, cas: 2, bo: 1 }, 12, 3), full: goalPick(g, c(0), { fi: 6, cas: 2, bo: 1 }, 20, 3) };
+  });
+  assert.deepEqual(r, { thin: null, air: 'fi', mar: 'mar', full: null });
+  assert.deepEqual(errors, []);
+});
+
+test('C008 een land aantikken toont wie met je meedoet en wie tegen je is, en dat klopt met de echte aanval', async t => {
+  const { page, errors } = await open(t);
+  await startGame(page, 'de');
+  await page.evaluate(() => {
+    const G = window.__VE.G; G.day = 3;   // na dag 0 is een aanval zonder oorlogsdoel een verrassing
+    nat('de').cp = 100; proposeAlliance('at');
+    for (const c of ['cz', 'lt', 'sk']) G.ae[c] = 45;   // onder de grens van 55, maar buren van Polen
+  });
+  const [x, y] = await provincePoint(page, await page.evaluate(() => window.__VE.MAP.CN.pl.cap));
+  await page.mouse.click(x, y);
+  const txt = await page.locator('#strip .fc').textContent();
+  assert.match(txt, /Met jou.*Oostenrijk/);
+  assert.match(txt, /Tegen jou.*coalitie!/);
+  const r = await page.evaluate(() => {
+    const f = warForecast('pl'), foes = () => window.__VE.MAP.CIDS.filter(c => c !== 'pl' && atWar('de', c)).sort();
+    declare('de', 'pl'); const helped = atWar('at', 'pl'), direct = foes();
+    coalitionCheck();
+    return { help: f.help, hot: [...f.hot].sort(), helped, direct, foes: foes() };
+  });
+  assert.deepEqual(r.help, ['at']);
+  assert.equal(r.helped, true);
+  assert.deepEqual(r.direct, []);
+  assert.ok(r.hot.length >= 3);
+  assert.deepEqual(r.foes, r.hot, 'de voorspelde landen zijn precies de landen die de oorlog verklaren');
+  assert.equal(await page.evaluate(() => warForecast('pl')), null, 'in oorlog geen voorspelling meer');
+  assert.deepEqual(errors, []);
+});
+
+test('C008 ver ingezoomd zijn er dorpen, vrachtwagens en troepen; ver uitgezoomd niet', async t => {
+  const { page, errors } = await open(t);
+  for (const map of ['europe', 'world']) {
+    const r = await page.evaluate(async map => {
+      await switchMap(map); window.__VE.newGame('de' in CN ? 'de' : CIDS.find(c => CN[c].name === 'Duitsland') || CIDS[0], 1); onGameLoaded(true); window.__VE.G.paused = true;
+      const bad = []; let vil = 0;
+      for (const p of PIDS) { const l = lifeOf(p); vil += l.vil.length; if (l.vil.some(v => !inProv(p, v[0], v[1]))) bad.push(p); }
+      const a = P[CN[window.__VE.G.player].cap].a; V.cx = a[0]; V.cy = a[1];
+      const figs = k => { V.k = k; clampView(); renderBase(); let n = 0; const f = figure; figure = (...x) => { n++; f(...x); }; renderOver(); figure = f; return n; };
+      return { bad, vil, n: PIDS.length, far: figs(kFit()), near: figs(0.3 / KM), errs: window.__VE.errs };
+    }, map);
+    assert.deepEqual(r.bad, [], map + ': elk dorp ligt in zijn eigen provincie');
+    assert.ok(r.vil > r.n, map + ': gemiddeld meer dan één dorp per provincie');
+    assert.equal(r.far, 0);
+    assert.ok(r.near > 5, map + ': ' + r.near);
+    assert.equal(r.errs, 0);
+  }
+  assert.deepEqual(errors, []);
+});
